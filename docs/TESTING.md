@@ -84,6 +84,7 @@ Found while documenting:
 Found on the first real deploy:
 
 11. A database password containing `@` broke the connection URL (the backend tried to reach host `0245@db`). The password is now passed separately and never parsed as part of a URL; covered by a unit test and a migration run with `x@y:z/0245`.
+12. The Docker image was missing `email-validator` (my test environment had it by accident). Added it, and the full suite now also runs in a clean environment with only the declared packages.
 
 ## Not covered yet
 - Visual regression (screenshots are captured but not diffed).
