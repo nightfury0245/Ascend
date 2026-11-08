@@ -1,4 +1,10 @@
+from datetime import timedelta
+
+from sqlalchemy import update
+
 from app.core.config import get_settings
+from app.core.timeutil import utcnow
+from app.db import models as m
 from app.core.security import create_access_token
 
 from .conftest import PASSWORD, onboard, setup_player
@@ -34,7 +40,7 @@ def test_login_and_protected_routes(client):
     assert client.get(f"{API}/me", headers={"Authorization": "Bearer garbage"}).status_code == 401
 
 
-def test_refresh_requires_csrf_and_rotates(client):
+def test_refresh_requires_csrf_and_rotates(client, db_factory):
     setup_player(client)
     assert client.cookies.get("ps_refresh") and client.cookies.get("ps_csrf")
     old_refresh = client.cookies.get("ps_refresh")
@@ -42,11 +48,31 @@ def test_refresh_requires_csrf_and_rotates(client):
     r = client.post(f"{API}/auth/refresh", headers={"X-CSRF-Token": client.cookies.get("ps_csrf")})
     assert r.status_code == 200 and r.json()["access_token"]
     assert client.cookies.get("ps_refresh") != old_refresh
-    # replaying the rotated (stolen) token ends the session
+    # replaying the rotated (stolen) token after the grace window ends the session
+    with db_factory() as db:
+        db.execute(update(m.AuthSession).values(rotated_at=utcnow() - timedelta(minutes=5)))
+        db.commit()
     r = client.post(f"{API}/auth/refresh", json={"refresh_token": old_refresh})
     assert r.status_code == 401
     r = client.post(f"{API}/auth/refresh", headers={"X-CSRF-Token": client.cookies.get("ps_csrf")})
     assert r.status_code == 401
+
+
+def test_lost_refresh_response_is_forgiven_within_grace(client):
+    """A page reload that aborts the refresh response must not sign the Player out."""
+    setup_player(client)
+    csrf = lambda: {"X-CSRF-Token": client.cookies.get("ps_csrf")}  # noqa: E731
+    old_refresh = client.cookies.get("ps_refresh")
+    assert client.post(f"{API}/auth/refresh", headers=csrf()).status_code == 200
+    lost = client.cookies.get("ps_refresh")
+    c = next(c for c in client.cookies.jar if c.name == "ps_refresh")
+    client.cookies.delete("ps_refresh")
+    client.cookies.set("ps_refresh", old_refresh, domain=c.domain, path=c.path)   # the browser never stored the new cookie
+    again = client.post(f"{API}/auth/refresh", headers=csrf())
+    assert again.status_code == 200
+    newest = client.cookies.get("ps_refresh")
+    assert newest not in (old_refresh, lost)
+    assert client.post(f"{API}/auth/refresh", headers=csrf()).status_code == 200
 
 
 def test_logout_revokes_session(client):
@@ -93,8 +119,15 @@ def test_native_and_wall_devices(client):
 
 def test_change_password(client):
     h = setup_player(client)
+    other = client.post(f"{API}/auth/login", json={"email": "dheeraj@example.com", "password": PASSWORD,
+                                                   "device": {"kind": "ios", "name": "Old phone"}}).json()
+    oh = {"Authorization": f"Bearer {other['access_token']}"}
     assert client.post(f"{API}/me/password", json={"current_password": "wrong one!!", "new_password": "another long one"},
                        headers=h).status_code == 400
     assert client.post(f"{API}/me/password", json={"current_password": PASSWORD, "new_password": "another long one"},
                        headers=h).status_code == 204
+    assert client.get(f"{API}/me", headers=h).status_code == 200            # this device stays signed in
+    assert client.get(f"{API}/me", headers=oh).status_code == 401           # every other session ends
+    assert client.post(f"{API}/auth/refresh", json={"refresh_token": other["refresh_token"]}).status_code == 401
+    assert client.post(f"{API}/auth/login", json={"email": "dheeraj@example.com", "password": PASSWORD}).status_code == 401
     assert client.post(f"{API}/auth/login", json={"email": "dheeraj@example.com", "password": "another long one"}).status_code == 200

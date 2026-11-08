@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.timeutil import local_date, local_day_bounds_utc, utcnow
+from app.core.timeutil import local_date, local_day_bounds_utc, started_on, utcnow
 from app.db import models as m
 from app.domain import insights as ins
 from app.domain import progression as pg
@@ -107,7 +107,7 @@ def insights(db: Session, player: m.Player) -> list[dict]:
                                           m.Evidence.local_date >= start, m.Evidence.local_date <= end)) or 0)
         pr = progress.get(key)
         attrs.append(ins.AttributeSnapshot(AttributeKey(key), Priority(prios.get(key, "grow")),
-                                           pr.last_evidence_date if pr else None, tuple(weeks)))
+                                           pr.last_evidence_date if pr else None, tuple(weeks), started_on(player)))
     skills_hist = []
     now = utcnow()
     for s in db.scalars(select(m.Skill).where(m.Skill.player_id == player.id, m.Skill.awakened_at.isnot(None),

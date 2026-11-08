@@ -72,6 +72,7 @@ class Candidate:
     north_star_values: frozenset[str] = frozenset()
     estimate_ratio: float = 1.0             # learned actual/estimate for this skill
     source: str = "user"                    # user | template | recurring
+    pinned: bool = False                    # the Player scheduled it for this exact day
 
 
 @dataclass(frozen=True)
@@ -279,8 +280,10 @@ def score_candidate(c: Candidate, ctx: AttributeContext, today: date, values: fr
     resched = min(c.reschedule_count, 3) / 3
     if c.reschedule_count:
         reasons.append(f"it has been moved {c.reschedule_count} time{'s' if c.reschedule_count != 1 else ''}")
+    if c.pinned:
+        reasons.insert(0, "you scheduled it for today")
     score = (cfg.w_attr * attr_w + cfg.w_goal * goal_w + cfg.w_quest * quest_w + cfg.w_deadline * urgency
-             + cfg.w_neglect * neglect + cfg.w_value * value - cfg.w_resched * resched)
+             + cfg.w_neglect * neglect + cfg.w_value * value - cfg.w_resched * resched + (cfg.w_pinned if c.pinned else 0.0))
     return round(score, 4), reasons
 
 

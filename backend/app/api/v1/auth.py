@@ -36,12 +36,12 @@ def _respond(response: Response, settings: Settings, t: svc.IssuedTokens) -> dic
 
 
 @router.get("/status")
-def auth_status(db: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
+def auth_status(db: Session = Depends(get_db, scope="function"), settings: Settings = Depends(get_settings)):
     return {"setup_required": svc.setup_required(db), "registration_open": settings.allow_registration}
 
 
 @router.post("/setup", status_code=201)
-def setup(body: SetupIn, request: Request, response: Response, db: Session = Depends(get_db),
+def setup(body: SetupIn, request: Request, response: Response, db: Session = Depends(get_db, scope="function"),
           settings: Settings = Depends(get_settings)):
     if not limiter.allow(f"setup:{_client(request)}"):
         raise ApiError(429, "rate_limited", "Too many attempts. Wait a minute and try again.")
@@ -52,7 +52,7 @@ def setup(body: SetupIn, request: Request, response: Response, db: Session = Dep
 
 
 @router.post("/login")
-def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db),
+def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db, scope="function"),
           settings: Settings = Depends(get_settings)):
     if not limiter.allow(f"login:{_client(request)}"):
         raise ApiError(429, "rate_limited", "Too many sign-in attempts. Wait a minute and try again.")
@@ -62,7 +62,7 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
 
 
 @router.post("/refresh")
-def refresh(request: Request, response: Response, body: RefreshIn | None = None, db: Session = Depends(get_db),
+def refresh(request: Request, response: Response, body: RefreshIn | None = None, db: Session = Depends(get_db, scope="function"),
             settings: Settings = Depends(get_settings), x_csrf_token: str | None = Header(default=None)):
     token = body.refresh_token if body and body.refresh_token else None
     if token is None:
@@ -75,7 +75,7 @@ def refresh(request: Request, response: Response, body: RefreshIn | None = None,
 
 
 @router.post("/logout", status_code=204)
-def logout(response: Response, auth: Auth = Depends(current_auth), db: Session = Depends(get_db),
+def logout(response: Response, auth: Auth = Depends(current_auth), db: Session = Depends(get_db, scope="function"),
            settings: Settings = Depends(get_settings)):
     svc.logout(db, auth.session_id)
     response.delete_cookie(REFRESH_COOKIE, path="/api/v1/auth", domain=settings.cookie_domain)

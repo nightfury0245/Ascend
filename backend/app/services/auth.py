@@ -79,11 +79,17 @@ def refresh(db: Session, settings: Settings, token: str) -> IssuedTokens:
     h = hash_token(token)
     s = db.scalars(select(AuthSession).where(AuthSession.refresh_token_hash == h).with_for_update()).first()
     if s is None:
-        reused = db.scalars(select(AuthSession).where(AuthSession.previous_token_hash == h)).first()
-        if reused is not None and reused.revoked_at is None:
+        reused = db.scalars(select(AuthSession).where(AuthSession.previous_token_hash == h).with_for_update()).first()
+        if reused is None or reused.revoked_at is not None:
+            raise ApiError(401, "invalid_refresh", "Your session has ended. Sign in again.")
+        grace = timedelta(seconds=settings.refresh_reuse_grace_seconds)
+        if reused.rotated_at is None or utcnow() - reused.rotated_at > grace:
             reused.revoked_at = utcnow()   # a stolen, already-rotated token was replayed: end the session
             db.commit()
-        raise ApiError(401, "invalid_refresh", "Your session has ended. Sign in again.")
+            raise ApiError(401, "invalid_refresh", "Your session has ended. Sign in again.")
+        # The previous rotation's response never arrived (page reloaded mid-request, flaky network).
+        # Within the short grace window, rotate again instead of treating it as theft.
+        s, h = reused, reused.previous_token_hash
     if s.revoked_at is not None or s.expires_at <= utcnow():
         raise ApiError(401, "invalid_refresh", "Your session has ended. Sign in again.")
     device = db.get(Device, s.device_id)
@@ -116,9 +122,12 @@ def revoke_device(db: Session, player_id: uuid.UUID, device_id: uuid.UUID) -> No
                .values(revoked_at=utcnow()))
 
 
-def change_password(db: Session, player: Player, current: str, new: str) -> None:
+def change_password(db: Session, player: Player, current: str, new: str, keep_session: uuid.UUID | None = None) -> None:
     if not verify_password(current, player.password_hash):
         raise ApiError(400, "invalid_credentials", "Your current password is incorrect.")
     if len(new) < MIN_PASSWORD:
         raise ApiError(400, "weak_password", f"Use at least {MIN_PASSWORD} characters.")
     player.password_hash = hash_password(new)
+    # Anyone holding an old session (a lost phone, a shared computer) is signed out; this device stays in.
+    db.execute(update(AuthSession).where(AuthSession.player_id == player.id, AuthSession.revoked_at.is_(None),
+                                         AuthSession.id != keep_session).values(revoked_at=utcnow()))

@@ -1,66 +1,89 @@
-# Deployment
+# Deployment runbook
 
-Target: your **dedicated server laptop**, running Docker, reached through your existing **Cloudflare Tunnel** and domain.
-Status: **Plan confirmed. The compose files and scripts are written and tested in Milestone 6.** This page will then become a step-by-step runbook.
+Target: your **Linux server laptop**, running Docker, reached through the **Cloudflare Tunnel that already runs on the host** (`cloudflared`).
 
 ## Topology
 
 ```
 Browser ─► https://<your-domain> ─► Cloudflare edge (TLS, DDoS protection, optional Access)
-            ─► Cloudflare Tunnel ─► cloudflared ─► nginx:80 ─┬─ static website
-                                                              └─ /api → backend:8000 ─► postgres:5432
+            ─► Cloudflare Tunnel ─► cloudflared (host) ─► 127.0.0.1:8080 ─► web (nginx) ─┬─ website
+                                                                                        └─ /api → backend:8000 ─► db:5432
 ```
 
-- No inbound ports are opened on the server. The tunnel dials out.
-- Only nginx is published to the tunnel. Postgres and the backend live on an internal Docker network.
-- Your server runs **Linux** and **`cloudflared` already runs on the host**. nginx is published only on `127.0.0.1:8080`, and the tunnel's public hostname points to `http://localhost:8080`. Nothing is exposed to the local network.
+- No inbound ports are opened. nginx is published on `127.0.0.1:8080` only, so nothing is reachable from your LAN.
+- Postgres and the backend live on an internal Docker network.
 
-## Services (deploy/docker-compose.yml)
+## Services (`deploy/docker-compose.yml`)
 
-| Service | Image | Notes |
+| Service | Built from | Notes |
 |---|---|---|
-| `db` | `postgres:16-alpine` | Named volume `pgdata`; healthcheck; not published |
-| `backend` | built from `backend/Dockerfile` (python:3.12-slim) | Runs `alembic upgrade head` on start, then uvicorn; non-root user; healthcheck `/api/v1/ready` |
-| `web` | built from `frontend/Dockerfile` (Node build stage → nginx:alpine) | Serves the website and proxies `/api`; security headers; `limit_req` on `/api/v1/auth/` |
-| `backup` | `postgres:16-alpine` + cron script | Nightly `pg_dump -Fc` to `./backups`, 14-day retention, optional `age` encryption |
+| `db` | `postgres:16-alpine` | Volume `pgdata`; healthcheck; not published |
+| `backend` | `backend/Dockerfile` (python:3.12-slim) | Non-root, read-only filesystem; runs `alembic upgrade head` then uvicorn; healthcheck `/api/v1/ready`; API docs off |
+| `web` | `frontend/Dockerfile` (Node build → nginx) | Website + `/api` proxy; CSP, HSTS, frame and content-type headers; `limit_req` on auth (10/min) and API; config mounted from `deploy/nginx.conf` |
+| `backup` | `deploy/backup/` | Daily `pg_dump -Fc` at `BACKUP_TIME`, verified with `pg_restore --list`, kept `BACKUP_KEEP_DAYS` (14), optional `age` encryption, into `deploy/backups/` |
 
-All services use `restart: unless-stopped`, so the app comes back after a reboot and data persists in the `pgdata` volume (MVP done-criterion 12).
+All services use `restart: unless-stopped`, so the app comes back after a reboot or crash and the data stays in `pgdata`.
 
-## Configuration (.env, never committed)
+## First deploy
 
-```
-DOMAIN=player.example.com
-POSTGRES_PASSWORD=<long random>
-JWT_SECRET=<64+ random bytes>
-ALLOW_REGISTRATION=false            # first-run /auth/setup still works once
-COOKIE_SECURE=true
-TZ_DEFAULT=Asia/Kolkata
-AI_ENABLED=false                    # optional, Milestone 5
-AI_BASE_URL= AI_MODEL= AI_API_KEY=  # server-side only, never sent to the browser
-BACKUP_ENCRYPTION_RECIPIENT=        # optional age public key
-```
-
-## First deploy (outline)
-
-1. Install Docker Engine and the compose plugin on the Linux server laptop.
-2. `git clone` the repository and copy `deploy/.env.example` to `deploy/.env`, then fill in the values.
-3. `docker compose -f deploy/docker-compose.yml up -d --build`
-4. In your existing tunnel config, point the public hostname at `http://localhost:8080` and restart `cloudflared`.
-5. Open the domain and complete first-run setup. Registration then closes.
-6. Recommended: add a **Cloudflare Access** policy (email one-time PIN) in front of the domain for a second lock.
+1. **Install Docker** on the server (Docker Engine + compose plugin):
+   ```bash
+   curl -fsSL https://get.docker.com | sh
+   sudo usermod -aG docker $USER   # log out and back in
+   ```
+2. **Get the code** onto the server: copy the `progress-tracker` folder (or `git clone` it from your machine), then:
+   ```bash
+   cd progress-tracker/deploy
+   cp .env.example .env
+   sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 32)|" .env
+   sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 48)|" .env
+   ```
+   Check `DEFAULT_TIMEZONE` and leave `COOKIE_SECURE=true` (Cloudflare serves HTTPS).
+3. **Start it:**
+   ```bash
+   docker compose up -d --build
+   docker compose ps            # db, backend and web should become "healthy"
+   curl -s localhost:8080/api/v1/ready
+   ```
+4. **Point the tunnel at it.** In the Cloudflare dashboard (Zero Trust → Networks → Tunnels → your tunnel → Public hostname), set your hostname's service to `http://localhost:8080`. If you manage the tunnel with a local `config.yml` instead, add:
+   ```yaml
+   ingress:
+     - hostname: player.your-domain.com
+       service: http://localhost:8080
+     - service: http_status:404
+   ```
+   then `sudo systemctl restart cloudflared`.
+5. **Open your domain** and create your Player. Registration closes as soon as it exists.
+6. **Recommended second lock:** Cloudflare Zero Trust → Access → Applications → add a self-hosted app for the hostname with an "emails: your address" policy (one-time PIN). Free, no code changes.
 
 ## Operations
 
-| Task | Command |
+| Task | Command (from `deploy/`) |
 |---|---|
 | Update | `git pull && docker compose up -d --build` (migrations run automatically) |
-| Logs | `docker compose logs -f backend` (JSON, no personal content) |
+| Status | `docker compose ps` |
+| Logs | `docker compose logs -f backend` (JSON lines; no quest text or notes) |
 | Backup now | `docker compose exec backup /backup.sh` |
-| Restore | `docker compose exec -T db pg_restore --clean -d player < backups/<file>.dump` |
-| Off-machine copy | Recommended: sync `./backups` to a second disk or cloud storage weekly |
+| List backups | `ls -lh backups/` |
+| Restore | `docker compose exec -T db pg_restore --clean --if-exists --no-owner -U player -d player < backups/<file>.dump` |
+| Restore (encrypted) | `age -d -i key.txt backups/<file>.dump.age \| docker compose exec -T db pg_restore --clean --if-exists --no-owner -U player -d player` |
+| Stop / start | `docker compose stop` / `docker compose start` |
 
-## Laptop-as-server notes
+Copy `deploy/backups/` off the laptop regularly (second disk or cloud storage): a backup on the same disk doesn't survive that disk dying.
 
-- Disable sleep on lid close and on AC power. Plug it into a UPS if possible.
-- Enable automatic security updates. Keep disk encryption on.
-- The backend's health endpoint can be watched by a free uptime monitor through the domain.
+## Laptop-as-server checklist
+
+- Don't sleep on lid close: in `/etc/systemd/logind.conf` set `HandleLidSwitch=ignore` and `HandleLidSwitchExternalPower=ignore`, then `sudo systemctl restart systemd-logind`.
+- Enable Docker at boot: `sudo systemctl enable docker`.
+- Automatic security updates (Ubuntu/Debian: `sudo apt install unattended-upgrades`).
+- Keep disk encryption on. Use a UPS if you can.
+- Optional uptime check: any free monitor pointed at `https://<your-domain>/api/v1/health`.
+
+## Verified so far
+
+- `docker compose config` validates the stack.
+- The backend starts in production mode (`ENVIRONMENT=production`): migrations run, `/ready` is OK, API docs return 404.
+- The backup script produced a dump that restored into a fresh database with identical row counts.
+- The website, served by the backend, passes the full e2e suite including a restart.
+
+**Not yet verified:** building the images. This workspace is blocked from Docker Hub, so the first `docker compose up --build` on your server is the first real build. If anything fails there, send me the output of `docker compose logs`.

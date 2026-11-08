@@ -13,11 +13,14 @@ Conventions:
 ```sql
 players (id uuid pk, email citext unique not null, password_hash text not null, display_name text not null,
          timezone text not null default 'Asia/Kolkata', onboarding_completed_at timestamptz,
-         recovery_until date, last_rollover_date date, created_at, updated_at)
+         recovery_until date, last_rollover_date date,
+         capacity_delta_date date, capacity_delta_minutes int default 0,   -- weekly capacity adaptation
+         created_at, updated_at)
 devices (id uuid pk, player_id fk, kind text check (kind in ('web','ios','wall')), name text,
          scope text check (scope in ('full','display')) default 'full', created_at, last_seen_at, revoked_at)
-sessions (id uuid pk, player_id fk, device_id fk, refresh_token_hash text unique, created_at, expires_at,
-          rotated_at, revoked_at, user_agent text)
+sessions (id uuid pk, player_id fk, device_id fk, refresh_token_hash text unique, previous_token_hash text,
+          created_at, expires_at, rotated_at, revoked_at, user_agent text)
+  -- previous_token_hash: replay of the last token within 30 s is forgiven (lost response); later = theft → session revoked
 idempotency_keys (player_id fk, key text, request_hash text, status_code int, response jsonb, created_at,
                   primary key (player_id, key))            -- pruned after 48 h
 ```
@@ -60,13 +63,13 @@ evidence (id uuid pk, player_id fk, skill_id uuid not null references skills,   
           occurred_at timestamptz, local_date date, outcome text, difficulty smallint, help text,
           verified bool not null default true, note text, idempotency_key text,
           created_at, unique (player_id, idempotency_key))
-skill_state_history (id bigserial pk, skill_id fk, from_state smallint, to_state smallint, occurred_at, reason text)
+skill_state_history (id bigserial pk, player_id fk, skill_id fk, from_state smallint, to_state smallint, occurred_at, reason text)
 ```
 
 ## Goals and quests
 
 ```sql
-goals (id uuid pk, player_id fk, title text not null, description text, why text,
+goals (id uuid pk, player_id fk, title text not null, description text, why text, serves_value text,  -- a North Star value
        attribute text not null, also_builds text[] default '{}', skill_id uuid null references skills,
        status text check (status in ('draft','active','dormant','completed','archived','abandoned')),
        priority text check (priority in ('low','medium','high','critical')), target_date date null,
@@ -91,7 +94,7 @@ quests (id uuid pk, player_id fk,
 quest_feedback (quest_id uuid pk references quests on delete cascade, player_id fk,
                 outcome text, actual_minutes int check (actual_minutes between 0 and 720), feel text,
                 engagement smallint check (engagement between 1 and 5), help text null, blockers text[] default '{}',
-                learning text, reflection text, created_at)
+                learning text, reflection text, local_date date, created_at)                 -- local_date feeds the daily reflection
 ```
 
 ## Plans
@@ -102,7 +105,8 @@ daily_plans (id uuid pk, player_id fk, local_date date, mode text, budget_minute
 plan_items (id uuid pk, plan_id fk on delete cascade, quest_id fk, role text, start_at timestamptz, end_at timestamptz,
             minutes int, trimmed bool, protected_block_label text, reason text, position int)
 day_summaries (player_id fk, local_date date, core_planned int, core_cleared int, quests_recorded int,
-               honest_not_cleared int, xp int, primary key (player_id, local_date))   -- feeds recovery + patterns
+               honest_not_cleared int, xp int, planned_minutes int,          -- planned_minutes feeds the over-capacity insight
+               primary key (player_id, local_date))   -- feeds recovery + patterns
 daily_reflections (player_id fk, local_date date, summary jsonb, wins text, challenges text, insight text,
                    updated_at, primary key (player_id, local_date))
 ```
@@ -128,9 +132,8 @@ planning_decisions (id bigserial pk, player_id fk, occurred_at, attribute text n
                     change text, reasons text[], expected text,
                     source text check (source in ('planner','feedback','user','rollover','ai')),
                     ref_type text, ref_id uuid)                                   -- the System Log
-insights (id uuid pk, player_id fk, key text, code text, tone text, title text, explanation text,
-          recommendation text, attribute text null, data jsonb, generated_on date, dismissed_at,
-          unique (player_id, key, generated_on))
+insight_dismissals (player_id fk, key text, dismissed_until date, primary key (player_id, key))
+  -- insights themselves are computed on read from current data (D59); only dismissals are stored
 events (seq bigserial pk, player_id fk, type text, entity text, entity_id uuid, payload jsonb, created_at)
   index (player_id, seq)                                                          -- sync outbox for future clients
 ai_requests (id bigserial pk, player_id fk, feature text, provider text, model text, status text,

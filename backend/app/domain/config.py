@@ -110,6 +110,7 @@ class PlanningConfig:
     w_neglect: float = 0.1
     w_value: float = 0.05
     w_resched: float = 0.1
+    w_pinned: float = 0.5                    # the Player scheduled it for this day themselves: beats System suggestions
     same_attribute_decay: float = 0.7   # each extra pick from one attribute multiplies its score
     max_core: int = 3
     max_optional: int = 2

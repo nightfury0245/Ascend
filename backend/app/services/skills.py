@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
-from app.core.timeutil import local_date, utcnow
+from app.core.timeutil import local_date, started_on, utcnow
 from app.db import models as m
 from app.domain.catalogue import ATTRIBUTES
 from app.domain.enums import AttributeKey, SkillState
@@ -157,18 +157,20 @@ def attributes_overview(db: Session, player: m.Player) -> list[dict]:
                               .group_by(m.Skill.attribute)).all())
     out = []
     pcfg = prog.configs()[1]
+    started = started_on(player)
     for key in [a.value for a in AttributeKey]:
         a = ATTRIBUTES[AttributeKey(key)]
         r = rows.get(key)
         xp = r.xp if r else 0
         lvl = prog.pg.attribute_level(xp, prog.prog_cfg())
         last = r.last_evidence_date if r else None
-        quiet = (today - last).days if last else None
+        since = last or started
+        quiet = (today - since).days if since else None
         threshold = pcfg.neglect_days.get(prios.get(key, "grow"))
         out.append({"key": key, "name": a.name, "epithet": a.epithet, "color": a.color, "glyph": a.glyph,
                     "priority": prios.get(key), "development": r.development_score if r else 0,
                     "level": lvl.level, "xp": {"total": xp, "into_level": lvl.xp_into_level, "for_next": lvl.xp_for_next},
                     "last_evidence": last.isoformat() if last else None, "days_quiet": quiet,
-                    "neglected": bool(threshold) and (quiet is None or quiet >= threshold),
+                    "neglected": bool(threshold) and quiet is not None and quiet >= threshold,
                     "evidence_this_week": week_ev.get(key, 0)})
     return out

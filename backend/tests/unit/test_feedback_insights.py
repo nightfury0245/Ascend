@@ -129,3 +129,12 @@ def test_daily_summary_headline_and_recommendations():
     assert s.xp_total == 120 and s.challenges == ("energy was low",) and s.learnings == ("Union-find for cycles",)
     empty = build_daily_summary(TODAY, [], 0, [], [], [])
     assert "Nothing is owed" in empty.headline
+
+
+def test_neglect_counts_from_start_not_from_never():
+    """A brand-new Player is not told every attribute has 'gone quiet' on day one."""
+    fresh = [AttributeSnapshot(A.HEALTH, Priority.GROW, None, (), TODAY)]
+    assert not [i for i in generate_insights(TODAY, fresh, [], [], [], {}, 110) if i.code == "neglected_attribute"]
+    old = [AttributeSnapshot(A.HEALTH, Priority.GROW, None, (), TODAY - timedelta(days=30))]
+    found = [i for i in generate_insights(TODAY, old, [], [], [], {}, 110) if i.code == "neglected_attribute"]
+    assert found and "30 days since you started" in found[0].explanation

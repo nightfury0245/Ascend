@@ -156,7 +156,8 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
             deadline=q.deadline or (g.target_date if g else None), reschedule_count=q.reschedule_count,
             host_category=BlockCategory(q.host_category) if q.host_category else None,
             north_star_values=frozenset({g.serves_value}) if g and g.serves_value else frozenset(),
-            estimate_ratio=float(sk.estimate_ratio) if sk and sk.estimate_ratio else 1.0))
+            estimate_ratio=float(sk.estimate_ratio) if sk and sk.estimate_ratio else 1.0,
+            pinned=q.scheduled_date == day and q.source == "user"))
     covered = {c.attribute for c in candidates}
     awakened = {(AttributeKey(s.attribute), s.key) for s in skills.values() if s.awakened_at and s.parent_id is None}
     private = {(AttributeKey(s.attribute), s.key) for s in skills.values() if s.is_private}

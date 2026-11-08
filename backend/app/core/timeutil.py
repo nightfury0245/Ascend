@@ -31,3 +31,9 @@ def local_day_bounds_utc(tz: str, day: date) -> tuple[datetime, datetime]:
     start = datetime.combine(day, time(0), z)
     end = datetime.combine(day + timedelta(days=1), time(0), z)
     return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+
+
+def started_on(player) -> date | None:
+    """The Player's first local day (onboarding). Neglect is never counted before it."""
+    at = getattr(player, "onboarding_completed_at", None)
+    return local_date(player.timezone, at) if at else None

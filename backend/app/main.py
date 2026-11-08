@@ -40,7 +40,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     @v1.get("/ready", tags=["system"])
-    def ready(db: Session = Depends(get_db)):
+    def ready(db: Session = Depends(get_db, scope="function")):
         db.execute(text("select 1"))
         return {"status": "ready"}
 

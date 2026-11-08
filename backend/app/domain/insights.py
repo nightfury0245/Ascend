@@ -21,6 +21,7 @@ class AttributeSnapshot:
     priority: Priority
     last_evidence: date | None
     evidence_by_week: tuple[int, ...] = ()   # oldest → newest, last item = current week
+    tracked_since: date | None = None         # when the Player started; quiet time is never counted before it
 
 
 @dataclass(frozen=True)
@@ -73,9 +74,10 @@ def generate_insights(today: date, attributes: list[AttributeSnapshot], skills: 
         name = ATTRIBUTES[a.key].name
         threshold = cfg.neglect_days.get(a.priority.value)
         if threshold:
-            quiet = (today - a.last_evidence).days if a.last_evidence else None
-            if quiet is None or quiet >= threshold:
-                when = f"{quiet} days" if quiet is not None else "since you started"
+            since = a.last_evidence or a.tracked_since
+            quiet = (today - since).days if since else None
+            if quiet is not None and quiet >= threshold:
+                when = f"{quiet} days" if a.last_evidence else f"the {quiet} days since you started"
                 out.append(Insight("neglected_attribute", "warning", f"{name} has gone quiet",
                                    f"No {name} evidence for {when}. You set it to {a.priority.value.capitalize()}, "
                                    f"so the System checks in after {threshold} days.",

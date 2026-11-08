@@ -277,3 +277,15 @@ def test_templates_only_for_awakened_prioritised_attributes():
     keys = {c.id for c in out}
     assert keys == {"template:health.walk", "template:connection.call_family"}
     assert all(c.source == "template" and c.quest_priority == "low" for c in out)
+
+
+def test_quest_pinned_to_today_outranks_system_suggestions():
+    from app.domain.config import PlanningConfig
+    from app.domain.enums import AttributeKey, Priority, QuestKind
+    from app.domain.planning import AttributeContext, Candidate, score_candidate
+    ctx = AttributeContext(AttributeKey.HEALTH, Priority.MAINTAIN, 1)
+    base = dict(title="t", attribute=AttributeKey.HEALTH, skill_id=None, kind=QuestKind.DAILY, difficulty=2,
+                estimated_minutes=20, minimum_minutes=10)
+    pinned, reasons = score_candidate(Candidate(id="a", pinned=True, quest_priority="low", **base), ctx, date(2026, 1, 1), frozenset(), PlanningConfig())
+    plain, _ = score_candidate(Candidate(id="b", quest_priority="critical", **base), ctx, date(2026, 1, 1), frozenset(), PlanningConfig())
+    assert pinned > plain and reasons[0] == "you scheduled it for today"

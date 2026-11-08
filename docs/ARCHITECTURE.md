@@ -25,15 +25,19 @@ Status: **Confirmed for MVP** (8 Nov 2026). Website-only client; backend designe
 progress-tracker/
 ├─ backend/                FastAPI modular monolith (Python 3.12)
 │  ├─ app/
-│  │  ├─ domain/           pure, dependency-free engines (DONE, tested)
+│  │  ├─ domain/           pure, dependency-free engines
 │  │  │   enums · catalogue · config · lifecycle · progression · planning · feedback · insights · reflection
 │  │  ├─ core/             settings, logging, security, time, errors → HTTP
 │  │  ├─ db/               SQLAlchemy models, session, Alembic migrations
-│  │  ├─ modules/          one package per bounded context: repository + service
-│  │  │   auth · players · attributes · goals · quests · planning · feedback · progression · insights · sync · ai
-│  │  └─ api/v1/           FastAPI routers + Pydantic request/response schemas
-│  └─ tests/  unit/ (domain) · integration/ (API + Postgres) · e2e/ (Playwright, from repo root)
+│  │  ├─ services/         application services (one per area): auth · players · skills · goals · quests ·
+│  │  │                    planning · progression · views (read models: status, insights, history, log)
+│  │  ├─ ai/               optional AI gateway with deterministic fallback
+│  │  └─ api/v1/           FastAPI routers + Pydantic request schemas
+│  └─ tests/  unit/ (domain) · integration/ (API + real Postgres)
 ├─ frontend/               React 18 + TypeScript + Vite website
+│  └─ src/  api/ (client, types, query hooks) · components/ · flows/QuestFlow (brief → focus → debrief → reward)
+│           pages/ (Auth, Onboarding, Status, Attributes, Quests, Chronicle, Player) · styles/app.css (design system)
+├─ e2e/                    Playwright journeys against the real stack (restarts the server mid-test)
 ├─ deploy/                 docker-compose.yml, nginx.conf, backup script, .env.example
 ├─ docs/                   ARCHITECTURE · DATABASE_SCHEMA · API_DOCUMENTATION · TESTING · DEPLOYMENT
 ├─ design/                 approved prototype (reference only, not production code)
@@ -129,12 +133,13 @@ The rollover is idempotent: one `rollover_date` per Player, under a row lock.
 
   Any failure rolls back everything.
 - **Optimistic concurrency:** `version` columns on quests, goals and plans. A stale `If-Match` returns `409 Conflict`, so two devices can't overwrite each other silently.
+- **Commit before reply:** the request's database session is a `scope="function"` dependency, so it commits before the response is sent. A client that gets `201` can immediately read its own write (found by e2e; regression test `test_commit_order.py`).
 - **Time:** all timestamps are `timestamptz` in UTC. Each Player has an IANA timezone, and "local date" is always computed server-side from it. API timestamps are ISO-8601 with an offset.
 
 ## 7. Authentication, devices and privacy
 
 - **Credentials:** email and password, hashed with Argon2id.
-- **Tokens:** a 15-minute access JWT plus a rotating refresh token, stored hashed in `sessions` and linked to a `devices` row (web now; phone and wall later).
+- **Tokens:** a 15-minute access JWT plus a rotating refresh token, stored hashed in `sessions` and linked to a `devices` row (web now; phone and wall later). The access token lives only in memory in the website. Replaying the previous refresh token within 30 s is treated as a lost response (page reloaded mid-refresh); after that it is treated as theft and the session is revoked. Changing the password signs out every other session.
 - **Website:** the refresh token is in an `HttpOnly; Secure; SameSite=Lax` cookie, with a CSRF double-submit token on cookie-authenticated writes. Future native clients use bearer tokens through the same endpoints.
 - **Single-owner MVP:** `POST /auth/setup` works only while no Player exists, and registration is otherwise closed (`ALLOW_REGISTRATION=false`). Every table still carries `player_id` and every query is scoped by it, so multi-user is a configuration change.
 - **Login rate limits:** nginx `limit_req` plus an in-app per-IP limiter.

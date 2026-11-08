@@ -1,6 +1,6 @@
 # API (v1)
 
-Status: **Contract confirmed; implemented from Milestone 1.** FastAPI also serves the live OpenAPI schema at `/api/v1/openapi.json` and interactive docs at `/api/docs`. That is disabled in production unless `EXPOSE_DOCS=true`.
+Status: **Implemented and tested (8 Nov 2026).** This page matches the running code; integration tests in `backend/tests/integration/` exercise every route. FastAPI also serves the live OpenAPI schema at `/api/v1/openapi.json` and interactive docs at `/api/docs`. That is disabled in production unless `EXPOSE_DOCS=true`.
 
 Base path `/api/v1`. JSON only. Timestamps are ISO-8601 with an offset (UTC). Local dates are `YYYY-MM-DD` in the Player's timezone.
 
@@ -20,12 +20,14 @@ Base path `/api/v1`. JSON only. Timestamps are ISO-8601 with an offset (UTC). Lo
 
 | Method | Path | Notes |
 |---|---|---|
+| GET | `/auth/status` | `{setup_required, registration_open}` so the website knows whether to show first-run setup |
 | POST | `/auth/setup` | First-run only: creates the owner Player. 403 once a Player exists |
 | POST | `/auth/login` | `{email, password, device: {kind, name}}` → access token + refresh cookie. Rate-limited |
-| POST | `/auth/refresh` | Rotates the refresh token. Reuse of an old token revokes the session |
+| POST | `/auth/refresh` | Rotates the refresh token (cookie + `X-CSRF-Token` for the website; `{refresh_token}` in the body for native clients). Replaying the previous token within 30 s is treated as a lost response and rotates again; later replay is treated as theft and revokes the session |
 | POST | `/auth/logout` | Revokes the current session |
 | GET / DELETE | `/devices`, `/devices/{id}` | List and revoke devices and their sessions |
-| GET / PATCH | `/me` | Name, timezone |
+| GET / PATCH | `/me` | Name, title, timezone (any IANA name, including legacy aliases such as `Asia/Calcutta`) |
+| POST | `/me/password` | `{current_password, new_password}`; signs out the Player's other sessions |
 | GET | `/me/export` | Full JSON export of everything the Player owns |
 | DELETE | `/me` | `{password}`, deletes the account and all data |
 
@@ -46,13 +48,13 @@ Base path `/api/v1`. JSON only. Timestamps are ISO-8601 with an offset (UTC). Lo
   "capacity": {"weekday_minutes": 110, "weekend_minutes": 180, "wake_time": "07:00", "sleep_time": "23:30", "preferred_window": "evening"},
   "protected_blocks": [{"label":"Work","category":"work","start_time":"10:00","end_time":"19:00","days_of_week":[0,1,2,3,4]}],
   "development_areas": [{"attribute":"wealth","skill_key":"earning_power","claimed_state":2}],
-  "first_goal": {"title":"…","attribute":"wealth","skill_key":"earning_power","priority":"critical","target_date":"2027-03-31",
-                 "milestones":["Foundations","Pattern mastery"]} }
+  "goals": [{"title":"…","attribute":"wealth","skill_key":"earning_power","priority":"critical","target_date":"2027-03-31",
+             "serves_value":"Craft","milestones":["Foundations","Pattern mastery"],"specialisations":["Graphs"]}] }   // 0–6 goals
 ```
 
 ## Player Status (the main screen)
 
-`GET /status` returns one aggregate, so every client renders the same thing:
+`GET /status` returns one aggregate, so every client renders the same thing. `GET /status?view=display` (and any `display`-scope token, such as the future wall screen) gets a reduced version with no free text, North Star, notes or private skills.
 
 ```json
 { "player": {"name":"Dheeraj","level":21,"xp":{"total":9480,"into_level":280,"for_next":600},"rank":"D","title":"…"},
@@ -82,8 +84,8 @@ Base path `/api/v1`. JSON only. Timestamps are ISO-8601 with an offset (UTC). Lo
 | GET / POST | `/goals` | Filter by `attribute`, `status` |
 | GET / PATCH | `/goals/{id}` | `If-Match` required on PATCH |
 | POST | `/goals/{id}/status` | `{status}`. Lifecycle-checked. Completion awards the goal bonus once |
-| POST | `/goals/{id}/milestones` · PATCH/DELETE `/milestones/{id}` | |
-| POST | `/milestones/{id}/complete` · `/milestones/{id}/reopen` | Milestone bonus once per milestone |
+| POST | `/goals/{id}/milestones` | `{title}` |
+| PATCH / DELETE | `/milestones/{id}` | `{title?, done?}`. Completing awards the milestone bonus once per milestone, even if reopened and completed again |
 | PUT | `/goals/order` | Prioritise goals (ordered ids) |
 
 ## Quests
@@ -91,7 +93,7 @@ Base path `/api/v1`. JSON only. Timestamps are ISO-8601 with an offset (UTC). Lo
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/quests` | `?status=&date=&attribute=&kind=&goal_id=` |
-| POST | `/quests` | All quest fields (title, description, attribute, skill, goal, difficulty, estimate, minimum, priority, expected outcome, criteria, deadline, host category, recurrence) |
+| POST | `/quests` | All quest fields (title, description, attribute, skill, goal, milestone, difficulty, estimate, minimum, priority, expected outcome, criteria, deadline, host category, trial flag). With `scheduled_date` = today, today's plan is regenerated at once and the response adds `in_plan` and `deferred_reason`. Without a date the quest goes to the pool and the planner schedules it |
 | GET / PATCH | `/quests/{id}` | `If-Match` on PATCH |
 | POST | `/quests/{id}/start` · `/pause` · `/skip {reason}` · `/reschedule {date, confirm}` · `/cancel {reason}` | 409 on invalid transitions |
 | POST | `/quests/{id}/complete` | Body: `outcome` + feedback. Returns a **ProgressResult** |
@@ -116,8 +118,7 @@ Base path `/api/v1`. JSON only. Timestamps are ISO-8601 with an offset (UTC). Lo
 |---|---|---|
 | POST | `/checkin` | `{energy, focus_minutes?, mode?: "minimum" \| "rest"}` → regenerates today's plan |
 | GET | `/plan/today` · `/plan/{date}` | Plan with items, roles, times, reasons, notes, deferrals |
-| POST | `/plan/today/generate` | Re-plan now (respects `not_before = now`) |
-| POST | `/plan/today/accept-suggestion` | Turn a template suggestion into a real quest |
+| POST | `/plan/today/generate` | Re-plan now. Started and finished items stay where they are |
 | GET / PUT | `/capacity` | Weekday and weekend minutes, wake and sleep, preferred window |
 | GET / POST / PATCH / DELETE | `/protected-blocks` | Sleep, work, exercise, relationships, leisure… |
 
@@ -129,7 +130,7 @@ Base path `/api/v1`. JSON only. Timestamps are ISO-8601 with an offset (UTC). Lo
 | GET | `/progress/history?from=&to=` | Daily development, XP and level per attribute |
 | GET | `/xp-ledger` | Paginated awards with breakdowns |
 | GET | `/achievements` | Unlocked and locked |
-| GET | `/insights` · POST `/insights/{id}/dismiss` | |
+| GET | `/insights` · POST `/insights/{key}/dismiss` | Computed on read from current data; dismissal hides an insight until its pattern changes |
 | GET | `/system-log` | Every adaptation, with reasons |
 
 ## Sync, system, AI
@@ -138,4 +139,4 @@ Base path `/api/v1`. JSON only. Timestamps are ISO-8601 with an offset (UTC). Lo
 |---|---|---|
 | GET | `/sync/changes?since=<seq>` | Ordered change events for offline-capable clients |
 | GET | `/health` · `/ready` | Liveness and database readiness |
-| POST | `/ai/goal-decomposition` · `/ai/quest-suggestions` | Only when `AI_ENABLED`. Returns validated **proposals**; nothing is saved |
+| POST | `/ai/goal-proposal` | `{text}` → `{source, proposal: {attribute, skill_key, milestones[]}}`. Available during onboarding. With AI off, failing, slow or returning anything invalid, a deterministic rule-based proposal is returned instead. Nothing is saved |

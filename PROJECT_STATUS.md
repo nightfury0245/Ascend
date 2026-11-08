@@ -1,35 +1,40 @@
 # Project status
 
-**Phase:** 2, Engineering (MVP authorised 8 Nov 2026)
-**Current milestone:** 1, Engineering foundation (in progress)
+**Phase:** 2, Engineering. **All six MVP milestones are built and tested.** Waiting on you: deploy on the server.
 **Updated:** 8 Nov 2026
 
 ## Summary
-Phase 1 design (v2, six-attribute Complete Human model) was approved. In the first build session, package installs turned out to be blocked, so FastAPI, SQLAlchemy, Postgres drivers and Vite couldn't be installed. You chose to enable installs and keep the approved stack. Meanwhile, everything that doesn't need those packages is built and tested.
+The Player System website is complete for the MVP: backend (FastAPI + Postgres), website (React), end-to-end tests and the production Docker stack. Everything in the definition of done passes in tests except remote access, which needs the stack running on your server behind your tunnel (`docs/DEPLOYMENT.md`, about 15 minutes).
 
-## Done this session
-| Item | Evidence |
-|---|---|
-| Repository assessment | No application code existed; docs and the prototype are kept as reference |
-| Architecture, database schema, API contract, testing and deployment plans | `docs/` |
-| Deterministic domain core: catalogue (6 attributes, 35 skills, starter templates), configurable XP/level/rank formulas, anti-farming, duplicate-proof ledger semantics, evidence-based skill ladder, development score, achievements, Character pattern evidence, quest and goal lifecycles, timeline daily planner (protected time, capacity, priorities, life slots, low energy, Minimum Clear, recovery, rest), feedback adaptations, insights, daily reflection | `backend/app/domain/` |
-| 85 unit tests passing (plus a 5,100-day randomised stress run of the protected-time guarantee) | `backend/tests/unit/`, `docs/TESTING.md` |
-| Three engine bugs found by tests and fixed | `docs/TESTING.md` |
+## Definition of done
 
-## Also done
-- Local git repository created (`main`). Commits so far: design + domain core; this status update.
-- Deployment target confirmed: Linux server laptop with host `cloudflared` (D53–D55).
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| 1 | Log in | ✅ | e2e + `test_auth.py` |
+| 2 | Onboarding with North Star | ✅ | e2e full journey |
+| 3 | Goals across all six attributes | ✅ | Onboarding and Quests › Main quests, any attribute |
+| 4 | Explore and manage skills | ✅ | Attribute pages: awaken, add, specialise, rename, privacy, log evidence |
+| 5 | Daily quests generated and managed | ✅ | Planner + Today; add, edit, skip, move, cancel |
+| 6 | Execute quests with feedback | ✅ | Focus run (server timer, pause, stuck) → debrief |
+| 7 | XP and Player progression | ✅ | Reward panel; ledger; concurrent-completion test |
+| 8 | Attribute and skill development change meaningfully | ✅ | Evidence-based ladder; development score |
+| 9 | History and insights | ✅ | Chronicle: reflection, history, System log, insights, achievements |
+| 10 | Adaptive replanning after setbacks | ✅ | Check-in, low energy, minimum and rest days, recovery |
+| 11 | Remote browser access | ⏳ | Deploy on your server (runbook ready) |
+| 12 | Restart without data loss | ✅ | e2e restarts the server mid-journey; backup/restore verified |
+| 13 | Works without an LLM | ✅ | AI off by default; rule-based fallback tested |
 
-## Next (needs package installs enabled, in a new chat)
-1. Backend skeleton, SQLAlchemy models, Alembic migration, persistence tests on Postgres 16.
-2. Authentication with devices and sessions.
-3. Frontend skeleton with the prototype's design tokens.
-4. Then Milestones 2–6 as in `IMPLEMENTATION_PLAN.md`.
+## Tests
+144 backend (94% coverage), 6 frontend, 5 end-to-end, all passing. Details and the ten bugs the tests caught: `docs/TESTING.md`.
+
+## Next
+1. **You:** deploy on the server laptop (`docs/DEPLOYMENT.md`), then play for a week.
+2. **Me, after you've used it:** tune difficulty and capacity defaults from your real feedback; Safari/iPhone check; decide whether to start the iPhone app or wall display next.
 
 ## Risks
 | Risk | Mitigation |
 |---|---|
-| Installs stay blocked | Fallback: the dependency-free domain core can sit behind Starlette + SQLite with no rework of the engines |
-| Laptop server sleeps or reboots | Compose `restart: unless-stopped`, lid/sleep settings, nightly backups, uptime monitor (`docs/DEPLOYMENT.md`) |
+| First image build happens on your server (Docker Hub is blocked here) | Stack is validated; send me `docker compose logs` if a build fails |
+| Laptop sleeps or the disk fails | Lid/sleep settings, `restart: unless-stopped`, daily verified backups; copy `deploy/backups/` off the laptop |
+| One password protects personal data | Add Cloudflare Access in front (Q11) |
 | Self-reported evidence can be gamed | Rules count independence and distinct days; proofs and trials gate the top states and rank |
-| Scope creep from the three-screen vision | Website only; backend provisions (devices, sync outbox, display scope) without building other clients |

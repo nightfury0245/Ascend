@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = []
     static_dir: str | None = None          # serve the built website from FastAPI (dev/e2e only; nginx in production)
     login_rate_per_minute: int = 8
+    refresh_reuse_grace_seconds: int = 30   # a rotated refresh token may be replayed this long after (lost response)
     engine_config_path: str | None = None  # optional JSON with ProgressionConfig/PlanningConfig overrides
     # AI (optional, off by default)
     ai_enabled: bool = False

@@ -8,3 +8,7 @@ frontend/dist/
 deploy/.env
 backups/
 *.dump
+*.tsbuildinfo
+e2e/screenshots/
+.coverage
+htmlcov/

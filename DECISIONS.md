@@ -69,3 +69,16 @@ Format: ID · decision · reason · trade-off · status (Proposed = awaiting Pha
 | D53 | The server laptop runs Linux; the runbook targets Docker Engine + compose plugin on Linux, backups scheduled by the compose backup service | Your answer | Windows + Docker Desktop | Accepted |
 | D54 | `cloudflared` stays on the host (already running). Compose publishes nginx only on `127.0.0.1:8080`; the tunnel's public hostname points to `http://localhost:8080` | Reuse your working tunnel; nothing exposed to the LAN | cloudflared as a compose service | Accepted |
 | D55 | Local git repository in `progress-tracker` (branch `main`), one commit per completed step, no remote yet | Your choice; history and rollbacks without a hosted service | Private GitHub repo | Accepted |
+| D56 | The skill-advance bonus (+50 XP) is paid only for reaching Practicing or higher, and only on the skill the quest credited | Specialisations otherwise let one quest farm several bonuses | Bonus on every state change | Done |
+| D57 | At day rollover, unused System suggestions (template quests) expire; the Player's own unfinished quests go back to the pool for the planner | Suggestions shouldn't pile up; your own quests shouldn't vanish | Expire everything (no backlog at all) | Done |
+| D58 | Fonts are self-hosted (`@fontsource`); the site loads nothing from third parties, so the CSP is `'self'` only | Privacy and a strict CSP | Google Fonts | Done |
+| D59 | Insights are computed on read from current data; only dismissals are stored (`insight_dismissals`) | Always current, nothing to keep in sync | Stored insight rows regenerated daily | Done |
+| D60 | "Gone quiet" is counted from your start date, not from "never" | Day one told you all six attributes were neglected | Grace period constant | Done |
+| D61 | A quest you add for today replans today immediately, and your own quests for today outrank System suggestions (+0.5 score). If it still doesn't fit, you're told why | Adding "today" and not seeing it felt broken | Insert without replanning (could exceed capacity) | Done |
+| D62 | A replayed refresh token is forgiven for 30 s (the previous response was lost, e.g. page reload), then treated as theft | Reloading at the wrong moment signed you out | No grace; longer grace | Done |
+| D63 | Database work commits before the response is sent (`scope="function"` session) | FastAPI's default committed after replying, so a fast next request could miss your write | Commit inside every service | Done |
+| D64 | `tzdata` ships with the backend; any IANA name, including legacy aliases, is accepted | Chrome reports `Asia/Calcutta`; slim images have no zone data | Map aliases by hand | Done |
+| D65 | On phones the skill constellation becomes a vertical list with the same nodes | No sideways scrolling at 390 px | Zoomable canvas | Done |
+| D66 | Backups run in their own compose service (daily loop, `pg_dump -Fc`, verified, 14 days, optional `age`). Restore is a single documented command | No host cron to set up; restore tested | Host cron; volume snapshots | Done |
+| D67 | Changing your password signs out every other session | A lost phone keeps no access after a password change | Keep sessions | Done |
+| D68 | After signing in, you return to the page you were on | Expected behaviour on a reload or expired session | Always land on Status | Done |

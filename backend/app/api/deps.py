@@ -30,7 +30,7 @@ def _bearer(authorization: str | None) -> str:
     return authorization.split(" ", 1)[1].strip()
 
 
-def current_auth(request: Request, db: Session = Depends(get_db), settings: Settings = Depends(get_settings),
+def current_auth(request: Request, db: Session = Depends(get_db, scope="function"), settings: Settings = Depends(get_settings),
                  authorization: str | None = Header(default=None)) -> Auth:
     try:
         claims = decode_access_token(_bearer(authorization), settings.jwt_secret)
@@ -48,7 +48,7 @@ def current_auth(request: Request, db: Session = Depends(get_db), settings: Sett
     return Auth(player, sid, claims.get("scope", "full"))
 
 
-def full_player(request: Request, auth: Auth = Depends(current_auth), db: Session = Depends(get_db)) -> Player:
+def full_player(request: Request, auth: Auth = Depends(current_auth), db: Session = Depends(get_db, scope="function")) -> Player:
     """A Player with a full-scope token. Runs the lazy day rollover before any read or write."""
     if auth.scope != "full":
         raise ApiError(403, "forbidden", "This device can only show the display view.")

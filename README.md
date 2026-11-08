@@ -8,18 +8,27 @@ A personal development System inspired by RPG progression. You are the Player. Y
 |---|---|
 | `backend/app/domain/` | The deterministic engines: progression, planning, lifecycle, feedback, insights. Pure Python, no dependencies |
 | `backend/tests/` | Tests (`cd backend && python -m pytest`) |
-| `frontend/` | Website (React + TypeScript + Vite), from Milestone 1 |
-| `deploy/` | Docker Compose, nginx, backups, from Milestone 6 |
+| `backend/app/` | FastAPI API: services, database models and migrations, auth, optional AI gateway |
+| `frontend/` | Website (React + TypeScript + Vite) |
+| `e2e/` | End-to-end browser journeys (Playwright) |
+| `deploy/` | Docker Compose, nginx, backups: see `docs/DEPLOYMENT.md` |
 | `docs/` | Architecture, database schema, API, testing, deployment |
 | `design/` | Approved interactive prototype and design brief (reference only) |
 | `architecture/` | Early design notes from September 2026 (superseded by `docs/`) |
 | `PROJECT_STATUS.md` · `IMPLEMENTATION_PLAN.md` · `DECISIONS.md` · `OPEN_QUESTIONS.md` | Project management |
 
-## Run the tests
+## Run it locally
 
 ```bash
-cd backend
-python -m pytest
+# Postgres 16 on localhost:5433 with a database player_dev, then:
+cd backend && pip install -e ".[dev]" && alembic upgrade head && uvicorn app.main:app --reload
+cd frontend && npm ci && npm run dev          # http://localhost:5173 (proxies /api to :8000)
 ```
 
-Requires Python 3.11+. The domain tests need only `pytest`.
+## Deploy
+
+`docs/DEPLOYMENT.md`: Docker Compose on your Linux server, behind your existing Cloudflare Tunnel.
+
+## Tests
+
+See `docs/TESTING.md` for backend, frontend and end-to-end commands.
