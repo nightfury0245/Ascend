@@ -91,7 +91,7 @@ Copy `deploy/backups/` off the laptop regularly (second disk or cloud storage): 
 | Symptom in `docker compose logs backend` | Cause and fix |
 |---|---|
 | `failed to resolve host '…@db'` | Older version put the password inside the database URL, so an `@` in it broke the URL. Fixed: the password is now passed on its own (`DATABASE_PASSWORD`). Update the code and `docker compose up -d --build`. Your existing password and data stay as they are |
-| `password authentication failed` | `POSTGRES_PASSWORD` was changed after the first start. Postgres keeps the password it was created with. Put the original back, or (only if there's no data yet) `docker compose down -v` and start again |
+| `password authentication failed` | `POSTGRES_PASSWORD` in `.env` changed after the database was first created; Postgres keeps the password it was created with. Run `sh sync-db-password.sh` from `deploy/`: it sets the database password to the one in `.env` and restarts the app. All data is kept |
 | `web` stays "waiting" | It waits for the backend to be healthy; check the backend log first |
 
 First build on the server: done 8 Nov 2026. Images built, Postgres initialised, the backup service scheduled its first run.
