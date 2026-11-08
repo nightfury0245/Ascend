@@ -17,7 +17,7 @@ Authorised 8 Nov 2026 ("Execution authorization: build Player System MVP"). Mile
 | SQLAlchemy models + first Alembic migration + persistence tests on Postgres 16 | ⏳ Needs installs |
 | Auth: setup, login, refresh rotation, logout, devices, CSRF, rate limit + tests | ⏳ Needs installs |
 | Frontend skeleton: Vite + React + TS, design tokens from the prototype, router, API client, login screen | ⏳ Needs installs |
-| `git init` + `.gitignore` + first commit | ⏳ Needs file-deletion permission in your folder (git manages lock files) |
+| `git init` + `.gitignore` + first commit | ✅ Done (local repository, branch `main`) |
 
 ## Milestone 2: Player foundation
 Onboarding (atomic) · Player profile · North Star · six attributes with priorities and the Focus limit · skill trees (awaken, add, specialisations, privacy) · goals and milestones · Player Status with radar from persisted data · attribute pages · integration tests.

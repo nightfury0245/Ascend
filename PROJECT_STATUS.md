@@ -16,6 +16,10 @@ Phase 1 design (v2, six-attribute Complete Human model) was approved. In the fir
 | 85 unit tests passing (plus a 5,100-day randomised stress run of the protected-time guarantee) | `backend/tests/unit/`, `docs/TESTING.md` |
 | Three engine bugs found by tests and fixed | `docs/TESTING.md` |
 
+## Also done
+- Local git repository created (`main`). Commits so far: design + domain core; this status update.
+- Deployment target confirmed: Linux server laptop with host `cloudflared` (D53–D55).
+
 ## Next (needs package installs enabled, in a new chat)
 1. Backend skeleton, SQLAlchemy models, Alembic migration, persistence tests on Postgres 16.
 2. Authentication with devices and sessions.

@@ -66,3 +66,6 @@ Format: ID · decision · reason · trade-off · status (Proposed = awaiting Pha
 | D50 | Enums stored as text + CHECK constraints | Easy migrations | Native PG enums | Accepted |
 | D51 | AI off by default; one OpenAI-compatible gateway; outputs are validated proposals only | MVP must work without inference | AI in the core loop | Accepted |
 | D52 | Seed content is life-oriented only (generic starter templates). Your engineering quests are your data, entered through onboarding or goals | "Life-oriented rather than career-oriented" | Seed the prototype's career data | Accepted |
+| D53 | The server laptop runs Linux; the runbook targets Docker Engine + compose plugin on Linux, backups scheduled by the compose backup service | Your answer | Windows + Docker Desktop | Accepted |
+| D54 | `cloudflared` stays on the host (already running). Compose publishes nginx only on `127.0.0.1:8080`; the tunnel's public hostname points to `http://localhost:8080` | Reuse your working tunnel; nothing exposed to the LAN | cloudflared as a compose service | Accepted |
+| D55 | Local git repository in `progress-tracker` (branch `main`), one commit per completed step, no remote yet | Your choice; history and rollbacks without a hosted service | Private GitHub repo | Accepted |
