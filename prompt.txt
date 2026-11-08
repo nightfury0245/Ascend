@@ -1,0 +1,1800 @@
+# Role
+
+You are a senior staff/principal software architect and product engineer.
+
+Your task is to architect and then implement a production-quality personal engineering/career tracker called **Engineering Cockpit**.
+
+This is not a generic habit tracker.
+
+It is a **personal adaptive career operating system** whose purpose is to help me become interview-ready for strong software engineering roles while simultaneously improving my production engineering capability.
+
+The system must track progress, generate daily goals, generate optional bonus goals, collect feedback, evaluate whether the plan is working, and dynamically adjust future goals based on actual performance.
+
+You should think like a product architect, backend engineer, data engineer, and UX designer.
+
+Do not blindly implement every feature below if you believe a simpler architecture is better. Make sensible engineering tradeoffs and document them.
+
+---
+
+# 1. User Context
+
+I am a software engineer with approximately 4 years of experience.
+
+My long-term goal is to become a strong production software engineer and eventually move toward software architecture.
+
+My current career target is:
+
+* Primary target: strong SWE/backend/platform/AI engineering role
+* Near-term compensation target: ₹40L+ within approximately 10 months
+* Stretch target: international remote role paying materially more than ₹40L equivalent
+* Interview-readiness target: approximately 6 months
+* Top product companies are valid opportunities if they arise
+* Internal promotion is secondary
+* Master's, startup, and freelancing are currently parked
+
+The system should help me execute this plan rather than constantly reconsider the plan.
+
+Do NOT build a system that encourages endless goal-setting.
+
+The system should prioritize execution, feedback, and adaptation.
+
+---
+
+# 2. Core Philosophy
+
+The application should follow this principle:
+
+> Optimize for capability and evidence, not activity.
+
+For example:
+
+Bad metric:
+
+"Studied DSA for 4 hours."
+
+Better metric:
+
+"Solved 4 medium graph problems, 3 independently."
+
+Bad:
+
+"Worked on system design."
+
+Better:
+
+"Designed a notification system and identified bottlenecks, failure modes, and scaling strategy."
+
+The application must therefore distinguish between:
+
+* Time spent
+* Activity completed
+* Capability demonstrated
+* Outcome achieved
+
+Do not allow the dashboard to become a glorified time tracker.
+
+---
+
+# 3. Primary System Loop
+
+The central product loop is:
+
+```text
+Long-term Goals
+      ↓
+Current Capability
+      ↓
+Plan
+      ↓
+Daily Goals
+      ↓
+Execution
+      ↓
+Feedback
+      ↓
+Evaluation
+      ↓
+Plan Adjustment
+      ↓
+Next Daily Goals
+      ↓
+...
+```
+
+This loop is the heart of the system.
+
+The system should continuously answer:
+
+1. What should I do today?
+2. Why am I doing it?
+3. Did I actually do it?
+4. How difficult was it?
+5. What did I learn?
+6. Where am I weak?
+7. Is the current plan working?
+8. What should change tomorrow/next week?
+
+---
+
+# 4. Major Areas
+
+The application should initially support these areas:
+
+## Career
+
+* Interview preparation
+* DSA
+* System design
+* Backend engineering
+* Distributed systems
+* Cloud/infrastructure
+* AI systems
+* Production engineering
+* Job applications
+* Interview performance
+
+## Engineering Evidence
+
+* Engineering journal
+* Architecture decisions
+* Experiments
+* Performance tests
+* Production problems
+* Technical learnings
+
+## Personal Execution
+
+* Daily goals
+* Bonus goals
+* Weekly goals
+* Weekly reviews
+* Feedback
+* Energy/focus tracking
+
+---
+
+# 5. Long-Term Goals
+
+The user should be able to define goals such as:
+
+```text
+Goal:
+Become interview-ready for ₹40L+ SWE roles
+
+Deadline:
+6 months
+
+Priority:
+Critical
+
+Success criteria:
+- Solve common medium DSA problems independently
+- Explain common system designs
+- Demonstrate strong backend fundamentals
+- Complete mock interviews
+- Apply consistently
+```
+
+Goals should support:
+
+* title
+* description
+* priority
+* target date
+* success criteria
+* category
+* status
+* measurable metrics
+
+Goals can have sub-goals.
+
+Example:
+
+```text
+Career Goal
+│
+├── DSA
+│   ├── Arrays
+│   ├── Trees
+│   ├── Graphs
+│   └── DP
+│
+├── System Design
+│   ├── Fundamentals
+│   ├── API design
+│   ├── Databases
+│   └── Distributed systems
+│
+├── Backend
+│   ├── Python
+│   ├── PostgreSQL
+│   ├── Redis
+│   └── Kafka
+│
+└── Interview
+    ├── Mock interviews
+    └── Applications
+```
+
+---
+
+# 6. Capability Model
+
+Do not represent skills merely as percentages.
+
+Create a capability model.
+
+Each skill can have a state such as:
+
+```text
+Unknown
+↓
+Familiar
+↓
+Learning
+↓
+Practicing
+↓
+Can solve/build independently
+↓
+Production capable
+↓
+Interview ready
+```
+
+For example:
+
+```text
+Graph Algorithms
+State: Practicing
+
+Evidence:
+- 18 problems solved
+- 11 independently
+- 4 with hints
+- 3 required solution
+- Average medium solve time: 34 min
+- Last 5 independent success: 4/5
+```
+
+The system should calculate confidence based on evidence.
+
+Do NOT let the user simply enter:
+
+"Graphs = 80%"
+
+Evidence should drive capability estimates.
+
+---
+
+# 7. Daily Planning Engine
+
+The application must automatically generate daily goals.
+
+Every day it should determine:
+
+* available time
+* current priorities
+* weak areas
+* overdue items
+* recent performance
+* upcoming deadlines
+* fatigue/energy
+* recent goal completion
+* recent failure patterns
+* long-term objectives
+
+Then generate:
+
+### Core Goals
+
+These are the minimum goals required to stay on track.
+
+Example:
+
+```text
+TODAY
+
+Core Goal 1
+Solve 2 medium graph problems.
+
+Reason:
+Graph independent-solving rate is below target.
+
+Core Goal 2
+Design a URL shortener for 45 minutes.
+
+Reason:
+System-design practice is below weekly target.
+
+Core Goal 3
+Review PostgreSQL indexing for 30 minutes.
+
+Reason:
+Recent interview feedback identified database fundamentals as a weakness.
+```
+
+---
+
+# 8. Bonus Goals
+
+Every day should optionally contain a small number of bonus goals.
+
+Bonus goals must NOT be required for success.
+
+Example:
+
+```text
+BONUS
+
+○ Solve one hard graph problem
+○ Read one distributed systems paper
+○ Implement a small Redis cache
+○ Review yesterday's engineering journal
+```
+
+Rules:
+
+* Maximum 1–3 bonus goals.
+* Bonus goals should never make the user feel behind.
+* Bonus goals should adapt based on the user's strengths and weaknesses.
+* If the user repeatedly completes bonus goals, the system may gradually increase core capacity.
+* If the user repeatedly fails core goals, bonus goals should be reduced or removed.
+
+The system should distinguish:
+
+```text
+Core completion = plan adherence
+Bonus completion = extra capacity
+```
+
+---
+
+# 9. Time Budget
+
+The daily planner must work within a time budget.
+
+The user should specify:
+
+```text
+Available personal development time:
+2 hours
+
+Energy:
+Medium
+
+Gym:
+Yes
+
+Workday:
+9 hours
+```
+
+The planner should never generate:
+
+```text
+3.5 hours of goals
+```
+
+when only:
+
+```text
+2 hours
+```
+
+are available.
+
+Every task should have an estimated duration.
+
+The planner should account for realistic overhead.
+
+For example:
+
+```text
+DSA problem:
+35 minutes
+
+Review:
+15 minutes
+
+System design:
+45 minutes
+
+Reflection:
+10 minutes
+```
+
+Total:
+
+105 minutes.
+
+---
+
+# 10. Adaptive Planning Engine
+
+This is one of the most important components.
+
+The plan must dynamically change based on feedback.
+
+Example:
+
+Week 1:
+
+```text
+Graph problems:
+60% independent success
+```
+
+Week 2:
+
+```text
+Graph problems:
+70%
+```
+
+Week 3:
+
+```text
+Graph problems:
+85%
+```
+
+The system should reduce graph practice and allocate more time to weaker areas.
+
+Conversely:
+
+```text
+DP:
+35% independent success
+```
+
+The system should increase DP exposure.
+
+---
+
+# 11. Feedback Collection
+
+After completing a goal, ask for lightweight feedback.
+
+Do NOT make the user fill out a 20-field form.
+
+Use something like:
+
+```text
+Completed?
+[Yes] [Partially] [No]
+
+Difficulty:
+1 2 3 4 5
+
+Confidence:
+1 2 3 4 5
+
+Time:
+25 min
+
+Needed help?
+[None] [Hint] [Solution]
+
+Energy:
+Low / Medium / High
+
+Optional:
+"What made this difficult?"
+```
+
+The system should learn from this.
+
+---
+
+# 12. Failure Handling
+
+A failed goal should NOT automatically mean:
+
+"Try harder tomorrow."
+
+The system should classify why the goal failed.
+
+Possible reasons:
+
+```text
+Too difficult
+Too much workload
+Poor estimation
+Low energy
+Interrupted
+Didn't understand prerequisite
+Lost motivation
+Badly designed goal
+External event
+```
+
+The planner should use this information.
+
+Example:
+
+If:
+
+```text
+3 consecutive days:
+DSA goal missed
+Reason:
+work exhaustion
+```
+
+The system should reduce the next day's workload rather than increasing pressure.
+
+---
+
+# 13. Adaptive Difficulty
+
+Tasks should have a difficulty level.
+
+Example:
+
+```text
+DSA:
+Easy / Medium / Hard
+
+System Design:
+Introductory / Intermediate / Advanced
+
+Backend:
+Concept / Small implementation / Production-style implementation
+```
+
+The system should dynamically adjust difficulty.
+
+Example:
+
+```text
+Current:
+Medium DSA
+
+Independent success:
+90%
+
+Average time:
+28 minutes
+
+Adjustment:
+Introduce harder mediums / occasional hard problems.
+```
+
+Another example:
+
+```text
+Current:
+Medium DSA
+
+Independent success:
+35%
+
+Adjustment:
+Reduce difficulty and introduce prerequisite review.
+```
+
+---
+
+# 14. Weekly Planning
+
+Every week, generate a weekly plan.
+
+Example:
+
+```text
+WEEK 7
+
+Primary objective:
+Improve graph + database interview performance.
+
+Allocation:
+
+DSA                 35%
+System Design       25%
+Backend              20%
+AI/Production        10%
+Applications          10%
+```
+
+The allocation should be dynamically calculated from:
+
+* Goal importance
+* Current weakness
+* Deadline proximity
+* Recent performance
+* User feedback
+
+The user should be able to override it.
+
+---
+
+# 15. Weekly Review
+
+Every week ask:
+
+```text
+What did you accomplish?
+
+What became easier?
+
+What remained difficult?
+
+What did you avoid?
+
+What surprised you?
+
+What should change next week?
+
+Energy this week:
+1–5
+
+Confidence this week:
+1–5
+```
+
+Then produce:
+
+### Weekly Analysis
+
+```text
+Wins
+────
+Graph solving improved.
+
+Problems
+────────
+System design consistency dropped.
+
+Pattern
+───────
+Your Tuesday/Wednesday sessions have the
+highest completion rate.
+
+Adjustment
+──────────
+Move system design sessions earlier in the week.
+
+Next week
+─────────
+Increase system design by 30 minutes.
+Reduce bonus goals.
+```
+
+---
+
+# 16. Feedback-Driven Intelligence
+
+The planner should maintain a model of:
+
+```text
+Skill strength
+Skill weakness
+Learning velocity
+Task completion probability
+Estimated sustainable workload
+Preferred study time
+Energy patterns
+Failure patterns
+```
+
+For example:
+
+```text
+DSA:
+Strength: Medium
+
+System Design:
+Strength: Weak
+
+Backend:
+Strength: Strong
+
+AI:
+Strength: Strong
+
+Learning velocity:
+High
+
+Sustainable daily prep:
+~100 minutes
+
+Best performance:
+Morning
+
+Common failure:
+Overestimating available time
+```
+
+This should influence future planning.
+
+---
+
+# 17. Avoid Fake AI
+
+Do NOT add an LLM everywhere just because this is an AI-assisted tracker.
+
+Use deterministic algorithms wherever possible.
+
+For example:
+
+* Scheduling → deterministic optimization/rules
+* Progress calculations → deterministic
+* Skill scoring → deterministic
+* Time budgeting → deterministic
+* Streaks → deterministic
+* Goal prioritization → deterministic
+
+Use an LLM where it adds genuine value:
+
+* interpreting free-form feedback
+* summarizing weekly performance
+* extracting lessons from engineering journal entries
+* generating candidate goals
+* explaining why the plan changed
+* suggesting experiments
+* converting observations into actionable tasks
+
+The architecture should allow the LLM to be replaced.
+
+---
+
+# 18. AI Planner
+
+Create an AI planning layer.
+
+It should receive structured context such as:
+
+```json
+{
+  "long_term_goals": [],
+  "skills": [],
+  "recent_performance": [],
+  "feedback": [],
+  "unfinished_tasks": [],
+  "available_time": 120,
+  "energy": "medium",
+  "upcoming_deadlines": [],
+  "recent_interviews": []
+}
+```
+
+The AI should return structured JSON.
+
+Example:
+
+```json
+{
+  "core_goals": [
+    {
+      "title": "Solve two medium graph problems",
+      "duration_minutes": 60,
+      "reason": "Graph independent-solving rate remains below target",
+      "priority": "high"
+    }
+  ],
+  "bonus_goals": [],
+  "adjustments": [
+    {
+      "type": "increase",
+      "area": "graphs",
+      "reason": "..."
+    }
+  ]
+}
+```
+
+Never rely on free-form LLM output for core application state.
+
+Validate all AI-generated output against schemas.
+
+---
+
+# 19. Planning Algorithm
+
+Design a planning algorithm that combines:
+
+```text
+Priority
+×
+Weakness
+×
+Deadline urgency
+×
+Recent performance
+×
+Learning value
+×
+Historical completion probability
+×
+Available time
+```
+
+Do not simply randomize goals.
+
+Document the scoring model.
+
+The architecture should make the algorithm replaceable.
+
+Start with a deterministic scoring engine.
+
+Later allow an LLM to provide recommendations that are evaluated by the deterministic layer.
+
+---
+
+# 20. Goal Lifecycle
+
+Every goal should move through:
+
+```text
+Generated
+↓
+Accepted
+↓
+Started
+↓
+Completed / Partial / Failed
+↓
+Feedback collected
+↓
+Evaluated
+↓
+Learning signal generated
+↓
+Future plan adjusted
+```
+
+Support rescheduling.
+
+Do not silently move failed goals forever.
+
+Record the original date and rescheduled date.
+
+---
+
+# 21. Engineering Journal
+
+Create an engineering journal.
+
+Fields:
+
+```text
+Title
+Problem
+Context
+Constraints
+Options
+Decision
+Reasoning
+Implementation
+Failure
+Measurement
+Result
+Lessons
+Tags
+Related skills
+```
+
+The AI should be able to analyze these entries.
+
+Example:
+
+> "What backend weaknesses appear repeatedly in my engineering journal?"
+
+Or:
+
+> "Find production engineering decisions that could become interview stories."
+
+---
+
+# 22. Interview Tracker
+
+Track:
+
+```text
+Company
+Role
+Date
+Stage
+Result
+Questions
+DSA performance
+System design performance
+Backend performance
+Behavioral performance
+Feedback
+Weaknesses
+Follow-up actions
+```
+
+The system should extract recurring weaknesses.
+
+Example:
+
+```text
+Last 5 interviews
+
+Database questions:
+4 occurrences
+
+Weak performance:
+3 occurrences
+
+Recommendation:
+Increase database fundamentals
+allocation next week.
+```
+
+---
+
+# 23. Application Tracker
+
+Track:
+
+```text
+Company
+Role
+Location
+Compensation if known
+Application date
+Stage
+Status
+Interview dates
+Referral
+Resume version
+Notes
+```
+
+Track conversion metrics:
+
+```text
+Applications → Recruiter screens
+Recruiter screens → Technical interviews
+Technical interviews → Final rounds
+Final rounds → Offers
+```
+
+Do not optimize for application volume alone.
+
+---
+
+# 24. Dashboard
+
+The dashboard should show:
+
+### North Star
+
+```text
+Interview readiness
+```
+
+But explain how it is calculated.
+
+Also show:
+
+```text
+Current focus
+Today's core goals
+Bonus goals
+Weekly progress
+Skill weaknesses
+Recent wins
+Upcoming interviews
+Application pipeline
+Engineering evidence
+```
+
+Avoid vanity metrics.
+
+---
+
+# 25. Personal Scoreboard
+
+Create a "Personal Scoreboard."
+
+Track:
+
+```text
+DSA independent solve rate
+System design sessions
+Backend projects/experiments
+Production engineering evidence
+Mock interviews
+Applications
+Interview conversion
+Weekly consistency
+```
+
+The scoreboard should compare the user against their **own historical performance**, never against other people.
+
+---
+
+# 26. Notifications
+
+Design the system so notifications can eventually exist.
+
+Examples:
+
+```text
+Morning:
+"Here are today's 3 core goals."
+
+Evening:
+"You completed 2/3. What happened with the remaining goal?"
+
+Sunday:
+"Weekly review is ready."
+```
+
+But don't implement push notifications in V1 unless necessary.
+
+---
+
+# 27. Authentication
+
+This is a private personal application.
+
+Implement basic authentication.
+
+Requirements:
+
+* secure password hashing
+* session/JWT authentication
+* protected APIs
+* no public personal data
+* environment-based secrets
+* no secrets committed to Git
+
+Do not over-engineer multi-tenancy in V1.
+
+However, structure the code so multi-user support could be added later.
+
+---
+
+# 28. Technology Stack
+
+Preferred stack:
+
+Frontend:
+
+* React
+* TypeScript
+* Vite
+* modern component library
+* responsive UI
+
+Backend:
+
+* Python
+* FastAPI
+* Pydantic
+* SQLAlchemy
+
+Database:
+
+* PostgreSQL
+
+Infrastructure:
+
+* Docker
+* Docker Compose
+* Nginx
+
+Authentication:
+
+* secure session or JWT implementation
+
+Testing:
+
+* pytest
+* frontend unit/component tests
+* API integration tests
+
+Use migrations.
+
+Use environment variables.
+
+Provide:
+
+```text
+.env.example
+```
+
+---
+
+# 29. API Architecture
+
+Design a clean REST API.
+
+Examples:
+
+```text
+POST   /api/goals
+GET    /api/goals
+PATCH  /api/goals/{id}
+
+GET    /api/daily-plan
+POST   /api/daily-plan/generate
+POST   /api/tasks/{id}/complete
+POST   /api/tasks/{id}/feedback
+
+GET    /api/skills
+PATCH  /api/skills/{id}
+
+POST   /api/weekly-review
+GET    /api/weekly-review/{id}
+
+POST   /api/engineering-entries
+GET    /api/engineering-entries
+
+POST   /api/interviews
+GET    /api/interviews
+
+POST   /api/applications
+GET    /api/applications
+
+GET    /api/dashboard
+```
+
+Design these properly rather than blindly copying them.
+
+---
+
+# 30. Data Model
+
+Design a normalized PostgreSQL schema.
+
+At minimum consider:
+
+```text
+users
+goals
+goal_dependencies
+skills
+skill_evidence
+tasks
+daily_plans
+task_feedback
+weekly_plans
+weekly_reviews
+engineering_entries
+experiments
+applications
+interviews
+interview_feedback
+planning_decisions
+```
+
+Avoid unnecessary tables.
+
+Document relationships.
+
+Use indexes where appropriate.
+
+Use timestamps consistently in UTC.
+
+---
+
+# 31. Planning Decisions Must Be Auditable
+
+Every major automatic plan adjustment should be recorded.
+
+Example:
+
+```text
+Planning Decision
+
+Date:
+2026-09-25
+
+Changed:
+System Design allocation
+45 → 60 minutes
+
+Reason:
+- 3 missed sessions in previous 2 weeks
+- upcoming interview
+- low confidence
+- high goal priority
+
+Expected outcome:
+Increase system-design consistency.
+```
+
+This is important because the user should understand:
+
+> "Why did the system tell me to do this?"
+
+---
+
+# 32. Explainability
+
+Never make the system say:
+
+> "AI decided you should do this."
+
+Instead:
+
+> "I increased system-design practice because your last three reviews showed low confidence and your next interview is in 10 days."
+
+Every adaptive decision should have a human-readable reason.
+
+---
+
+# 33. Anti-Burnout Logic
+
+This is critical.
+
+The system should NOT continuously increase workload simply because the user completed everything.
+
+Track sustainable capacity.
+
+If the user repeatedly completes 100%:
+
+Increase difficulty before dramatically increasing volume.
+
+For example:
+
+```text
+Instead of:
+
+2 problems → 5 problems
+
+Prefer:
+
+2 problems → harder problems
+```
+
+If workload completion falls:
+
+```text
+Reduce volume
+Preserve important goals
+Reduce bonus goals
+Adjust estimated durations
+```
+
+The system should explicitly protect:
+
+* sleep
+* exercise
+* leisure
+* work responsibilities
+
+The goal is sustainable performance, not maximum daily productivity.
+
+---
+
+# 34. Minimum Viable Day
+
+Create a fallback mode.
+
+If the user has very little time:
+
+```text
+MINIMUM VIABLE DAY
+
+20 minutes
+
+○ One DSA problem OR
+○ 20 minutes system design OR
+○ Review one technical concept
+```
+
+Completing the minimum viable day should prevent the system from interpreting one bad day as failure.
+
+---
+
+# 35. Recovery Mode
+
+If the user reports:
+
+```text
+Low energy
+High workload
+Poor sleep
+Multiple missed goals
+```
+
+activate:
+
+```text
+Recovery Mode
+```
+
+In recovery mode:
+
+* reduce workload
+* eliminate bonus goals
+* prioritize the most important single task
+* avoid increasing difficulty
+* allow rescheduling
+* explicitly explain the adjustment
+
+---
+
+# 36. Architecture Requirements
+
+Use clear separation:
+
+```text
+Frontend
+   ↓
+API Layer
+   ↓
+Application Services
+   ↓
+Domain Logic
+   ↓
+Repositories
+   ↓
+PostgreSQL
+```
+
+AI services should be isolated:
+
+```text
+AI Planner
+AI Feedback Analyzer
+AI Weekly Reviewer
+AI Journal Analyzer
+```
+
+Do not couple business logic directly to an LLM provider.
+
+Create an abstraction such as:
+
+```python
+class LLMProvider:
+    async def generate(...)
+```
+
+Possible providers:
+
+* OpenAI-compatible API
+* Anthropic
+* other compatible providers
+
+Provider configuration should come from environment variables.
+
+---
+
+# 37. AI Gateway
+
+The application should be compatible with an OpenAI-style endpoint.
+
+I may use an AI gateway/router such as OmniRoute.
+
+Therefore:
+
+```text
+AI Application
+      ↓
+OpenAI-compatible client
+      ↓
+Configured base URL
+      ↓
+AI Gateway
+      ↓
+Selected model
+```
+
+Do not hard-code a specific provider into the application.
+
+---
+
+# 38. Observability
+
+Implement basic production observability.
+
+At minimum:
+
+* structured logs
+* request IDs
+* error logging
+* health endpoint
+* database health
+* AI request latency
+* AI token usage if available
+* AI cost if available
+* planning generation duration
+
+Potential metrics:
+
+```text
+HTTP request latency
+API error rate
+AI latency
+AI failures
+Goal completion rate
+Planning generation time
+```
+
+Don't deploy Prometheus/Grafana in V1 unless it materially improves the implementation.
+
+Design for it.
+
+---
+
+# 39. Security
+
+Consider:
+
+* authentication
+* authorization
+* SQL injection protection
+* input validation
+* XSS
+* CSRF where applicable
+* rate limiting
+* secret management
+* secure cookies/tokens
+* HTTPS
+* logging without sensitive information
+* AI prompt injection risks
+
+AI-generated content must never directly execute code or perform privileged actions.
+
+---
+
+# 40. AI Safety
+
+Treat user-entered text as untrusted data.
+
+For example, an engineering journal entry might contain malicious instructions.
+
+The AI planner should treat journal entries and imported content as data, not system instructions.
+
+Use structured prompts.
+
+Validate structured output.
+
+Never let the model directly mutate the database.
+
+The application should validate and authorize all mutations.
+
+---
+
+# 41. UX Principles
+
+The UI should be:
+
+* clean
+* fast
+* minimal
+* data-oriented
+* dark/light mode if easy
+* mobile-friendly
+* keyboard-friendly
+
+The home screen should not overwhelm the user.
+
+The most important thing should be obvious:
+
+> "What should I do today?"
+
+Then:
+
+> "How am I progressing?"
+
+Then:
+
+> "What changed?"
+
+---
+
+# 42. First-Time Setup
+
+On first login, guide the user through:
+
+### Step 1
+
+Define long-term career goal.
+
+### Step 2
+
+Choose target timeline.
+
+### Step 3
+
+Rate current capability.
+
+### Step 4
+
+Define available weekly time.
+
+### Step 5
+
+Define protected commitments:
+
+```text
+Sleep
+Gym
+Work
+Leisure
+```
+
+### Step 6
+
+Create initial plan.
+
+### Step 7
+
+Generate first daily plan.
+
+The setup should take less than 10 minutes.
+
+---
+
+# 43. Seed Data
+
+Create realistic seed data for development.
+
+Include:
+
+* sample goals
+* sample skills
+* DSA problems
+* sample weekly plan
+* sample daily plan
+* sample engineering journal
+* sample application
+* sample interview
+
+Clearly mark seed data.
+
+---
+
+# 44. Development Process
+
+Do NOT immediately generate the entire application.
+
+First produce:
+
+1. Product requirements
+2. Architecture
+3. Domain model
+4. Database schema
+5. API contract
+6. Planning algorithm
+7. AI architecture
+8. UI information architecture
+9. Security model
+10. Deployment architecture
+
+Then identify architectural risks.
+
+Then propose an implementation plan divided into small vertical slices.
+
+For example:
+
+### Slice 1
+
+Authentication + database + basic dashboard.
+
+### Slice 2
+
+Goals + skills.
+
+### Slice 3
+
+Daily plans.
+
+### Slice 4
+
+Task completion + feedback.
+
+### Slice 5
+
+Adaptive planning engine.
+
+### Slice 6
+
+AI planning assistant.
+
+### Slice 7
+
+Engineering journal.
+
+### Slice 8
+
+Interview/application tracking.
+
+### Slice 9
+
+Analytics.
+
+### Slice 10
+
+Deployment + observability.
+
+Each slice should leave the application runnable.
+
+---
+
+# 45. Testing Strategy
+
+Create tests for:
+
+### Planning
+
+* insufficient time
+* excessive goals
+* missed goals
+* repeated success
+* repeated failure
+* low energy
+* recovery mode
+* approaching deadline
+* weak skill
+* strong skill
+
+### AI
+
+* malformed output
+* missing fields
+* invalid duration
+* hallucinated skill
+* prompt injection
+* provider failure
+* timeout
+* rate limit
+
+### API
+
+* authentication
+* authorization
+* validation
+* CRUD
+* concurrency
+
+### Database
+
+* migrations
+* constraints
+* indexes
+* transaction behavior
+
+---
+
+# 46. Important Architectural Constraint
+
+Do not build microservices.
+
+Use a modular monolith.
+
+Preferred:
+
+```text
+React
+   ↓
+FastAPI modular monolith
+   ↓
+PostgreSQL
+```
+
+Not:
+
+```text
+20 microservices
+Kafka
+Redis
+Kubernetes
+service mesh
+event bus
+...
+```
+
+This is a personal application.
+
+Complexity must be justified by an actual requirement.
+
+---
+
+# 47. Future Architecture
+
+Design the system so it could eventually support:
+
+```text
+Calendar integration
+GitHub integration
+LeetCode tracking
+Job board/application imports
+Interview transcript analysis
+Email notifications
+Slack/Teams
+MCP tools
+AI agents
+Mobile application
+```
+
+But do NOT implement these now.
+
+---
+
+# 48. The AI Should Eventually Become an Agent
+
+The long-term vision is:
+
+```text
+                    Career Agent
+                         │
+       ┌─────────────────┼─────────────────┐
+       ▼                 ▼                 ▼
+   Planning Agent    Feedback Agent    Analysis Agent
+       │                 │                 │
+       └─────────────────┼─────────────────┘
+                         ▼
+                  Personal Knowledge
+                         │
+             ┌───────────┼───────────┐
+             ▼           ▼           ▼
+            DSA       Engineering   Interviews
+                      Journal
+```
+
+However, start with deterministic services and one AI planning service.
+
+Do not prematurely build a multi-agent architecture.
+
+---
+
+# 49. Definition of Success
+
+The application is successful if, after using it for 2–3 months, I can answer:
+
+1. What should I work on today?
+2. Why am I working on it?
+3. Am I improving?
+4. What are my biggest weaknesses?
+5. Is my workload sustainable?
+6. What changed in my plan and why?
+7. What evidence do I have that I'm becoming a stronger engineer?
+8. Am I becoming more interview-ready?
+9. What should I focus on next week?
+10. What should I stop doing?
+
+If the application cannot answer these questions, prioritize fixing that over adding features.
+
+---
+
+# 50. Final Instruction
+
+Before writing code, act as the architect.
+
+Review the entire specification.
+
+Identify:
+
+* ambiguities
+* contradictions
+* unnecessary complexity
+* missing domain concepts
+* risks
+* security concerns
+* scalability concerns
+* AI reliability concerns
+
+Then propose the architecture.
+
+Do not ask me dozens of questions.
+
+Where reasonable assumptions can be made, make them and document them.
+
+Only ask questions when the answer materially changes the architecture.
+
+After architecture approval, implement incrementally.
+
+At every stage:
+
+* explain the decision
+* show the relevant files
+* write tests
+* keep the application runnable
+* avoid unnecessary dependencies
+* avoid premature abstraction
+* preserve clean architecture
+
+Most importantly:
+
+**Build an adaptive engineering/career operating system, not a glorified todo list.**
