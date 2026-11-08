@@ -20,12 +20,12 @@ The Player System website is complete for the MVP: backend (FastAPI + Postgres),
 | 8 | Attribute and skill development change meaningfully | ✅ | Evidence-based ladder; development score |
 | 9 | History and insights | ✅ | Chronicle: reflection, history, System log, insights, achievements |
 | 10 | Adaptive replanning after setbacks | ✅ | Check-in, low energy, minimum and rest days, recovery |
-| 11 | Remote browser access | ⏳ | Deploy on your server (runbook ready) |
+| 11 | Remote browser access | ⏳ | First server build done 8 Nov; fixed a database-password bug it exposed; redeploy pending |
 | 12 | Restart without data loss | ✅ | e2e restarts the server mid-journey; backup/restore verified |
 | 13 | Works without an LLM | ✅ | AI off by default; rule-based fallback tested |
 
 ## Tests
-144 backend (94% coverage), 6 frontend, 5 end-to-end, all passing. Details and the ten bugs the tests caught: `docs/TESTING.md`.
+145 backend (94% coverage), 6 frontend, 5 end-to-end, all passing. Details and the ten bugs the tests caught: `docs/TESTING.md`.
 
 ## Next
 1. **You:** deploy on the server laptop (`docs/DEPLOYMENT.md`), then play for a week.
@@ -34,7 +34,7 @@ The Player System website is complete for the MVP: backend (FastAPI + Postgres),
 ## Risks
 | Risk | Mitigation |
 |---|---|
-| First image build happens on your server (Docker Hub is blocked here) | Stack is validated; send me `docker compose logs` if a build fails |
+| First image build happens on your server (Docker Hub is blocked here) | Images built on 8 Nov; one config bug found and fixed |
 | Laptop sleeps or the disk fails | Lid/sleep settings, `restart: unless-stopped`, daily verified backups; copy `deploy/backups/` off the laptop |
 | One password protects personal data | Add Cloudflare Access in front (Q11) |
 | Self-reported evidence can be gamed | Rules count independence and distinct days; proofs and trials gate the top states and rank |

@@ -82,3 +82,4 @@ Format: ID · decision · reason · trade-off · status (Proposed = awaiting Pha
 | D66 | Backups run in their own compose service (daily loop, `pg_dump -Fc`, verified, 14 days, optional `age`). Restore is a single documented command | No host cron to set up; restore tested | Host cron; volume snapshots | Done |
 | D67 | Changing your password signs out every other session | A lost phone keeps no access after a password change | Keep sessions | Done |
 | D68 | After signing in, you return to the page you were on | Expected behaviour on a reload or expired session | Always land on Status | Done |
+| D69 | The database password reaches the backend as its own setting (`DATABASE_PASSWORD`), not inside `DATABASE_URL` | A password with `@` broke the URL on the first deploy; generated passwords can contain anything | Require URL-encoding in `.env` | Done |

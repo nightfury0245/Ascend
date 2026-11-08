@@ -24,7 +24,7 @@ The e2e suite migrates its database from scratch, starts uvicorn itself (serving
 
 | Layer | Tests | Result |
 |---|---|---|
-| Backend unit (domain engines) | 95 | ✅ all pass |
+| Backend unit (domain engines) | 96 | ✅ all pass |
 | Backend integration (API + Postgres) | 49 | ✅ all pass |
 | Backend line coverage | | 94% |
 | Frontend unit (Vitest + Testing Library) | 6 | ✅ all pass |
@@ -80,6 +80,10 @@ Found by the e2e suite this session:
 Found while documenting:
 
 10. Changing the password didn't sign out other devices. It does now.
+
+Found on the first real deploy:
+
+11. A database password containing `@` broke the connection URL (the backend tried to reach host `0245@db`). The password is now passed separately and never parsed as part of a URL; covered by a unit test and a migration run with `x@y:z/0245`.
 
 ## Not covered yet
 - Visual regression (screenshots are captured but not diffed).

@@ -12,6 +12,14 @@ class Settings(BaseSettings):
 
     environment: str = Field("development", description="development | test | production")
     database_url: str = "postgresql+psycopg://postgres@localhost:5433/player_dev"
+    # Optional: the password on its own, so any character works (an "@" or ":" inside DATABASE_URL breaks the URL).
+    database_password: str | None = None
+
+    def sqlalchemy_url(self):
+        """The database URL with DATABASE_PASSWORD applied safely (no escaping needed)."""
+        from sqlalchemy.engine import make_url
+        url = make_url(self.database_url)
+        return url.set(password=self.database_password) if self.database_password else url
     jwt_secret: str = Field("dev-insecure-secret-change-me-dev-insecure-secret", min_length=32)
     access_token_minutes: int = 15
     refresh_token_days: int = 30

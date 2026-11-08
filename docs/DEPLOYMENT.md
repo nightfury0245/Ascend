@@ -86,4 +86,12 @@ Copy `deploy/backups/` off the laptop regularly (second disk or cloud storage): 
 - The backup script produced a dump that restored into a fresh database with identical row counts.
 - The website, served by the backend, passes the full e2e suite including a restart.
 
-**Not yet verified:** building the images. This workspace is blocked from Docker Hub, so the first `docker compose up --build` on your server is the first real build. If anything fails there, send me the output of `docker compose logs`.
+## Troubleshooting
+
+| Symptom in `docker compose logs backend` | Cause and fix |
+|---|---|
+| `failed to resolve host '…@db'` | Older version put the password inside the database URL, so an `@` in it broke the URL. Fixed: the password is now passed on its own (`DATABASE_PASSWORD`). Update the code and `docker compose up -d --build`. Your existing password and data stay as they are |
+| `password authentication failed` | `POSTGRES_PASSWORD` was changed after the first start. Postgres keeps the password it was created with. Put the original back, or (only if there's no data yet) `docker compose down -v` and start again |
+| `web` stays "waiting" | It waits for the backend to be healthy; check the backend log first |
+
+First build on the server: done 8 Nov 2026. Images built, Postgres initialised, the backup service scheduled its first run.

@@ -28,7 +28,8 @@ services:
       db: { condition: service_healthy }
     environment:
       ENVIRONMENT: production
-      DATABASE_URL: postgresql+psycopg://player:${POSTGRES_PASSWORD}@db:5432/player
+      DATABASE_URL: postgresql+psycopg://player@db:5432/player
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}       # passed separately, so any character is safe
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in deploy/.env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}

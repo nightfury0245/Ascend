@@ -13,7 +13,7 @@ from app.core.config import get_settings
 
 @lru_cache
 def get_engine(url: str | None = None) -> Engine:
-    return create_engine(url or get_settings().database_url, pool_pre_ping=True, pool_size=5, max_overflow=5,
+    return create_engine(url or get_settings().sqlalchemy_url(), pool_pre_ping=True, pool_size=5, max_overflow=5,
                          connect_args={"options": "-c timezone=UTC"}, future=True)
 
 
