@@ -1,0 +1,100 @@
+from app.core.config import get_settings
+from app.core.security import create_access_token
+
+from .conftest import PASSWORD, onboard, setup_player
+
+API = "/api/v1"
+
+
+def test_first_run_setup_only_once(client):
+    assert client.get(f"{API}/auth/status").json()["setup_required"] is True
+    setup_player(client)
+    assert client.get(f"{API}/auth/status").json()["setup_required"] is False
+    r = client.post(f"{API}/auth/setup", json={"email": "x@example.com", "password": PASSWORD, "display_name": "X"})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "registration_closed"
+
+
+def test_weak_password_and_bad_timezone_rejected(client):
+    assert client.post(f"{API}/auth/setup", json={"email": "a@example.com", "password": "short", "display_name": "A"}).status_code == 422
+    r = client.post(f"{API}/auth/setup", json={"email": "a@example.com", "password": PASSWORD, "display_name": "A",
+                                               "timezone": "Mars/Olympus"})
+    assert r.status_code == 400
+
+
+def test_login_and_protected_routes(client):
+    setup_player(client)
+    assert client.get(f"{API}/me").status_code == 401
+    assert client.post(f"{API}/auth/login", json={"email": "dheeraj@example.com", "password": "wrong password!"}).status_code == 401
+    r = client.post(f"{API}/auth/login", json={"email": "DHEERAJ@example.com", "password": PASSWORD})
+    assert r.status_code == 200
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    me = client.get(f"{API}/me", headers=h)
+    assert me.status_code == 200 and me.json()["onboarded"] is False
+    assert client.get(f"{API}/status", headers=h).json()["error"]["code"] == "onboarding_required"
+    assert client.get(f"{API}/me", headers={"Authorization": "Bearer garbage"}).status_code == 401
+
+
+def test_refresh_requires_csrf_and_rotates(client):
+    setup_player(client)
+    assert client.cookies.get("ps_refresh") and client.cookies.get("ps_csrf")
+    old_refresh = client.cookies.get("ps_refresh")
+    assert client.post(f"{API}/auth/refresh").status_code == 403          # cookie without CSRF header
+    r = client.post(f"{API}/auth/refresh", headers={"X-CSRF-Token": client.cookies.get("ps_csrf")})
+    assert r.status_code == 200 and r.json()["access_token"]
+    assert client.cookies.get("ps_refresh") != old_refresh
+    # replaying the rotated (stolen) token ends the session
+    r = client.post(f"{API}/auth/refresh", json={"refresh_token": old_refresh})
+    assert r.status_code == 401
+    r = client.post(f"{API}/auth/refresh", headers={"X-CSRF-Token": client.cookies.get("ps_csrf")})
+    assert r.status_code == 401
+
+
+def test_logout_revokes_session(client):
+    h = setup_player(client)
+    assert client.post(f"{API}/auth/logout", headers=h).status_code == 204
+    assert client.get(f"{API}/me", headers=h).status_code == 401
+
+
+def test_expired_access_token(client):
+    setup_player(client)
+    me = client.post(f"{API}/auth/login", json={"email": "dheeraj@example.com", "password": PASSWORD}).json()
+    token = create_access_token(secret=get_settings().jwt_secret, player_id=me["player"]["id"], session_id="00000000-0000-0000-0000-000000000000",
+                                scope="full", minutes=-1)
+    r = client.get(f"{API}/me", headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 401 and r.json()["error"]["code"] == "token_expired"
+
+
+def test_login_rate_limit(client):
+    setup_player(client)
+    codes = [client.post(f"{API}/auth/login", json={"email": "dheeraj@example.com", "password": "nope nope nope"}).status_code
+             for _ in range(get_settings().login_rate_per_minute + 1)]
+    assert codes[-1] == 429
+
+
+def test_native_and_wall_devices(client):
+    h = setup_player(client)
+    onboard(client, h)
+    r = client.post(f"{API}/auth/login", json={"email": "dheeraj@example.com", "password": PASSWORD,
+                                               "device": {"kind": "ios", "name": "iPhone"}})
+    assert "refresh_token" in r.json()                              # native clients get it in the body
+    wall = client.post(f"{API}/auth/login", json={"email": "dheeraj@example.com", "password": PASSWORD,
+                                                  "device": {"kind": "wall", "name": "Bedroom tablet"}}).json()
+    wh = {"Authorization": f"Bearer {wall['access_token']}"}
+    assert wall["device"]["scope"] == "display"
+    s = client.get(f"{API}/status", headers=wh)
+    assert s.status_code == 200 and "north_star" not in s.json() and len(s.json()["radar"]) == 6
+    assert client.get(f"{API}/quests", headers=wh).status_code == 403
+    devices = client.get(f"{API}/devices", headers=h).json()
+    assert {d["kind"] for d in devices} >= {"web", "ios", "wall"}
+    wall_id = next(d["id"] for d in devices if d["kind"] == "wall")
+    assert client.delete(f"{API}/devices/{wall_id}", headers=h).status_code == 204
+    assert client.get(f"{API}/status", headers=wh).status_code == 401
+
+
+def test_change_password(client):
+    h = setup_player(client)
+    assert client.post(f"{API}/me/password", json={"current_password": "wrong one!!", "new_password": "another long one"},
+                       headers=h).status_code == 400
+    assert client.post(f"{API}/me/password", json={"current_password": PASSWORD, "new_password": "another long one"},
+                       headers=h).status_code == 204
+    assert client.post(f"{API}/auth/login", json={"email": "dheeraj@example.com", "password": "another long one"}).status_code == 200

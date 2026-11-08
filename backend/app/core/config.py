@@ -1,0 +1,44 @@
+"""Runtime settings, read from environment variables (and an optional .env file)."""
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    environment: str = Field("development", description="development | test | production")
+    database_url: str = "postgresql+psycopg://postgres@localhost:5433/player_dev"
+    jwt_secret: str = Field("dev-insecure-secret-change-me-dev-insecure-secret", min_length=32)
+    access_token_minutes: int = 15
+    refresh_token_days: int = 30
+    allow_registration: bool = False
+    cookie_secure: bool = False
+    cookie_domain: str | None = None
+    default_timezone: str = "Asia/Kolkata"
+    expose_docs: bool = True
+    cors_origins: list[str] = []
+    static_dir: str | None = None          # serve the built website from FastAPI (dev/e2e only; nginx in production)
+    login_rate_per_minute: int = 8
+    engine_config_path: str | None = None  # optional JSON with ProgressionConfig/PlanningConfig overrides
+    # AI (optional, off by default)
+    ai_enabled: bool = False
+    ai_base_url: str | None = None
+    ai_model: str | None = None
+    ai_api_key: str | None = None
+    ai_timeout_seconds: float = 10.0
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    s = Settings()
+    if s.is_production and s.jwt_secret.startswith("dev-insecure"):
+        raise RuntimeError("JWT_SECRET must be set in production.")
+    return s

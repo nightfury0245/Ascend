@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Header, Request, Response
+from sqlalchemy.orm import Session
+
+from app.api.deps import Auth, current_auth
+from app.api.schemas import LoginIn, RefreshIn, SetupIn
+from app.core.config import Settings, get_settings
+from app.core.errors import ApiError
+from app.core.security import RateLimiter, new_csrf_token, tokens_match
+from app.db.session import get_db
+from app.services import auth as svc
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+REFRESH_COOKIE, CSRF_COOKIE = "ps_refresh", "ps_csrf"
+limiter = RateLimiter(get_settings().login_rate_per_minute)
+
+
+def _client(request: Request) -> str:
+    return request.headers.get("cf-connecting-ip") or request.headers.get("x-real-ip") or (request.client.host if request.client else "?")
+
+
+def _respond(response: Response, settings: Settings, t: svc.IssuedTokens) -> dict:
+    body = {"access_token": t.access_token, "token_type": "bearer", "expires_in": t.expires_in,
+            "player": {"id": str(t.player.id), "email": t.player.email, "display_name": t.player.display_name,
+                       "timezone": t.player.timezone, "onboarded": t.player.onboarding_completed_at is not None},
+            "device": {"id": str(t.device.id), "kind": t.device.kind, "scope": t.device.scope}}
+    if t.device.kind == "web":
+        response.set_cookie(REFRESH_COOKIE, t.refresh_token, max_age=settings.refresh_token_days * 86400, httponly=True,
+                            secure=settings.cookie_secure, samesite="lax", path="/api/v1/auth", domain=settings.cookie_domain)
+        response.set_cookie(CSRF_COOKIE, new_csrf_token(), max_age=settings.refresh_token_days * 86400, httponly=False,
+                            secure=settings.cookie_secure, samesite="lax", path="/", domain=settings.cookie_domain)
+    else:
+        body["refresh_token"] = t.refresh_token   # native clients keep it in secure storage
+    return body
+
+
+@router.get("/status")
+def auth_status(db: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
+    return {"setup_required": svc.setup_required(db), "registration_open": settings.allow_registration}
+
+
+@router.post("/setup", status_code=201)
+def setup(body: SetupIn, request: Request, response: Response, db: Session = Depends(get_db),
+          settings: Settings = Depends(get_settings)):
+    if not limiter.allow(f"setup:{_client(request)}"):
+        raise ApiError(429, "rate_limited", "Too many attempts. Wait a minute and try again.")
+    t = svc.register(db, settings, email=body.email, password=body.password, display_name=body.display_name,
+                     timezone=body.timezone, device_kind=body.device.kind, device_name=body.device.name,
+                     user_agent=request.headers.get("user-agent"))
+    return _respond(response, settings, t)
+
+
+@router.post("/login")
+def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db),
+          settings: Settings = Depends(get_settings)):
+    if not limiter.allow(f"login:{_client(request)}"):
+        raise ApiError(429, "rate_limited", "Too many sign-in attempts. Wait a minute and try again.")
+    t = svc.login(db, settings, email=body.email, password=body.password, device_kind=body.device.kind,
+                  device_name=body.device.name, user_agent=request.headers.get("user-agent"))
+    return _respond(response, settings, t)
+
+
+@router.post("/refresh")
+def refresh(request: Request, response: Response, body: RefreshIn | None = None, db: Session = Depends(get_db),
+            settings: Settings = Depends(get_settings), x_csrf_token: str | None = Header(default=None)):
+    token = body.refresh_token if body and body.refresh_token else None
+    if token is None:
+        token = request.cookies.get(REFRESH_COOKIE)
+        if not token:
+            raise ApiError(401, "invalid_refresh", "Sign in to continue.")
+        if not tokens_match(x_csrf_token, request.cookies.get(CSRF_COOKIE)):
+            raise ApiError(403, "csrf_failed", "Security check failed. Reload the page and sign in again.")
+    return _respond(response, settings, svc.refresh(db, settings, token))
+
+
+@router.post("/logout", status_code=204)
+def logout(response: Response, auth: Auth = Depends(current_auth), db: Session = Depends(get_db),
+           settings: Settings = Depends(get_settings)):
+    svc.logout(db, auth.session_id)
+    response.delete_cookie(REFRESH_COOKIE, path="/api/v1/auth", domain=settings.cookie_domain)
+    response.delete_cookie(CSRF_COOKIE, path="/", domain=settings.cookie_domain)
+    response.status_code = 204
+    return response
