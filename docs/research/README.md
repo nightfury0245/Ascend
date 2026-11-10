@@ -1,6 +1,6 @@
 # Research library
 
-Research sources are preserved here with their original filenames and content. A source supports a proposal or decision; it does not automatically approve a feature, alter a product boundary, or authorize implementation.
+Research sources are preserved here as Markdown working copies. A source supports a proposal or decision; it does not automatically approve a feature, alter a product boundary, or authorize implementation.
 
 When relying on research, cite the source file, its as-of date, the claim category (fact, estimate, proposal, or interpretation), and the linked requirement or decision. Re-verify time-sensitive market, pricing, product-feature, platform-policy and legal claims before acting on them.
 
@@ -12,15 +12,17 @@ When relying on research, cite the source file, its as-of date, the claim catego
 **Archive SHA-256:** `59813E5F6FA5F7BF3A342B509AC2E43FC1A82F754C0B856A35C5271150C72E6B`  
 **Status:** retained source material; partially mapped; no contained proposal is approved solely by import.
 
-### Original files
+### Converted sources
 
-| Source | Repository copy | SHA-256 | Classification |
+The Word originals were converted to Markdown on 2026-11-10. The external ZIP named above remains the immutable original package; Git records every subsequent Markdown change. The hashes below identify the original imported files, not their Markdown conversions.
+
+| Source | Markdown working copy | Original SHA-256 | Classification |
 |---|---|---|---|
-| Product Vision and Game Design | [01_Ascend_Product_Vision_and_Game_Design.docx](source/2026-11-10_ascend_product_research_and_architecture_package/01_Ascend_Product_Vision_and_Game_Design.docx) | `2F1483AB23FF21E867B98532EA5BC38004353834174EF066B38E5F6A89242664` | Founder concept/design proposal |
-| AI Director and Platform Architecture | [02_Ascend_AI_Director_and_Platform_Architecture.docx](source/2026-11-10_ascend_product_research_and_architecture_package/02_Ascend_AI_Director_and_Platform_Architecture.docx) | `03714FCC9AC968A7182CC81BD82728CED9461CAAF29A33586F194170199DFECA` | Architecture proposal with cited references |
-| Smart Photo Proof SHA and Verification Spec | [03_Ascend_Smart_Photo_Proof_SHA_and_Verification_Spec.docx](source/2026-11-10_ascend_product_research_and_architecture_package/03_Ascend_Smart_Photo_Proof_SHA_and_Verification_Spec.docx) | `CCC02829DD86BFA61115C060F8C992330BDDD8580CD5FFF3BC64E42D5D02D47B` | Evidence-system proposal with cited references |
-| Competitor and Market Research 2026 | [04_Ascend_Competitor_and_Market_Research_2026.docx](source/2026-11-10_ascend_product_research_and_architecture_package/04_Ascend_Competitor_and_Market_Research_2026.docx) | `B5FDFE49BD70C93BDBC37FE18668B2CC2ECC0656CD1BBF3F90D7EF48A7C14943` | Time-bound market research and hypotheses |
-| Package readme | [README.txt](source/2026-11-10_ascend_product_research_and_architecture_package/README.txt) | `514B8BE56A37F0E6DE268E9000A3D4B276F75037466879B99D3F097E91CCBBB5` | Package provenance and cautions |
+| Product Vision and Game Design | [01_Ascend_Product_Vision_and_Game_Design.md](source/2026-11-10_ascend_product_research_and_architecture_package/01_Ascend_Product_Vision_and_Game_Design.md) | `2F1483AB23FF21E867B98532EA5BC38004353834174EF066B38E5F6A89242664` | Founder concept/design proposal |
+| AI Director and Platform Architecture | [02_Ascend_AI_Director_and_Platform_Architecture.md](source/2026-11-10_ascend_product_research_and_architecture_package/02_Ascend_AI_Director_and_Platform_Architecture.md) | `03714FCC9AC968A7182CC81BD82728CED9461CAAF29A33586F194170199DFECA` | Architecture proposal with cited references |
+| Smart Photo Proof SHA and Verification Spec | [03_Ascend_Smart_Photo_Proof_SHA_and_Verification_Spec.md](source/2026-11-10_ascend_product_research_and_architecture_package/03_Ascend_Smart_Photo_Proof_SHA_and_Verification_Spec.md) | `CCC02829DD86BFA61115C060F8C992330BDDD8580CD5FFF3BC64E42D5D02D47B` | Evidence-system proposal with cited references |
+| Competitor and Market Research 2026 | [04_Ascend_Competitor_and_Market_Research_2026.md](source/2026-11-10_ascend_product_research_and_architecture_package/04_Ascend_Competitor_and_Market_Research_2026.md) | `B5FDFE49BD70C93BDBC37FE18668B2CC2ECC0656CD1BBF3F90D7EF48A7C14943` | Time-bound market research and hypotheses |
+| Package readme | [README.md](source/2026-11-10_ascend_product_research_and_architecture_package/README.md) | `514B8BE56A37F0E6DE268E9000A3D4B276F75037466879B99D3F097E91CCBBB5` | Package provenance and cautions |
 
 ### Adoption and conflict map
 
@@ -48,4 +50,4 @@ When relying on research, cite the source file, its as-of date, the claim catego
 
 ## Filing policy
 
-Keep retained originals below `source/<import-date_and_package>/`. Add a new library record instead of overwriting an older package. If a derived markdown summary is later added, it must link to the original source and identify its author/date; it must not replace it.
+Keep Markdown working copies below `source/<import-date_and_package>/`. Retain the original archive outside the repository or in a dedicated artifact store when needed. Add a new library record instead of overwriting an older package. If a derived summary is later added, it must link to the source and identify its author/date; it must not replace it.

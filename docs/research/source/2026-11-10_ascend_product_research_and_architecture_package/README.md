@@ -1,3 +1,11 @@
+---
+source_file: README.txt
+source_package: Ascend Product Research and Architecture Package
+source_date: 2026-11-10
+source_archive_sha256: 59813E5F6FA5F7BF3A342B509AC2E43FC1A82F754C0B856A35C5271150C72E6B
+conversion: imported plain-text source converted to Markdown
+---
+
 ASCEND | Founding Product & Research Package
 Research date: 10 November 2026
 
