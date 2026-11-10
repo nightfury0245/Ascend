@@ -108,7 +108,7 @@ def test_native_and_wall_devices(client):
     wh = {"Authorization": f"Bearer {wall['access_token']}"}
     assert wall["device"]["scope"] == "display"
     s = client.get(f"{API}/status", headers=wh)
-    assert s.status_code == 200 and "north_star" not in s.json() and len(s.json()["radar"]) == 6
+    assert s.status_code == 200 and "north_star" not in s.json() and len(s.json()["radar"]) == 5
     assert client.get(f"{API}/quests", headers=wh).status_code == 403
     devices = client.get(f"{API}/devices", headers=h).json()
     assert {d["kind"] for d in devices} >= {"web", "ios", "wall"}

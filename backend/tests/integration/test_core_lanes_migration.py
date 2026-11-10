@@ -20,21 +20,32 @@ def _cfg() -> Config:
 
 
 def _skill(c, attr, key, parent=None, custom=False):
-    return c.execute(text("INSERT INTO skills (player_id, attribute, key, name, parent_id, is_custom, verified_state) "
-                          "VALUES (:p, :a, :k, :k, :parent, :c, 3) RETURNING id"),
+    return c.execute(text("INSERT INTO skills (id, player_id, attribute, key, name, parent_id, is_custom, verified_state) "
+                          "VALUES (gen_random_uuid(), :p, :a, :k, :k, :parent, :c, 3) RETURNING id"),
                      {"p": P, "a": attr, "k": key, "parent": parent, "c": custom}).scalar()
 
 
 def _quest(c, title, attr, skill=None):
-    c.execute(text("INSERT INTO quests (player_id, kind, title, attribute, skill_id, difficulty, estimated_minutes, minimum_minutes) "
-                   "VALUES (:p, 'daily', :t, :a, :s, 2, 20, 10)"), {"p": P, "t": title, "a": attr, "s": skill})
+    c.execute(text("INSERT INTO quests (id, player_id, kind, title, attribute, skill_id, difficulty, estimated_minutes, minimum_minutes) "
+                   "VALUES (gen_random_uuid(), :p, 'daily', :t, :a, :s, 2, 20, 10)"), {"p": P, "t": title, "a": attr, "s": skill})
+
+
+def _reset(engine, cfg, revision):
+    with engine.begin() as c:
+        c.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public;"))
+    command.upgrade(cfg, revision)
 
 
 def test_legacy_data_maps_to_lanes_or_is_dropped(engine):
     cfg = _cfg()
-    with engine.begin() as c:
-        c.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public;"))
-    command.upgrade(cfg, "0001")
+    _reset(engine, cfg, "0001")
+    try:
+        _migrate_and_check(engine, cfg)
+    finally:
+        _reset(engine, cfg, "head")   # the other tests need a clean head schema even if this one fails
+
+
+def _migrate_and_check(engine, cfg):
     with engine.begin() as c:
         c.execute(text("INSERT INTO players (id, email, password_hash, display_name, timezone, last_rollover_date) "
                        "VALUES (:p, 'm@example.com', 'x', 'M', 'Asia/Kolkata', '2026-11-10')"), {"p": P})
@@ -49,14 +60,15 @@ def test_legacy_data_maps_to_lanes_or_is_dropped(engine):
         _skill(c, "wisdom", "knowledge")
         _skill(c, "contribution", "knowledge", custom=True)
         _skill(c, "wisdom", "creativity")
-        c.execute(text("INSERT INTO evidence (player_id, skill_id, kind, occurred_at, local_date, idempotency_key) "
-                       "VALUES (:p, :s, 'pattern', now(), '2026-11-09', 'pattern:courage')"), {"p": P, "s": courage})
+        c.execute(text("INSERT INTO evidence (id, player_id, skill_id, kind, occurred_at, local_date, idempotency_key) "
+                       "VALUES (gen_random_uuid(), :p, :s, 'pattern', now(), '2026-11-09', 'pattern:courage')"), {"p": P, "s": courage})
         _quest(c, "Squats", "health", strength)
         _quest(c, "Graph Gate", "wealth", graphs)
         _quest(c, "Be brave", "character", courage)
         _quest(c, "Call mum", "connection")
-        c.execute(text("INSERT INTO goals (player_id, title, attribute, also_builds) VALUES "
-                       "(:p, 'Interview-ready', 'wealth', '{wisdom,character,wealth}'), (:p, 'Patience', 'character', '{}')"),
+        c.execute(text("INSERT INTO goals (id, player_id, title, attribute, also_builds) VALUES "
+                       "(gen_random_uuid(), :p, 'Interview-ready', 'wealth', '{wisdom,character,wealth}'), "
+                       "(gen_random_uuid(), :p, 'Patience', 'character', '{}')"),
                   {"p": P})
         for key, amount, attr, skill in [("a", 100, "health", strength), ("b", 50, "character", courage),
                                          ("c", 30, None, None), ("d", 20, "wisdom", None)]:
@@ -85,5 +97,3 @@ def test_legacy_data_maps_to_lanes_or_is_dropped(engine):
         assert q("SELECT code FROM achievements") == [("first_quest",)]
         assert q("SELECT count(*) FROM attribute_progress")[0][0] == 0
         assert str(q("SELECT last_rollover_date FROM players")[0][0]) == "2026-11-09"
-    with engine.begin() as c:   # leave the schema at head for the other tests
-        c.execute(text("DELETE FROM players"))

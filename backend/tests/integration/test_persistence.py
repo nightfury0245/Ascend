@@ -26,9 +26,11 @@ def test_migrations_round_trip(engine):
     cfg = Config(os.path.join(os.path.dirname(__file__), "..", "..", "alembic.ini"))
     cfg.set_main_option("script_location", os.path.join(os.path.dirname(__file__), "..", "..", "app", "db", "migrations"))
     cfg.set_main_option("sqlalchemy.url", url)
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0001")
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")
+    with pytest.raises(NotImplementedError):         # Core Lanes V1 (0002) is one-way: restore a backup instead
+        command.downgrade(cfg, "0001")
     eng = create_engine(url)
     with eng.connect() as c:
         tables = set(c.execute(text("select tablename from pg_tables where schemaname='public'")).scalars())

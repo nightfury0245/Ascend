@@ -97,13 +97,10 @@ def test_replanning_keeps_done_quests_and_daily_clear(client, db_factory):
 
 def test_rollover_releases_quests_and_no_backlog(client, db_factory):
     h = _ready(client)
-    with db_factory() as db:
-        p = _player(db)
-        p.last_rollover_date = MONDAY
-        db.commit()
     mine = make_quest(client, h, title="My quest", estimated_minutes=30, minimum_minutes=15)
     with db_factory() as db:
         p = _player(db)
+        p.last_rollover_date = MONDAY      # after the request above, which rolls over to the real today
         q = db.get(m.Quest, mine["id"])
         q.scheduled_date = MONDAY
         db.add(m.Quest(player_id=p.id, kind="side", title="Suggestion", attribute="health", difficulty=1, estimated_minutes=10,
