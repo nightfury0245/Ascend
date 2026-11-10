@@ -6,7 +6,7 @@
 
 ## Product decision
 
-Each core lane should eventually have a concise, purposeful setup experience. It is not a questionnaire for its own sake. A scan answers only what the planner needs to propose one credible next action and lets the player skip or complete it later.
+Each core lane should eventually have a concise, purposeful setup experience. It is not a questionnaire for its own sake. A scan answers only what the planner needs to propose one credible next action and lets the player skip or complete it later. The preferred interaction is **tap, confirm, continue**: selectable visual cards and illustrated canvases first, with optional text only where it adds real personal context.
 
 Career gets a **Career Scan**. Workout gets a **Workout and Recovery Scan**. “Body scan” may be used informally in product conversation, but the app must not imply that it has performed a physical or medical assessment unless it actually has a validated, consented capability to do so.
 
@@ -30,7 +30,7 @@ The scan is resumable, takes no more than two short steps per lane, and never bl
 
 ### Step 1 — What you already have
 
-The player chooses one or more low-friction sources:
+The player chooses one or more low-friction sources. This is an optional enrichment panel, not a gate before choosing a route:
 
 | Input | What we need | What we do not need |
 |---|---|---|
@@ -41,9 +41,24 @@ The player chooses one or more low-friction sources:
 
 The scan presents an editable **Career Snapshot**: skills/evidence observed, seniority or learning context chosen by the player, and uncertainty/missing information. The player can remove any item before continuing.
 
+### Career route map
+
+The main Career Scan surface is a visual route map, not a blank prompt. The player taps one primary path and may tap a second “also exploring” path:
+
+| Cluster | Initial visible paths |
+|---|---|
+| Build software | Frontend, Backend, Full stack, Mobile, Cloud/DevOps, QA/Automation, Cybersecurity |
+| Data and AI | Data analytics, Data science, Machine learning, AI engineering, LLM applications, MLOps |
+| Create and lead | Product, UI/UX design, Growth/marketing, Sales, Operations, Founder/independent |
+| Universal outcomes | Portfolio/project, Interview readiness, Career switch, Promotion/leadership, Certification, Job search |
+
+Selecting a path opens only 4–6 relevant skill chips, each with a short plain-language label. Backend may show `Python`, `APIs`, `Databases`, `Testing`, `System design`, and `Cloud deployment`; LLM applications may show `Python`, `Prompt/evaluation`, `RAG`, `Tool use`, `Safety`, and `Deployment`. Chips are suggestions, not skill claims. The player can tap **Already use**, **Want to build**, or **Not now**.
+
+**Interview readiness** is always available as a first-class outcome, regardless of the selected path. It can produce a route for role research, story bank, portfolio proof, mock interview practice and role-specific fundamentals without pretending the player is ready for a job.
+
 ### Step 2 — What route do you want to build
 
-Ask only these planning questions:
+Ask only these planning questions. A small free-text “What else matters?” field supports personal tools, constraints, skills or context such as `Python`, but it is never required:
 
 1. **Direction:** role, craft, project or skill to sharpen.
 2. **Destination:** a concrete next proof (for example, portfolio project, interview readiness, credential, job search, stronger work habit).
@@ -72,7 +87,15 @@ This is a player-provided readiness and training-preference profile, not a medic
 
 ACSM screening materials distinguish when medical clearance may be appropriate and recommend gradual progression for applicable inactive/asymptomatic people; PAR-Q+ is a structured screening tool, not a model prompt. Any future implementation requires clinical, legal and privacy review before reproducing or adapting a validated questionnaire. [ACSM screening guidance](https://www.exerciseismedicine.org/assets/page_documents/ACSM%20Preparticipation%20Screening%20Guidelines.pdf), [APTA PAR-Q+ reference](https://www.apta.org/patient-care/evidence-based-practice-resources/test-measures/physical-activity-readiness-questionnaire-par-q-par-q).
 
-### Step 1 — Readiness and constraints
+### Step 1 — Tap-based readiness and constraints
+
+Show this as an optional illustrated body canvas before recommending a workout path. It must be fast enough to skip in one tap and must not resemble a medical diagnosis tool.
+
+The canvas has broad, tap-safe zones: `neck/upper back`, `shoulder`, `elbow/wrist/hand`, `lower back`, `hip`, `knee`, `ankle/foot`, and `other/not listed`. Tapping a zone opens only: `old injury — train around it`, `current discomfort — keep it gentle`, `movement I avoid`, `following a clinician/coach plan`, or `not an issue`.
+
+The selection creates a non-diagnostic movement constraint. It does not collect an injury name, severity, medical history or treatment plan by default. Do **not** put individual organs, diagnoses or pathology labels on the body map. A kidney stone, disc bulge, medication or similar condition cannot be safely reduced to a visual hotspot. Offer a separate optional **Health consideration** card: `I have clinician guidance`, `I want to pause workout suggestions`, `I prefer to keep this private`, or `Not now`.
+
+In a collapsed optional **Health habits** card, the player may choose a Health goal such as `track/reduce tobacco`, `track/reduce alcohol`, `track/reduce another substance`, `sleep`, `stress`, or `other`. This creates a private Health-lane candidate only after confirmation. It must not provide detox, withdrawal, addiction treatment, medical advice or pressure to disclose.
 
 Show this as optional, plain-language, just-in-time information before recommending a workout path:
 
@@ -85,7 +108,9 @@ The first release should avoid reproducing a medical questionnaire verbatim. It 
 
 ### Step 2 — What do you want to build
 
-Ask for a compact training route:
+Begin with an illustrated **sport and movement picker**. The player taps at most three interests: Football/Soccer, Cricket, Pickleball, Swimming, Badminton, Running, Cycling, Strength training, Mobility, Martial arts, Team sport, or “Something else.” A sport is an interest, not a capability claim. The visual can use a character carrying sport-specific equipment or moving in sport-specific poses; every hotspot must have a text label, selection state, simple tap target and chip/list equivalent.
+
+Then ask for a compact training route:
 
 1. **Goal:** strength, muscle, endurance, mobility, sport skill, return-to-routine, or player-defined.
 2. **Starting point:** complete beginner, returning, consistent, or “not sure.”
@@ -107,7 +132,7 @@ The player chooses one of:
 
 ### Workout loadout
 
-The player may select a **Training Weapon** theme—such as Foundation, Barbell, Runner, Mobility, or a player-named option. It represents the training route, not physical ability. It may unlock a matching session template, visual identity or routine slot, but cannot boost workout XP, override a health constraint, claim injury prevention or substitute for coaching.
+The player may select a **Training Weapon** theme—such as Foundation, Barbell, Runner, Mobility, Racket, or a player-named option. It represents the training route, not physical ability. It may unlock a matching session template, visual identity or routine slot, but cannot boost workout XP, override a health constraint, claim injury prevention or substitute for coaching.
 
 ## Relationships
 
@@ -125,6 +150,7 @@ Relationships remain a slow, separate discovery area. Do not add a relationship 
 - Each scan is usable in two short steps, saved as a draft and skippable without punishment.
 - Resuming shows saved choices and source provenance; it never demands re-entry after network/reload failure.
 - Career imports are consented, reviewable and removable; LinkedIn access follows official terms rather than scraping.
-- Health/injury input is isolated as sensitive data, excluded from model prompts by default and never used for diagnosis or clearance.
+- Health/injury input is isolated as sensitive data, excluded from model prompts by default and never used for diagnosis or clearance; a body canvas stores broad movement constraints, not diagnoses.
 - AI output is a structured candidate route with confidence/unknowns; the player approves any active quest or cross-lane draft.
 - Cosmetic armor/weapon choices are transparently non-power-bearing.
+- Career path, skill and outcome cards work through taps, keyboard and a labelled text/list alternative; sports/body images have the same equivalent controls.

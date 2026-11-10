@@ -11,7 +11,9 @@
 | Career profile | Player-confirmed skills, projects, desired route, capacity preferences. | Private account data; editable, exportable and deletable. |
 | Career source | Resume/CV, portfolio URL, user-pasted content, Git/channel/personal-site link. | Explicit source-by-source consent; provenance and retention shown before processing. |
 | Health constraint | Player-selected training limit, movement to avoid, clinician-guidance preference, private note. | Sensitive health data; isolated; no default AI access; no analytics/advertising use. |
-| Workout profile | Goal, starting point, environment, equipment, activity preference, rhythm. | Private account data; player editable; share with AI only after scope confirmation. |
+| Workout profile | Goal, starting point, environment, equipment, sport/movement interests, activity preference, rhythm. | Private account data; player editable; share with AI only after scope confirmation. |
+| Body-map constraint | Broad selected movement zone and non-diagnostic constraint choice. | Sensitive health-adjacent data; no organ/diagnosis/pathology field; excluded from AI by default. |
+| Optional health habit | Player-selected Health candidate such as tobacco/alcohol/substance tracking/reduction, sleep or stress. | Sensitive; isolated from Workout and AI by default; no treatment/advice inference. |
 | Derived summary | Structured facts, missing fields, confidence and extraction version. | Player-visible, correctable and linked to source; never treated as ground truth. |
 | Cross-lane candidate | Suggested Money/Health draft with reason and source reference. | Requires explicit player approval before creation; no automatic state change. |
 
@@ -84,6 +86,18 @@ Do not store free-text medical history as a convenience field. The initial struc
 | `clinician_guidance` | `none_shared`, `follow_existing_guidance`, `seek_guidance_first`. | Player approved categorical value only. |
 | `health_planning_scope` | `workout_only`, `also_health`, `private`. | Enforced before cross-lane use. |
 
+### Tap-first scan fields
+
+| Field | Values | Rule |
+|---|---|---|
+| `career_path` | Versioned catalogue key; one primary plus one optional exploration key. | A choice is interest, not a proficiency assertion. |
+| `career_outcome` | `interview`, `portfolio`, `career_switch`, `promotion`, `certification`, `job_search`, `custom`. | Interview remains selectable across every career path. |
+| `skill_signal` | `{skill_key, state}` where state is `already_use`, `want_to_build`, `not_now`. | Catalogue is route-specific; free-text tags are private drafts until confirmed. |
+| `movement_zone` | Broad-zone key only: neck/upper-back, shoulder, elbow/wrist/hand, lower-back, hip, knee, ankle/foot, other. | Do not encode organ, diagnosis, pathology, severity or treatment. |
+| `movement_constraint` | `old_injury`, `current_discomfort`, `avoid_movement`, `follow_existing_guidance`, `not_an_issue`. | Player-controlled non-diagnostic constraint; optional. |
+| `sport_interest` | Versioned catalogue key, up to three plus `other`. | Interest, not performance/evidence. |
+| `health_habit_candidate` | `tobacco`, `alcohol`, `other_substance`, `sleep`, `stress`, `other`. | Creates Health candidate only after explicit confirmation; no default model access. |
+
 If the player requests medical assessment, pain/injury treatment, diagnosis, or clearance, the product must say it cannot provide that. It may preserve the player’s choice to pause automated workout suggestions, but it must not generate rehabilitation or medical advice.
 
 FTC guidance emphasizes clear notice and affirmative consent for sensitive/unexpected health data collection. The scan must disclose purpose, processing location, retention, AI access and deletion before collecting sensitive information. [FTC mobile-health best practices](https://www.ftc.gov/business-guidance/resources/mobile-health-app-developers-ftc-best-practices).
@@ -110,3 +124,4 @@ Example: a Career route could propose “explore income-stability goal in Money.
 - Rejected cross-lane candidates do not create hidden lane state.
 - LinkedIn URL input never triggers scraping/login/background refresh.
 - The scan cannot emit a diagnosis, clearance claim, injury-treatment plan or financial advice.
+- The scan cannot infer a health condition from a tapped body zone or interpret a selected substance-related health habit as addiction, withdrawal risk, or treatment need.

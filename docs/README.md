@@ -31,6 +31,7 @@ This directory is the durable source of truth for product intent, technical deci
 - [Interaction telemetry contract](data/INTERACTION_TELEMETRY_CONTRACT.md): deterministic, privacy-bounded evidence for understanding what a player saw, clicked and completed.
 - [Career and Workout scans](vision/DOMAIN_SCANS.md): short, resumable domain setup paths that give the AI Director usable context without turning onboarding into a life audit.
 - [Domain-scan data contract](data/DOMAIN_SCAN_CONTRACT.md): consent, source provenance, safe reuse, autosave and health-information boundaries.
+- [Interactive scan UI](vision/INTERACTIVE_SCAN_UI.md): tap-first body, sport and career-route canvases with accessible labelled alternatives.
 
 ## Existing reference documents
 
