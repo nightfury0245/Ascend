@@ -164,7 +164,7 @@ The rollover is idempotent: one `rollover_date` per Player, under a row lock.
 ## 9. AI: optional and isolated
 
 - **Off by default** (`AI_ENABLED=false`). The app is complete without it.
-- **`ai/gateway.py`** is one OpenAI-compatible HTTP client with configurable `AI_BASE_URL`, `AI_MODEL` and `AI_API_KEY`. It works with OmniRoute, Ollama, LM Studio, OpenAI and Anthropic-compatible endpoints. It has a 10 s timeout and one retry, then a deterministic fallback.
+- **`ai/gateway.py`** is one OpenAI-compatible HTTP client with configurable `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`, timeout and output cap. It works with Strata, OmniRoute, Ollama, LM Studio and OpenAI-compatible endpoints. Failures fall back deterministically.
 - **Features return proposals** (goal decomposition, quest suggestions, reflection wording). They are validated against Pydantic schemas and domain rules. Accepting a proposal goes through the normal endpoints, so AI never writes Player state.
 - **Prompts treat Player text as data.** Requests are logged with latency, status and token counts, never content.
 - **Milestone 5 decides whether to ship it:** only if it is clearly useful and doesn't threaten the core.

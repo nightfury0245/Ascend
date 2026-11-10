@@ -69,6 +69,21 @@ All services use `restart: unless-stopped`, so the app comes back after a reboot
 | Restore (encrypted) | `age -d -i key.txt backups/<file>.dump.age \| docker compose exec -T db pg_restore --clean --if-exists --no-owner -U player -d player` |
 | Stop / start | `docker compose stop` / `docker compose start` |
 
+## Optional local Strata responses
+
+The AI gateway is disabled by default and only returns validated proposals; it never writes Player state. When Strata runs on the **same host** as Docker, add these values to `deploy/.env`:
+
+```dotenv
+AI_ENABLED=true
+AI_BASE_URL=http://host.docker.internal:8080/v1
+AI_MODEL=qwen3.8-flash-next-iq3_s
+AI_API_KEY=<the Strata API key>
+AI_TIMEOUT_SECONDS=30
+AI_MAX_TOKENS=600
+```
+
+`host.docker.internal` is mapped only inside the backend container; it does not publish Strata or open a network port. Keep Strata bound to localhost with an API key. If Strata and the Player System are on different machines, do not expose port 8080 publicly: use an authenticated outbound bridge before enabling this integration.
+
 Copy `deploy/backups/` off the laptop regularly (second disk or cloud storage): a backup on the same disk doesn't survive that disk dying.
 
 ## Laptop-as-server checklist

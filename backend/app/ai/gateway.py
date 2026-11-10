@@ -85,6 +85,7 @@ def propose_goal(db: Session, settings: Settings, player_id: uuid.UUID, text: st
         r = httpx.post(settings.ai_base_url.rstrip("/") + "/chat/completions", timeout=settings.ai_timeout_seconds,
                        headers={"Authorization": f"Bearer {settings.ai_api_key}"} if settings.ai_api_key else {},
                        json={"model": settings.ai_model, "messages": messages, "temperature": 0.2,
+                             "max_tokens": settings.ai_max_tokens,
                              "response_format": {"type": "json_object"}})
         r.raise_for_status()
         data = r.json()

@@ -40,7 +40,11 @@ services:
       AI_BASE_URL: ${AI_BASE_URL:-}
       AI_MODEL: ${AI_MODEL:-}
       AI_API_KEY: ${AI_API_KEY:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-30}
+      AI_MAX_TOKENS: ${AI_MAX_TOKENS:-600}
     networks: [internal]
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # permits an opt-in same-host Strata connection only
     read_only: true
     tmpfs: [/tmp]
     security_opt: ["no-new-privileges:true"]

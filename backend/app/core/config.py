@@ -38,7 +38,8 @@ class Settings(BaseSettings):
     ai_base_url: str | None = None
     ai_model: str | None = None
     ai_api_key: str | None = None
-    ai_timeout_seconds: float = 10.0
+    ai_timeout_seconds: float = Field(30.0, ge=1, le=120)
+    ai_max_tokens: int = Field(600, ge=64, le=4000)
 
     @property
     def is_production(self) -> bool:
