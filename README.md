@@ -12,7 +12,7 @@ A personal development System inspired by RPG progression. You are the Player. Y
 | `frontend/` | Website (React + TypeScript + Vite) |
 | `e2e/` | End-to-end browser journeys (Playwright) |
 | `deploy/` | Docker Compose, nginx, backups: see `docs/DEPLOYMENT.md` |
-| `docs/` | Architecture, database schema, API, testing, deployment |
+| `docs/` | Architecture, database schema, API, testing, deployment, [product vision](docs/PRODUCT_VISION.md) and [OLE operations](docs/OLE_OPERATIONS.md) |
 | `design/` | Approved interactive prototype and design brief (reference only) |
 | `architecture/` | Early design notes from September 2026 (superseded by `docs/`) |
 | `PROJECT_STATUS.md` · `IMPLEMENTATION_PLAN.md` · `DECISIONS.md` · `OPEN_QUESTIONS.md` | Project management |
