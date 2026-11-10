@@ -39,4 +39,8 @@ def test_goal_proposal_respects_the_configured_output_cap(monkeypatch):
 
     assert result["source"] == "ai"
     assert seen["max_tokens"] == 256
+    assert seen["temperature"] == 0
+    assert "milestones[<=3]" in seen["messages"][0]["content"]
+    assert "first_quests[<=2]" in seen["messages"][0]["content"]
+    assert "communication is wisdom" in seen["messages"][0]["content"]
     assert db.rows[0].tokens_out == 2
