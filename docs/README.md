@@ -29,6 +29,8 @@ This directory is the durable source of truth for product intent, technical deci
 - [First-session activation](vision/FIRST_SESSION_ACTIVATION.md): the accountable plan for turning a newly initialized player into someone who takes one clear, real first action.
 - [First-session market and pattern research](research/FIRST_SESSION_ACTIVATION_RESEARCH_2026-11-10.md): current product-pattern research and what Couch Life will deliberately not copy.
 - [Interaction telemetry contract](data/INTERACTION_TELEMETRY_CONTRACT.md): deterministic, privacy-bounded evidence for understanding what a player saw, clicked and completed.
+- [Career and Workout scans](vision/DOMAIN_SCANS.md): short, resumable domain setup paths that give the AI Director usable context without turning onboarding into a life audit.
+- [Domain-scan data contract](data/DOMAIN_SCAN_CONTRACT.md): consent, source provenance, safe reuse, autosave and health-information boundaries.
 
 ## Existing reference documents
 
