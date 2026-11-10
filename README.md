@@ -1,6 +1,6 @@
 # Player System
 
-A personal development System inspired by RPG progression. You are the Player. You grow across six attributes (Health, Wealth, Wisdom, Connection, Character and Contribution), guided by your North Star. Quests produce evidence; evidence develops skills; XP rewards effort; rank is earned through trials.
+A personal development system inspired by RPG progression. The current implementation uses six legacy attributes (Health, Wealth, Wisdom, Connection, Character and Contribution). The approved target product model is Couch Life's five core lanes; its versioned rationale and migration boundary live in the documentation bible. Quests produce evidence; evidence develops skills; XP rewards effort; rank is earned through trials.
 
 ## Where things are
 
@@ -12,7 +12,7 @@ A personal development System inspired by RPG progression. You are the Player. Y
 | `frontend/` | Website (React + TypeScript + Vite) |
 | `e2e/` | End-to-end browser journeys (Playwright) |
 | `deploy/` | Docker Compose, nginx, backups: see `docs/DEPLOYMENT.md` |
-| `docs/` | Architecture, database schema, API, testing, deployment, [product vision](docs/PRODUCT_VISION.md), [OLE operations](docs/OLE_OPERATIONS.md), and [production operations](docs/PRODUCTION_OPERATIONS.md) |
+| `docs/` | The durable project bible: [start here](docs/README.md). It contains vision, traceability, version records, implementation plans, data, operations, append-only logs, and the prioritized to-do list. |
 | `design/` | Approved interactive prototype and design brief (reference only) |
 | `architecture/` | Early design notes from September 2026 (superseded by `docs/`) |
 | `PROJECT_STATUS.md` · `IMPLEMENTATION_PLAN.md` · `DECISIONS.md` · `OPEN_QUESTIONS.md` | Project management |
