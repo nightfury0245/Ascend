@@ -13,3 +13,4 @@ backups/
 e2e/screenshots/
 .coverage
 htmlcov/
+~$*

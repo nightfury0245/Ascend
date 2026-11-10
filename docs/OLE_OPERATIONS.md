@@ -90,20 +90,23 @@ Docker Desktop can require an active interactive OLE session for image pulls bec
 
 The private OLE deployment uses `COOKIE_SECURE=false` because its web server is loopback-only HTTP and reached via an SSH tunnel. Before any HTTPS/public tunnel deployment, set `COOKIE_SECURE=true`, use a real TLS terminator, review CORS/host settings, and run a fresh security review.
 
-## Future Strata bridge (not enabled)
+## Strata bridge (enabled 2026-11-10, reverse SSH tunnel)
 
-Strata currently listens only on `127.0.0.1:8080` on the desktop. Do not expose it broadly to connect OLE.
+Strata stays bound to `127.0.0.1:8080` on the desktop. The desktop opens a reverse tunnel over the existing key-only SSH connection, so Strata appears on **OLE loopback only** at `127.0.0.1:18090`. No firewall rule, LAN listener or port forward is involved.
 
-Before enabling Couch Life AI from OLE:
+```powershell
+ssh -N -R 127.0.0.1:18090:127.0.0.1:8080 `
+  -i E:\Local_LLM\infrastructure\ssh\laptop_worker_ed25519 `
+  -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes `
+  -o UserKnownHostsFile=E:\Local_LLM\infrastructure\ssh\known_hosts `
+  -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 Oleve@192.168.1.7
+```
 
-1. Generate a high-entropy Strata API key and store it only in Strata’s run configuration and OLE’s deployment `.env`.
-2. Restart Strata with a LAN listener only after the key exists.
-3. Add a desktop firewall rule that permits TCP 8080 **only** from OLE’s private IP (`192.168.1.7`).
-4. Set OLE’s `AI_BASE_URL` to the desktop private address, enable the AI gateway, then restart only the backend.
-5. Verify an authenticated request from OLE and confirm unauthenticated requests are rejected.
-6. Keep the existing deterministic validation and fallback active; the model must remain a proposal engine.
+OLE's `deploy\.env` sets `AI_ENABLED=true`, `AI_BASE_URL=http://host.docker.internal:18090/v1` and `AI_MODEL=qwen3.8-flash-next-iq3_s`. The previous file is kept as `deploy\.env.bak-pre-strata`.
 
-This is an operational change with model downtime and a security impact. It requires an explicit go-ahead before changing the Strata listener or desktop firewall.
+- The tunnel lives only while that desktop `ssh` process runs. When it's down, the app falls back to its deterministic rules.
+- Strata's DNS-rebinding guard rejects the backend's `host.docker.internal` Host header until that name is in Strata's `allowed_hosts`, or until Strata has an API key. An API key is the stronger option: without one, any process on OLE can use the tunnel.
+- The model is still only a proposal engine. Deterministic validation and fallback stay active.
 
 ## OLE as an AI decision worker
 
