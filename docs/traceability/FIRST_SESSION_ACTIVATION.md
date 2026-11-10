@@ -1,6 +1,6 @@
 # First session activation traceability
 
-**Trace ID:** `VISION-FIRST-SESSION`  
+**Trace ID:** `VISION-FIRST-SESSION`
 **Status:** draft; documentation only; 2026-11-10
 
 | ID | Requirement | Authoritative record | Current evidence | Required future proof | Status |

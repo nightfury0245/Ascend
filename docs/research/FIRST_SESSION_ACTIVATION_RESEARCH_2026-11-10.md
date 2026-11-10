@@ -1,7 +1,7 @@
 # First session activation research
 
-**Research ID:** `RESEARCH-FIRST-SESSION-2026-11-10`  
-**Status:** completed research input; does not itself authorize product changes  
+**Research ID:** `RESEARCH-FIRST-SESSION-2026-11-10`
+**Status:** completed research input; does not itself authorize product changes
 **Question:** What should Couch Life borrow from current gamified-product onboarding to make the first authenticated screen understandable and action-oriented?
 
 ## Current market signals

@@ -1,7 +1,7 @@
 # First session activation
 
-**Vision ID:** `VISION-FIRST-SESSION`  
-**Status:** draft, documentation only, 2026-11-10  
+**Vision ID:** `VISION-FIRST-SESSION`
+**Status:** draft, documentation only, 2026-11-10
 **Scope:** authenticated player landing after account initialization. This is not the public marketing landing page.
 
 ## The problem observed
@@ -96,11 +96,16 @@ The XP amount and outcome policy are unapproved until `DATA-CLV1-003` specifies 
 
 For a new player focused on Money and Workout, the page should lead with a single mission card rather than “Weekly money review” in a list:
 
-> **Act I — First footing**  
-> **Primary mission:** Open your banking app or notes and write one number: the money you can safely spend this week.  
-> **Why now:** This gives your Money lane a real baseline.  
-> **Time:** 5 minutes.  
-> **Completion:** Save the number, or choose “I need a smaller step.”  
+> **Act I — First footing**
+>
+> **Primary mission:** Open your banking app or notes and write one number: the money you can safely spend this week.
+>
+> **Why now:** This gives your Money lane a real baseline.
+>
+> **Time:** 5 minutes.
+>
+> **Completion:** Save the number, or choose “I need a smaller step.”
+>
 > **Next:** A simple route to your first Workout mission unlocks after the receipt.
 
 This wording is an interaction example, not financial advice. It must offer a “choose a Workout first” alternative and avoid requesting bank credentials, transaction feeds or screenshots.

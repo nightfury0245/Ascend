@@ -1,7 +1,7 @@
 # Interaction telemetry contract
 
-**Data ID:** `DATA-UX-001`  
-**Status:** draft; not implemented; 2026-11-10  
+**Data ID:** `DATA-UX-001`
+**Status:** draft; not implemented; 2026-11-10
 **Purpose:** create a privacy-bounded, deterministic record of what a player was shown, chose, started, completed or abandoned during the first-session activation journey.
 
 ## Why this is a separate contract
