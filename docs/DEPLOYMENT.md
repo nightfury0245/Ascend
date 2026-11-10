@@ -69,6 +69,15 @@ All services use `restart: unless-stopped`, so the app comes back after a reboot
 | Restore (encrypted) | `age -d -i key.txt backups/<file>.dump.age \| docker compose exec -T db pg_restore --clean --if-exists --no-owner -U player -d player` |
 | Stop / start | `docker compose stop` / `docker compose start` |
 
+## Upgrading to Core Lanes V1
+
+Migration `0002` replaces the six attributes with five lanes. It drops data it can't map, and it can't be undone ([DATA-CLV1-001](data/CORE_LANES_V1_MIGRATION.md)). It runs automatically when the new backend starts, so:
+
+1. `docker compose exec backup /backup.sh`, then confirm the new file in `ls -lh backups/` and copy it off the machine.
+2. `git pull && docker compose up -d --build`.
+3. `docker compose logs backend | grep -i alembic` shows `0001 -> 0002`. Open the site and check your lanes, quests and goals.
+4. To roll back: check out the previous version, rebuild, and use the **Restore** command above with that backup.
+
 ## Optional local Strata responses
 
 The AI gateway is disabled by default and only returns validated proposals; it never writes Player state. When Strata runs on the **same host** as Docker, add these values to `deploy/.env`:

@@ -89,7 +89,6 @@ def attribute_detail(db: Session, player: m.Player, key: str) -> dict:
         "quests": [view(db, q) for q in quests],
         "history": [{"date": s.local_date.isoformat(), "development": s.development_score, "xp": s.xp, "level": s.level} for s in snaps],
         "log": system_log(db, player, attribute=key, limit=10),
-        "pattern_based": key == "character",
     }
 
 

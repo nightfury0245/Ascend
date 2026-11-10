@@ -5,14 +5,14 @@ API = "/api/v1"
 
 def test_onboarding_validation(client):
     h = setup_player(client)
-    three_focus = dict(ONBOARDING, priorities={**ONBOARDING["priorities"], "health": "focus", "wisdom": "focus"})
+    three_focus = dict(ONBOARDING, priorities={**ONBOARDING["priorities"], "health": "focus", "workout": "focus"})
     r = client.post(f"{API}/onboarding/complete", json=three_focus, headers=h)
     assert r.status_code == 409 and r.json()["error"]["code"] == "priority_limit"
     four_values = dict(ONBOARDING, north_star={**ONBOARDING["north_star"], "values": ["a", "b", "c", "d"]})
     assert client.post(f"{API}/onboarding/complete", json=four_values, headers=h).status_code == 422
     missing = dict(ONBOARDING, priorities={"health": "grow"})
     assert client.post(f"{API}/onboarding/complete", json=missing, headers=h).status_code == 400
-    bad_skill = dict(ONBOARDING, development_areas=[{"attribute": "wealth", "skill_key": "juggling"}])
+    bad_skill = dict(ONBOARDING, development_areas=[{"attribute": "career", "skill_key": "juggling"}])
     assert client.post(f"{API}/onboarding/complete", json=bad_skill, headers=h).status_code == 400
     onboard(client, h)
     assert client.post(f"{API}/onboarding/complete", json=ONBOARDING, headers=h).status_code == 409
@@ -22,32 +22,32 @@ def test_status_radar_is_persisted_data_in_clockwise_order(client):
     h = setup_player(client)
     onboard(client, h)
     s = client.get(f"{API}/status", headers=h).json()
-    assert [r["attribute"] for r in s["radar"]] == ["health", "wealth", "wisdom", "connection", "character", "contribution"]
+    assert [r["attribute"] for r in s["radar"]] == ["money", "career", "relationships", "workout", "health"]
     assert all(r["development"] == 0 for r in s["radar"])
     assert s["north_star"]["values"] == ["Craft", "Freedom", "Family"]
     assert s["player"]["level"] == 1 and s["player"]["rank"] == "E"
     assert s["today"]["items"], "a first plan is generated"
     attrs = client.get(f"{API}/attributes", headers=h).json()
-    assert {a["key"]: a["priority"] for a in attrs}["contribution"] == "dormant"
+    assert {a["key"]: a["priority"] for a in attrs}["money"] == "dormant"
 
 
 def test_attribute_detail_skill_tree_and_customisation(client):
     h = setup_player(client)
     onboard(client, h)
-    detail = client.get(f"{API}/attributes/connection", headers=h).json()
+    detail = client.get(f"{API}/attributes/relationships", headers=h).json()
     names = {s["name"]: s for s in detail["skills"]}
     assert len(names) == 6 and names["Intimacy"]["private"] and names["Community"]["undiscovered"]
     assert not names["Family"]["undiscovered"]
-    wealth = client.get(f"{API}/attributes/wealth", headers=h).json()
-    earning = next(s for s in wealth["skills"] if s["name"] == "Earning Power")
+    career = client.get(f"{API}/attributes/career", headers=h).json()
+    earning = next(s for s in career["skills"] if s["name"] == "Earning Power")
     assert {c["name"] for c in earning["children"]} == {"Graphs", "Dynamic Programming"}
-    assert wealth["goals"][0]["serves_value"] == "Freedom"
+    assert career["goals"][0]["serves_value"] == "Freedom"
     # custom skill, specialisation, awaken, rename
-    r = client.post(f"{API}/skills", json={"attribute": "connection", "name": "Hosting friends"}, headers=h)
+    r = client.post(f"{API}/skills", json={"attribute": "relationships", "name": "Hosting friends"}, headers=h)
     assert r.status_code == 201 and r.json()["custom"]
-    spec = client.post(f"{API}/skills", json={"attribute": "wealth", "name": "System Design", "parent_id": earning["id"]}, headers=h)
+    spec = client.post(f"{API}/skills", json={"attribute": "career", "name": "System Design", "parent_id": earning["id"]}, headers=h)
     assert spec.status_code == 201 and spec.json()["parent_id"] == earning["id"]
-    dup = client.post(f"{API}/skills", json={"attribute": "wealth", "name": "System Design", "parent_id": earning["id"]}, headers=h)
+    dup = client.post(f"{API}/skills", json={"attribute": "career", "name": "System Design", "parent_id": earning["id"]}, headers=h)
     assert dup.status_code == 409
     community = names["Community"]["id"]
     assert client.patch(f"{API}/skills/{community}", json={"awakened": True}, headers=h).json()["undiscovered"] is False
@@ -55,20 +55,17 @@ def test_attribute_detail_skill_tree_and_customisation(client):
     assert client.get(f"{API}/attributes/luck", headers=h).status_code == 404
 
 
-def test_pattern_only_and_private_skills(client):
+def test_skill_lane_mismatch_and_private_skills(client):
     h = setup_player(client)
     onboard(client, h)
-    discipline = skill_id(client, h, "character", "Discipline")
-    r = client.post(f"{API}/quests", json={"title": "Be disciplined", "attribute": "character", "skill_id": discipline,
-                                           "estimated_minutes": 10}, headers=h)
-    assert r.status_code == 400 and r.json()["error"]["code"] == "pattern_only"
-    wrong_attr = client.post(f"{API}/quests", json={"title": "x", "attribute": "health", "skill_id": discipline,
+    earning = skill_id(client, h, "career", "Earning Power")
+    wrong_attr = client.post(f"{API}/quests", json={"title": "x", "attribute": "health", "skill_id": earning,
                                                     "estimated_minutes": 10}, headers=h)
     assert wrong_attr.status_code == 400
-    intimacy = skill_id(client, h, "connection", "Intimacy")
+    intimacy = skill_id(client, h, "relationships", "Intimacy")
     client.post(f"{API}/skills/{intimacy}/evidence", json={"kind": "reflection", "note": "A good evening"}, headers=h)
-    connection = next(a for a in client.get(f"{API}/attributes", headers=h).json() if a["key"] == "connection")
-    assert connection["development"] == 0 and connection["last_evidence"] is None   # private evidence never shows
+    rel = next(a for a in client.get(f"{API}/attributes", headers=h).json() if a["key"] == "relationships")
+    assert rel["development"] == 0 and rel["last_evidence"] is None   # private evidence never shows
 
 
 def test_priorities_north_star_capacity_blocks(client):
@@ -76,7 +73,7 @@ def test_priorities_north_star_capacity_blocks(client):
     onboard(client, h)
     r = client.patch(f"{API}/attributes/health", json={"priority": "focus"}, headers=h)
     assert r.status_code == 200 and r.json()["priority"] == "focus"
-    r = client.patch(f"{API}/attributes/wisdom", json={"priority": "focus"}, headers=h)
+    r = client.patch(f"{API}/attributes/workout", json={"priority": "focus"}, headers=h)
     assert r.status_code == 409 and r.json()["error"]["code"] == "priority_limit"
     log = client.get(f"{API}/system-log", headers=h).json()
     assert any(e["code"] == "priority_changed" and e["change"] == "Grow → Focus" for e in log)
@@ -99,7 +96,7 @@ def test_priorities_north_star_capacity_blocks(client):
 def test_goals_and_milestones(client):
     h = setup_player(client)
     onboard(client, h)
-    g = client.post(f"{API}/goals", json={"title": "Run a half marathon", "attribute": "health", "skill_key": "endurance",
+    g = client.post(f"{API}/goals", json={"title": "Run a half marathon", "attribute": "workout", "skill_key": "endurance",
                                           "priority": "high", "milestones": ["10K", "16K long run"]}, headers=h).json()
     assert g["progress"] == {"done": 0, "total": 2} and g["version"] == 0
     stale = client.patch(f"{API}/goals/{g['id']}", json={"priority": "low"}, headers={**h, "If-Match": "5"})
@@ -124,15 +121,15 @@ def test_goals_and_milestones(client):
     assert ach["first_goal"]["unlocked_at"]
     assert client.post(f"{API}/goals/{g['id']}/status", json={"status": "archived"}, headers=h).json()["status"] == "archived"
     assert all(x["id"] != g["id"] for x in client.get(f"{API}/goals", headers=h).json())
-    # goals in all six attributes
-    for attr in ["wisdom", "connection", "character", "contribution"]:
+    # goals in all five lanes
+    for attr in ["money", "relationships", "workout", "health"]:
         assert client.post(f"{API}/goals", json={"title": f"A {attr} goal", "attribute": attr}, headers=h).status_code == 201
-    assert {x["attribute"] for x in client.get(f"{API}/goals", headers=h).json()} == {"wealth", "wisdom", "connection", "character", "contribution"}
+    assert {x["attribute"] for x in client.get(f"{API}/goals", headers=h).json()} == {"money", "career", "relationships", "workout", "health"}
 
 
 def test_ai_proposal_falls_back_without_a_provider(client):
     h = setup_player(client)
     onboard(client, h)
     r = client.post(f"{API}/ai/goal-proposal", json={"text": "Call my parents every week"}, headers=h).json()
-    assert r["source"] == "deterministic" and r["proposal"]["attribute"] == "connection"
+    assert r["source"] == "deterministic" and r["proposal"]["attribute"] == "relationships"
     assert client.get(f"{API}/goals", headers=h).json()[0]["title"] != "Call my parents every week"   # nothing saved

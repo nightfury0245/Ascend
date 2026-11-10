@@ -209,8 +209,6 @@ def player_stats(db: Session, player_id: uuid.UUID, day: date) -> pg.PlayerStats
         skills_capable_or_above=db.scalar(select(func.count()).select_from(S).where(S.player_id == player_id, S.verified_state >= 4)) or 0,
         attributes_with_evidence_last_7=db.scalar(select(func.count(distinct(S.attribute))).select_from(E).join(S, S.id == E.skill_id).where(
             E.player_id == player_id, E.local_date >= week, E.local_date <= day, E.kind != "pattern")) or 0,
-        returns_after_break=db.scalar(select(func.count()).select_from(E).join(S, S.id == E.skill_id).where(
-            E.player_id == player_id, E.kind == "pattern", S.key == "resilience")) or 0,
         trials_cleared=db.scalar(select(func.count()).select_from(E).where(E.player_id == player_id, E.kind == "trial")) or 0,
         goals_completed=db.scalar(select(func.count()).select_from(m.Goal).where(m.Goal.player_id == player_id, m.Goal.completed_at.isnot(None))) or 0,
         honest_not_cleared=db.scalar(select(func.count()).select_from(F).where(F.player_id == player_id, F.outcome == "not_cleared")) or 0,
@@ -236,25 +234,3 @@ def achievements_view(db: Session, player_id: uuid.UUID) -> list[dict]:
     return [{"code": a.code, "title": a.title, "description": a.description,
              "attribute": a.attribute.value if a.attribute else None,
              "unlocked_at": have[a.code].isoformat() if a.code in have else None} for a in pg.ACHIEVEMENTS]
-
-
-# ---------------------------------------------------------------- Character patterns
-
-def record_patterns(db: Session, player: m.Player, history: list[pg.DayActivity], day: date, now: datetime) -> list[dict]:
-    """Write Character pattern evidence for `day` (once per skill per day) and re-evaluate those skills."""
-    changes: list[dict] = []
-    for p in pg.character_patterns(history, day, PlanningConfig().recovery_gap_days):
-        skill = db.scalars(select(m.Skill).where(m.Skill.player_id == player.id, m.Skill.attribute == "character",
-                                                 m.Skill.key == p.skill_key)).first()
-        if skill is None:
-            continue
-        exists = db.scalar(select(m.Evidence.id).where(m.Evidence.player_id == player.id,
-                                                      m.Evidence.idempotency_key == p.idempotency_key))
-        if exists:
-            continue
-        db.add(m.Evidence(player_id=player.id, skill_id=skill.id, kind="pattern", occurred_at=now, local_date=day,
-                          outcome="cleared", difficulty=p.difficulty, verified=True, note=p.note,
-                          idempotency_key=p.idempotency_key))
-        db.flush()
-        changes += advance_skill(db, player, skill, now, day)
-    return changes

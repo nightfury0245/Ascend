@@ -19,7 +19,7 @@ export function BlockRow({ b, onChange, onRemove }: { b: BlockDraft; onChange: (
       <div className="row" style={{ gap: 4 }}>
         {DAYS.map((d, i) => <button key={i} type="button" className="chip" style={{ padding: "3px 9px" }} aria-pressed={b.days_of_week.includes(i)}
           aria-label={["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][i]} onClick={() => toggle(i)}>{d}</button>)}
-        <span className="tiny faint">{b.category === "exercise" ? "Can host Health quests" : b.category === "relationship" ? "Can host Connection quests" : "Never scheduled over"}</span>
+        <span className="tiny faint">{b.category === "exercise" ? "Can host Workout and Health quests" : b.category === "relationship" ? "Can host Relationships quests" : "Never scheduled over"}</span>
       </div>
     </div>
   );

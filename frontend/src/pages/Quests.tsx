@@ -171,7 +171,7 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: (id?: string) => void
   const cat = useCatalogue();
   const refresh = useRefreshAll();
   const toast = useToast();
-  const [f, setF] = useState({ title: goal?.title ?? "", attribute: (goal?.attribute ?? "wealth") as AttrKey, skill_key: "", why: goal?.why ?? "", description: goal?.description ?? "",
+  const [f, setF] = useState({ title: goal?.title ?? "", attribute: (goal?.attribute ?? "career") as AttrKey, skill_key: "", why: goal?.why ?? "", description: goal?.description ?? "",
     priority: goal?.priority ?? "medium", target_date: goal?.target_date ?? "", serves_value: goal?.serves_value ?? "", milestones: "", specialisations: "" });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

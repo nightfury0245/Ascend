@@ -16,13 +16,13 @@ The imported [2026-11 foundation research package](../research/README.md#2026-11
 
 | ID | Requirement | Decision/data dependency | Implementation evidence | Test/release evidence | Status |
 |---|---|---|---|---|---|
-| `REQ-CLV1-001` | Show exactly five fixed core lanes with the approved meanings. | `DEC-CLV1-001`; `DATA-CLV1-001` | Not started | Not started | draft |
-| `REQ-CLV1-002` | Keep Workout and Health distinct: activity/training must not be conflated with recovery/routine. | `DEC-CLV1-001`; lane event model | Not started | Not started | draft |
+| `REQ-CLV1-001` | Show exactly five fixed core lanes with the approved meanings. | `DEC-CLV1-001`; `DATA-CLV1-001` | Branch `feat/core-lanes-v1`: catalogue, API, UI | Unit + frontend tests pass; Postgres suite pending | implemented |
+| `REQ-CLV1-002` | Keep Workout and Health distinct: activity/training must not be conflated with recovery/routine. | `DEC-CLV1-001`; lane event model | Legacy health skills split by skill in migration `0002` | Migration tests; Postgres run pending | implemented |
 | `REQ-CLV1-003` | Allow future user-defined lanes without changing another user's global model. | User-lane ownership/data contract | Not started | Not started | draft |
 | `REQ-CLV1-004` | A quest must show its lane, smallest valid completion, effort band and origin. | Quest/event/reward contracts | Not started | Not started | draft |
 | `REQ-CLV1-005` | Completion must create an explainable receipt and immutable reward/event ledger entry. | Reward/event ledger contract | Not started | Not started | draft |
 | `REQ-CLV1-006` | AI may propose/explain but cannot write state, award rewards, decide consent or access connectors. | AI authority boundary in product vision | Existing partial gateway; V1 audit not started | Not started | draft |
-| `REQ-CLV1-007` | Existing player data must have an explicit migration, reset, or coexistence policy before a five-lane release. | `DATA-CLV1-001` | Not started | Not started | blocked |
+| `REQ-CLV1-007` | Existing player data must have an explicit migration, reset, or coexistence policy before a five-lane release. | `DATA-CLV1-001` | Map-or-drop migration `0002` | Migration tests; Postgres run pending | implemented |
 | `REQ-CLV1-008` | Respect reduced motion, sound-off, touch and keyboard use in the completion loop. | Accessibility acceptance criteria | Not started | Not started | draft |
 
 ## Current contract conflict

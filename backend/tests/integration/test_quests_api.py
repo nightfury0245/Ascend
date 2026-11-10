@@ -17,19 +17,19 @@ def _ready(client):
 def test_create_quest_with_all_fields(client):
     h = _ready(client)
     goal = client.get(f"{API}/goals", headers=h).json()[0]
-    sid = skill_id(client, h, "wealth", "Graphs")
+    sid = skill_id(client, h, "career", "Graphs")
     q = make_quest(client, h, skill_id=sid, goal_id=goal["id"], milestone_id=goal["milestones"][0]["id"], priority="high",
                    description="Two unseen mediums", expected_outcome="Two independent solves",
                    completion_criteria=["No hints", "Approach in 2 lines"], deadline=(date.today() + timedelta(days=5)).isoformat())
     assert q["skill_name"] == "Graphs" and q["goal_title"] == goal["title"] and q["status"] == "planned"
     assert q["completion_criteria"] == ["No hints", "Approach in 2 lines"] and q["created_at"]
-    assert client.post(f"{API}/quests", json={"title": "x", "attribute": "wealth", "estimated_minutes": 10,
+    assert client.post(f"{API}/quests", json={"title": "x", "attribute": "career", "estimated_minutes": 10,
                                               "minimum_minutes": 20}, headers=h).status_code == 400
-    assert client.post(f"{API}/quests", json={"title": "x", "attribute": "wealth", "estimated_minutes": 10,
+    assert client.post(f"{API}/quests", json={"title": "x", "attribute": "career", "estimated_minutes": 10,
                                               "scheduled_date": "2020-01-01"}, headers=h).status_code == 400
-    assert client.post(f"{API}/quests", json={"title": "x", "attribute": "wealth", "estimated_minutes": 10,
+    assert client.post(f"{API}/quests", json={"title": "x", "attribute": "career", "estimated_minutes": 10,
                                               "host_category": "exercise"}, headers=h).status_code == 400
-    assert client.post(f"{API}/quests", json={"title": "x", "attribute": "wealth"}, headers=h).status_code == 422
+    assert client.post(f"{API}/quests", json={"title": "x", "attribute": "career"}, headers=h).status_code == 422
 
 
 def test_lifecycle_and_invalid_transitions(client):

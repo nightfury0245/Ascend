@@ -23,7 +23,7 @@ def _enum(col: str, values: list[str]) -> CheckConstraint:
     return CheckConstraint(f"{col} IN ({joined})", name=f"ck_{col}")
 
 
-ATTRS = ["health", "wealth", "wisdom", "connection", "character", "contribution"]
+ATTRS = ["money", "career", "relationships", "workout", "health"]
 PK = lambda: mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)  # noqa: E731
 CREATED = lambda: mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)  # noqa: E731
 UPDATED = lambda: mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)  # noqa: E731

@@ -7,13 +7,13 @@ import Onboarding from "../pages/Onboarding";
 vi.mock("../api/client", () => ({ api: vi.fn(), issues: () => "Request failed." }));
 
 describe("Radar", () => {
-  it("has six keyboard-accessible axes that open an attribute", () => {
+  it("has five keyboard-accessible axes that open a lane", () => {
     const onSelect = vi.fn();
-    render(<Radar data={[{ attribute: "wealth", development: 40 }]} onSelect={onSelect} />);
+    render(<Radar data={[{ attribute: "money", development: 40 }]} onSelect={onSelect} />);
     const axes = screen.getAllByRole("button");
-    expect(axes).toHaveLength(6);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Open Wealth" }), { key: "Enter" });
-    expect(onSelect).toHaveBeenCalledWith("wealth");
+    expect(axes).toHaveLength(5);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Open Money" }), { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith("money");
   });
 });
 
@@ -38,9 +38,9 @@ describe("Onboarding", () => {
     await waitFor(() => expect(api).toHaveBeenCalledWith("/onboarding/complete", expect.objectContaining({ method: "POST" })));
     const [, request] = vi.mocked(api).mock.calls[0];
     expect(request?.body).toMatchObject({
-      priorities: { health: "focus", wealth: "focus", wisdom: "dormant", connection: "dormant", character: "dormant", contribution: "dormant" },
+      priorities: { money: "focus", career: "dormant", relationships: "dormant", workout: "focus", health: "dormant" },
       capacity: { weekday_minutes: 30, weekend_minutes: 45 },
-      development_areas: [{ attribute: "health", skill_key: "recovery" }, { attribute: "wealth", skill_key: "financial_discipline" }],
+      development_areas: [{ attribute: "money", skill_key: "financial_discipline" }, { attribute: "workout", skill_key: "strength" }],
     });
     expect(done).toHaveBeenCalledOnce();
   });

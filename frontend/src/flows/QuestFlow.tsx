@@ -415,7 +415,7 @@ function Cancel({ q, close }: { q: Quest; close: () => void }) {
 function QuestEditor({ q, defaults, close }: { q: Quest | null; defaults: QuestDefaults; close: () => void }) {
   const toast = useToast();
   const refresh = useRefreshAll();
-  const [attribute, setAttribute] = useState<AttrKey>(q?.attribute ?? defaults.attribute ?? "wisdom");
+  const [attribute, setAttribute] = useState<AttrKey>(q?.attribute ?? defaults.attribute ?? "career");
   const detail = useAttribute(attribute);
   const goals = useGoals();
   const [f, setF] = useState({
@@ -433,7 +433,7 @@ function QuestEditor({ q, defaults, close }: { q: Quest | null; defaults: QuestD
   const skills = flat.filter((s) => !s.undiscovered || s.id === f.skill_id);
   const attrGoals = (goals.data ?? []).filter((g) => g.attribute === attribute && ["active", "draft"].includes(g.status));
   const goal = attrGoals.find((g) => g.id === f.goal_id);
-  const hostable = attribute === "health" ? "exercise" : attribute === "connection" ? "relationship" : null;
+  const hostable = attribute === "workout" || attribute === "health" ? "exercise" : attribute === "relationships" ? "relationship" : null;
 
   const save = async () => {
     setBusy(true); setErr(null);

@@ -30,7 +30,7 @@ idempotency_keys (player_id fk, key text, request_hash text, status_code int, re
 ```sql
 north_star (player_id pk fk, statement text not null, values text[] not null check (cardinality(values) between 1 and 3),
             aspiration text, updated_at)
-attribute_settings (player_id fk, attribute text check (attribute in ('health','wealth','wisdom','connection','character','contribution')),
+attribute_settings (player_id fk, attribute text check (attribute in ('money','career','relationships','workout','health')),
                     priority text check (priority in ('focus','grow','maintain','dormant')), updated_at,
                     primary key (player_id, attribute))
   -- invariant (service + deferred trigger): at most 2 rows per player with priority = 'focus'

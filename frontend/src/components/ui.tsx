@@ -3,24 +3,22 @@ import type { AttrKey } from "../api/types";
 import { ATTR_ORDER } from "../api/types";
 
 export const ATTR: Record<AttrKey, { name: string; color: string; epithet: string }> = {
-  health: { name: "Health", color: "#4FE3A1", epithet: "The body that carries everything else" },
-  wealth: { name: "Wealth", color: "#F4C25B", epithet: "Earning power and the freedom it buys" },
-  wisdom: { name: "Wisdom", color: "#62A8FF", epithet: "Seeing clearly and thinking well" },
-  connection: { name: "Connection", color: "#FF86B0", epithet: "The people who make it worth it" },
-  character: { name: "Character", color: "#B392FF", epithet: "Who you are when it's hard" },
-  contribution: { name: "Contribution", color: "#FF9B5E", epithet: "What you add to the world" },
+  money: { name: "Money", color: "#F4C25B", epithet: "Day-to-day stability and intentional spending" },
+  career: { name: "Career", color: "#62A8FF", epithet: "Craft, job search and professional momentum" },
+  relationships: { name: "Relationships", color: "#FF86B0", epithet: "Deliberate care for the people you choose" },
+  workout: { name: "Workout", color: "#FF9B5E", epithet: "Training and physical activity" },
+  health: { name: "Health", color: "#4FE3A1", epithet: "Recovery, energy and sustainable routines" },
 };
 export const STATES = ["Undiscovered", "Aware", "Learning", "Practicing", "Capable", "Proven", "Mastered"];
 export const acStyle = (k: AttrKey | null | undefined): CSSProperties => ({ ["--ac" as string]: k ? ATTR[k].color : "var(--accent)" });
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " ");
 
 const GLYPHS: Record<AttrKey, ReactNode> = {
+  money: <><path d="M4 18l5-5 4 3 7-8" /><path d="M15 8h5v5" /></>,
+  career: <><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
+  relationships: <><circle cx="9" cy="12" r="5" /><circle cx="15" cy="12" r="5" /></>,
+  workout: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
   health: <path d="M3 12h4l2-5 4 10 2-5h6" />,
-  wealth: <><path d="M4 18l5-5 4 3 7-8" /><path d="M15 8h5v5" /></>,
-  wisdom: <><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
-  connection: <><circle cx="9" cy="12" r="5" /><circle cx="15" cy="12" r="5" /></>,
-  character: <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />,
-  contribution: <path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3" />,
 };
 
 export function Glyph({ k, size = 18 }: { k: AttrKey; size?: number }) {
@@ -67,10 +65,10 @@ export function Bar({ fraction, attr }: { fraction: number; attr?: AttrKey }) {
   return <div className={`xpbar ${attr ? "ax" : ""}`} style={acStyle(attr)}><i style={{ width: `${Math.max(0, Math.min(100, fraction * 100))}%` }} /></div>;
 }
 
-/* Six-axis radar. Axes are clickable and keyboard-accessible. */
+/* One axis per lane. Axes are clickable and keyboard-accessible. */
 export function Radar({ data, big = false, onSelect, selected }: { data: { attribute: AttrKey; development: number; priority?: string }[]; big?: boolean; onSelect?: (k: AttrKey) => void; selected?: AttrKey | null }) {
   const ordered = ATTR_ORDER.map((k) => data.find((d) => d.attribute === k) ?? { attribute: k, development: 0 });
-  const n = 6, cx = 150, cy = 140, R = big ? 104 : 92;
+  const n = ATTR_ORDER.length, cx = 150, cy = 140, R = big ? 104 : 92;
   const pt = (i: number, r: number) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
   const val = (d: { development: number }) => (R * Math.max(2, Math.min(100, d.development))) / 100;
   return (

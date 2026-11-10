@@ -85,22 +85,22 @@ def test_low_engagement_twice_changes_format():
 # ---- insights --------------------------------------------------------------------
 
 def test_neglect_respects_priority():
-    attrs = [AttributeSnapshot(A.CONNECTION, Priority.MAINTAIN, TODAY - timedelta(days=19)),
-             AttributeSnapshot(A.CONTRIBUTION, Priority.DORMANT, TODAY - timedelta(days=60)),
-             AttributeSnapshot(A.WEALTH, Priority.FOCUS, None),
-             AttributeSnapshot(A.WISDOM, Priority.GROW, TODAY - timedelta(days=3))]
+    attrs = [AttributeSnapshot(A.RELATIONSHIPS, Priority.MAINTAIN, TODAY - timedelta(days=19)),
+             AttributeSnapshot(A.WORKOUT, Priority.DORMANT, TODAY - timedelta(days=60)),
+             AttributeSnapshot(A.CAREER, Priority.FOCUS, None),
+             AttributeSnapshot(A.MONEY, Priority.GROW, TODAY - timedelta(days=3))]
     found = generate_insights(TODAY, attrs, [], [], [], {}, 110)
     neglect = [i for i in found if i.code == "neglected_attribute"]
-    assert [i.attribute for i in neglect] == [A.CONNECTION]
+    assert [i.attribute for i in neglect] == [A.RELATIONSHIPS]
     assert "19 days" in neglect[0].explanation and "Dormant" in neglect[0].recommendation
 
 
 def test_positive_and_skill_insights():
     attrs = [AttributeSnapshot(A.HEALTH, Priority.GROW, TODAY, (0, 2, 3, 1))]
-    skills = [SkillHistory("s1", "DP", A.WEALTH, ((TODAY, QuestOutcome.NOT_CLEARED, Feel.TOO_HARD),
+    skills = [SkillHistory("s1", "DP", A.CAREER, ((TODAY, QuestOutcome.NOT_CLEARED, Feel.TOO_HARD),
                                                   (TODAY, QuestOutcome.CLEARED, Feel.TOO_HARD),
                                                   (TODAY, QuestOutcome.CLEARED, Feel.RIGHT)), 1.5, 4),
-              SkillHistory("s2", "Graphs", A.WEALTH, (), 0.6, 3, rule_fraction=0.8, next_state_name="Capable")]
+              SkillHistory("s2", "Graphs", A.CAREER, (), 0.6, 3, rule_fraction=0.8, next_state_name="Capable")]
     codes = [i.code for i in generate_insights(TODAY, attrs, skills, [], [], {}, 110)]
     assert codes.count("unrealistic_estimates") == 2
     assert {"consistent_progress", "repeated_difficulty", "near_advance"} <= set(codes)
@@ -108,8 +108,8 @@ def test_positive_and_skill_insights():
 
 def test_goal_and_capacity_insights():
     goals = [GoalSnapshot("g1", "Run 5K", A.HEALTH, GoalStatus.ACTIVE, TODAY - timedelta(days=30), None, 1, 3),
-             GoalSnapshot("g2", "Tax filing", A.WEALTH, GoalStatus.ACTIVE, TODAY, TODAY + timedelta(days=7), 0, 4),
-             GoalSnapshot("g3", "Parked", A.CONTRIBUTION, GoalStatus.DORMANT, None, None, 0, 1)]
+             GoalSnapshot("g2", "Tax filing", A.CAREER, GoalStatus.ACTIVE, TODAY, TODAY + timedelta(days=7), 0, 4),
+             GoalSnapshot("g3", "Parked", A.WORKOUT, GoalStatus.DORMANT, None, None, 0, 1)]
     planned = {TODAY - timedelta(days=d): 150 for d in (1, 2, 3)}
     days = [DayActivity(TODAY - timedelta(days=d), 1, 1, 1) for d in range(1, 7)]
     codes = [(i.code, i.ref) for i in generate_insights(TODAY, [], [], goals, days, planned, 110)]
@@ -121,11 +121,11 @@ def test_goal_and_capacity_insights():
 # ---- reflection --------------------------------------------------------------------
 
 def test_daily_summary_headline_and_recommendations():
-    done = [CompletedQuest("Graph Gate", A.WEALTH, QuestOutcome.CLEARED, 70, "Union-find for cycles"),
+    done = [CompletedQuest("Graph Gate", A.CAREER, QuestOutcome.CLEARED, 70, "Union-find for cycles"),
             CompletedQuest("Tempo", A.HEALTH, QuestOutcome.CLEARED, 40),
-            CompletedQuest("DP", A.WEALTH, QuestOutcome.NOT_CLEARED, 10)]
+            CompletedQuest("DP", A.CAREER, QuestOutcome.NOT_CLEARED, 10)]
     s = build_daily_summary(TODAY, done, 3, [Blocker.LOW_ENERGY], [], [])
-    assert s.headline == "You moved Wealth and Health forward today."
+    assert s.headline == "You moved Career and Health forward today."
     assert s.xp_total == 120 and s.challenges == ("energy was low",) and s.learnings == ("Union-find for cycles",)
     empty = build_daily_summary(TODAY, [], 0, [], [], [])
     assert "Nothing is owed" in empty.headline

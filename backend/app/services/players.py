@@ -36,11 +36,11 @@ def catalogue() -> dict:
 
 def validate_priorities(prios: dict[str, str]) -> None:
     if set(prios) != {a.value for a in AttributeKey}:
-        raise ApiError(400, "invalid_priorities", "Set a priority for each of the six attributes.")
+        raise ApiError(400, "invalid_priorities", "Set a priority for each of the five lanes.")
     if any(v not in PRIORITIES for v in prios.values()):
         raise ApiError(400, "invalid_priorities", "Priorities are focus, grow, maintain or dormant.")
     if sum(1 for v in prios.values() if v == "focus") > MAX_FOCUS_ATTRIBUTES:
-        raise ApiError(409, "priority_limit", f"Choose at most {MAX_FOCUS_ATTRIBUTES} Focus attributes.")
+        raise ApiError(409, "priority_limit", f"Choose at most {MAX_FOCUS_ATTRIBUTES} Focus lanes.")
 
 
 def _slug(text: str) -> str:

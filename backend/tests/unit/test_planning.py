@@ -34,13 +34,13 @@ def profile(**kw):
 
 
 def attrs(**prios):
-    default = {A.HEALTH: Priority.GROW, A.WEALTH: Priority.FOCUS, A.WISDOM: Priority.GROW,
-               A.CONNECTION: Priority.MAINTAIN, A.CHARACTER: Priority.GROW, A.CONTRIBUTION: Priority.DORMANT}
+    default = {A.HEALTH: Priority.GROW, A.CAREER: Priority.FOCUS, A.MONEY: Priority.GROW,
+               A.RELATIONSHIPS: Priority.MAINTAIN, A.WORKOUT: Priority.DORMANT}
     default.update({A(k): v for k, v in prios.items()})
     return {k: AttributeContext(k, v, days_since_evidence=2) for k, v in default.items()}
 
 
-def cand(id, attr=A.WEALTH, kind=QuestKind.DAILY, minutes=45, minimum=20, difficulty=3, **kw):
+def cand(id, attr=A.CAREER, kind=QuestKind.DAILY, minutes=45, minimum=20, difficulty=3, **kw):
     return Candidate(id=id, title=id, attribute=attr, skill_id=kw.pop("skill", f"{attr.value}.{id}"), kind=kind,
                      difficulty=difficulty, estimated_minutes=minutes, minimum_minutes=minimum, **kw)
 
@@ -49,12 +49,12 @@ CANDS = (
     cand("graph", minutes=60, minimum=30, goal_priority="critical", quest_priority="high"),
     cand("index", minutes=35, minimum=15, goal_priority="critical"),
     cand("tempo", attr=A.HEALTH, minutes=25, minimum=20, host_category=B.EXERCISE),
-    cand("read", attr=A.WISDOM, minutes=30, minimum=15),
-    cand("echo", attr=A.WISDOM, kind=QuestKind.SIDE, minutes=15, minimum=10),
-    cand("call", attr=A.CONNECTION, kind=QuestKind.SIDE, minutes=15, minimum=10, host_category=B.RELATIONSHIP),
-    cand("build", attr=A.CONTRIBUTION, minutes=45, minimum=20),
+    cand("read", attr=A.MONEY, minutes=30, minimum=15),
+    cand("echo", attr=A.MONEY, kind=QuestKind.SIDE, minutes=15, minimum=10),
+    cand("call", attr=A.RELATIONSHIPS, kind=QuestKind.SIDE, minutes=15, minimum=10, host_category=B.RELATIONSHIP),
+    cand("build", attr=A.WORKOUT, minutes=45, minimum=20),
     cand("hard", kind=QuestKind.CHALLENGE, minutes=45, minimum=45, difficulty=5),
-    cand("draw", attr=A.WISDOM, kind=QuestKind.EXPLORATION, minutes=20, minimum=15),
+    cand("draw", attr=A.MONEY, kind=QuestKind.EXPLORATION, minutes=20, minimum=15),
 )
 
 
@@ -99,7 +99,7 @@ def test_normal_day_respects_budget_priorities_and_protected_time():
     assert {"graph", "index"} <= titles                      # Focus attribute leads
     tempo = next(i for i in r.items if i.title == "tempo")
     assert tempo.in_protected_block == "Gym" and tempo.role == PlanRole.CORE
-    assert all(i.attribute != A.CONTRIBUTION for i in r.items)  # Dormant gets nothing
+    assert all(i.attribute != A.WORKOUT for i in r.items)  # Dormant gets nothing
     assert any(d[0] == "build" and "Dormant" in d[1] for d in r.deferred)
     assert "hard" not in {i.title for i in r.items}            # challenge only on high energy
     assert all(i.reason for i in r.items)
@@ -146,15 +146,15 @@ def test_life_quests_need_a_matching_block():
 
 
 def test_focus_attribute_redistribution_prefers_diversity():
-    many = tuple(cand(f"w{i}", minutes=20, minimum=10) for i in range(5)) + (cand("r", attr=A.WISDOM, minutes=20, minimum=10),)
+    many = tuple(cand(f"w{i}", minutes=20, minimum=10) for i in range(5)) + (cand("r", attr=A.MONEY, minutes=20, minimum=10),)
     r = plan(candidates=many)
-    assert any(i.attribute == A.WISDOM for i in r.core)   # same-attribute decay lets Grow attributes in
+    assert any(i.attribute == A.MONEY for i in r.core)   # same-attribute decay lets Grow attributes in
 
 
 def test_max_per_skill_is_respected():
     same_skill = tuple(cand(f"g{i}", minutes=20, minimum=10, skill="wealth.graphs") for i in range(4))
     r = plan(candidates=same_skill)
-    assert sum(1 for i in r.core if i.attribute == A.WEALTH) <= CFG.max_per_skill
+    assert sum(1 for i in r.core if i.attribute == A.CAREER) <= CFG.max_per_skill
 
 
 # ---- modes --------------------------------------------------------------------
@@ -221,10 +221,10 @@ def test_capacity_shrinks_after_a_weak_week():
 
 def test_deadline_and_neglect_raise_priority_with_reasons():
     a = attrs()
-    a[A.CONNECTION] = AttributeContext(A.CONNECTION, Priority.MAINTAIN, days_since_evidence=19)
-    quiet = cand("call_home", attr=A.CONNECTION, minutes=15, minimum=10)
-    urgent = cand("tax", attr=A.WEALTH, minutes=30, minimum=15, deadline=DAY + timedelta(days=2))
-    r = plan(attributes=a, candidates=(quiet, urgent, cand("x", attr=A.WISDOM, minutes=30, minimum=15)))
+    a[A.RELATIONSHIPS] = AttributeContext(A.RELATIONSHIPS, Priority.MAINTAIN, days_since_evidence=19)
+    quiet = cand("call_home", attr=A.RELATIONSHIPS, minutes=15, minimum=10)
+    urgent = cand("tax", attr=A.CAREER, minutes=30, minimum=15, deadline=DAY + timedelta(days=2))
+    r = plan(attributes=a, candidates=(quiet, urgent, cand("x", attr=A.MONEY, minutes=30, minimum=15)))
     by = {i.title: i for i in r.items}
     assert "quiet for 19 days" in by["call_home"].reason
     assert "deadline is in 2 days" in by["tax"].reason
@@ -237,7 +237,7 @@ def test_learned_estimates_change_planned_minutes():
 
 
 def test_unplaced_candidates_are_deferred_not_backlogged():
-    big = tuple(cand(f"b{i}", attr=A.WISDOM, minutes=90, minimum=60) for i in range(4))
+    big = tuple(cand(f"b{i}", attr=A.MONEY, minutes=90, minimum=60) for i in range(4))
     r = plan(candidates=big)
     planned = {i.candidate_id for i in r.items}
     assert {d[0] for d in r.deferred} | planned == {c.id for c in big}
@@ -269,11 +269,11 @@ def test_invalid_input_rejected():
 
 
 def test_templates_only_for_awakened_prioritised_attributes():
-    prios = {A.HEALTH: Priority.GROW, A.CONNECTION: Priority.MAINTAIN, A.CONTRIBUTION: Priority.DORMANT,
-             A.WEALTH: Priority.FOCUS, A.WISDOM: Priority.GROW, A.CHARACTER: Priority.GROW}
-    awakened = {(A.HEALTH, "recovery"), (A.CONNECTION, "family"), (A.CONTRIBUTION, "creation"), (A.CONNECTION, "intimacy")}
-    out = candidates_from_templates(STARTER_TEMPLATES, prios, awakened, covered_attributes={A.WEALTH},
-                                    private_skills={(A.CONNECTION, "intimacy")})
+    prios = {A.HEALTH: Priority.GROW, A.RELATIONSHIPS: Priority.MAINTAIN, A.WORKOUT: Priority.DORMANT,
+             A.CAREER: Priority.FOCUS, A.MONEY: Priority.GROW}
+    awakened = {(A.HEALTH, "recovery"), (A.RELATIONSHIPS, "family"), (A.CAREER, "creation"), (A.RELATIONSHIPS, "intimacy")}
+    out = candidates_from_templates(STARTER_TEMPLATES, prios, awakened, covered_attributes={A.CAREER},
+                                    private_skills={(A.RELATIONSHIPS, "intimacy")})
     keys = {c.id for c in out}
     assert keys == {"template:health.walk", "template:connection.call_family"}
     assert all(c.source == "template" and c.quest_priority == "low" for c in out)

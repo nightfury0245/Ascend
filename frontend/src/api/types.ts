@@ -1,6 +1,6 @@
-export type AttrKey = "health" | "wealth" | "wisdom" | "connection" | "character" | "contribution";
+export type AttrKey = "money" | "career" | "relationships" | "workout" | "health";
 export type Priority = "focus" | "grow" | "maintain" | "dormant";
-export const ATTR_ORDER: AttrKey[] = ["health", "wealth", "wisdom", "connection", "character", "contribution"];
+export const ATTR_ORDER: AttrKey[] = ["money", "career", "relationships", "workout", "health"];
 
 export interface Quest {
   id: string; kind: "main" | "daily" | "side" | "challenge" | "exploration"; is_trial: boolean;
@@ -53,7 +53,7 @@ export interface Goal {
 
 export interface AttributeDetail extends AttributeSummary {
   skills: Skill[]; goals: Goal[]; quests: Quest[]; history: { date: string; development: number; xp: number; level: number }[];
-  log: LogEntry[]; pattern_based: boolean;
+  log: LogEntry[];
 }
 
 export interface Insight { key: string; code: string; tone: "positive" | "info" | "warning"; title: string; explanation: string; recommendation: string; attribute: AttrKey | null; ref: string | null }

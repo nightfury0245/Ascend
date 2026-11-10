@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-Attr = Literal["health", "wealth", "wisdom", "connection", "character", "contribution"]
+Attr = Literal["money", "career", "relationships", "workout", "health"]
 Prio = Literal["focus", "grow", "maintain", "dormant"]
 GoalPrio = Literal["low", "medium", "high", "critical"]
 Kind = Literal["main", "daily", "side", "challenge", "exploration"]

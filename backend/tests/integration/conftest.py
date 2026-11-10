@@ -76,8 +76,7 @@ ONBOARDING = {
     "display_name": "Dheeraj", "timezone": "Asia/Kolkata",
     "north_star": {"statement": "Build a life of craft, freedom and the people I love.", "values": ["Craft", "Freedom", "Family"],
                    "aspiration": "Senior engineer, financially free, close to family"},
-    "priorities": {"health": "grow", "wealth": "focus", "wisdom": "grow", "connection": "maintain",
-                   "character": "grow", "contribution": "dormant"},
+    "priorities": {"money": "dormant", "career": "focus", "relationships": "maintain", "workout": "grow", "health": "grow"},
     "capacity": {"weekday_minutes": 110, "weekend_minutes": 180, "wake_time": "07:00", "sleep_time": "23:30",
                  "preferred_window": "evening"},
     "protected_blocks": [
@@ -86,11 +85,11 @@ ONBOARDING = {
         {"label": "Gym", "category": "exercise", "start_time": "19:30", "end_time": "20:30"},
         {"label": "Dinner", "category": "relationship", "start_time": "20:45", "end_time": "21:30"},
     ],
-    "development_areas": [{"attribute": "wealth", "skill_key": "earning_power", "claimed_state": 2},
-                          {"attribute": "health", "skill_key": "endurance", "claimed_state": 3},
-                          {"attribute": "connection", "skill_key": "family"},
-                          {"attribute": "wisdom", "skill_key": "communication"}],
-    "goals": [{"title": "Become interview-ready for backend roles", "attribute": "wealth", "skill_key": "earning_power",
+    "development_areas": [{"attribute": "career", "skill_key": "earning_power", "claimed_state": 2},
+                          {"attribute": "workout", "skill_key": "endurance", "claimed_state": 3},
+                          {"attribute": "relationships", "skill_key": "family"},
+                          {"attribute": "career", "skill_key": "communication"}],
+    "goals": [{"title": "Become interview-ready for backend roles", "attribute": "career", "skill_key": "earning_power",
                "priority": "critical", "serves_value": "Freedom", "target_date": "2027-03-31",
                "milestones": ["Foundations", "Pattern mastery"], "specialisations": ["Graphs", "Dynamic Programming"]}],
 }
@@ -114,7 +113,7 @@ def skill_id(client: TestClient, headers: dict, attribute: str, name: str) -> st
 
 
 def make_quest(client: TestClient, headers: dict, **kw) -> dict:
-    body = {"kind": "daily", "title": "Graph Gate", "attribute": "wealth", "estimated_minutes": 60, "minimum_minutes": 30,
+    body = {"kind": "daily", "title": "Graph Gate", "attribute": "career", "estimated_minutes": 60, "minimum_minutes": 30,
             "difficulty": 3, **kw}
     r = client.post("/api/v1/quests", json=body, headers=headers)
     assert r.status_code == 201, r.text

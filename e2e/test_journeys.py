@@ -112,13 +112,13 @@ def onboard(page: Page) -> None:
     page.get_by_role("button", name="Continue").click()
     # Goals: one per focus attribute, with milestones
     page.get_by_label("Goal", exact=True).fill("Land a senior engineering role")
-    page.get_by_label("Attribute").select_option("wealth")
+    page.get_by_label("Attribute").select_option("career")
     page.get_by_label("Skill it builds").select_option("earning_power")
     page.get_by_label("Milestones, one per line (optional)").fill("Finish DSA basics\nMock interviews")
     page.get_by_label("Specialisations (optional)").fill("Graphs, System Design")
     page.get_by_role("button", name="Add another goal").click()
     page.locator("#g1").fill("Run a 10k")
-    page.locator("#ga1").select_option("health")
+    page.locator("#ga1").select_option("workout")
     page.locator("#gs1").select_option("endurance")
     page.get_by_role("button", name="Continue").click()
     # Time
@@ -143,7 +143,7 @@ def test_full_journey(server, browser):
     lvl_before = page.locator(".lvl b").first.inner_text()
     page.get_by_role("button", name="Add quest").first.click()
     page.get_by_label("Title").fill("Solve two graph problems")
-    page.get_by_label("Attribute").select_option("wealth")
+    page.get_by_label("Attribute").select_option("career")
     page.get_by_label("Skill it builds").select_option(label="Earning Power")
     page.get_by_role("group", name="Difficulty").get_by_role("button", name="3 Stretch").click()
     page.get_by_label("Estimated minutes").fill("40")
@@ -187,16 +187,16 @@ def test_full_journey(server, browser):
     page.get_by_role("button", name="Replan").click()
     expect(page.locator(".toast")).to_contain_text("rebuilt")
 
-    # Attributes: radar → Wealth → skills constellation → Career Skills detail with evidence.
+    # Attributes: radar → Career → skills constellation → Career Skills detail with evidence.
     page.get_by_role("link", name="Attributes").first.click()
-    page.get_by_role("button", name="Open Wealth").click()
-    expect(page.get_by_role("heading", name="Wealth", level=1)).to_be_visible()
+    page.get_by_role("button", name="Open Career").click()
+    expect(page.get_by_role("heading", name="Career", level=1)).to_be_visible()
     page.get_by_role("button", name=re.compile("^Earning Power")).click()
     expect(page.get_by_text("Evidence ledger")).to_be_visible()
     expect(page.locator(".ev").first).to_be_visible()
-    shot(page, "03-attribute-wealth")
+    shot(page, "03-attribute-career")
     page.get_by_role("tab", name="History").click()
-    expect(page.get_by_role("img", name=re.compile("Wealth development"))).to_be_visible()
+    expect(page.get_by_role("img", name=re.compile("Career development"))).to_be_visible()
     page.get_by_role("tab", name="System log").click()
 
     # Main quests: complete a milestone, add a new goal.
@@ -207,7 +207,7 @@ def test_full_journey(server, browser):
     expect(page.locator(".toast")).to_contain_text("Milestone reached")
     page.get_by_role("button", name="New main quest").click()
     page.locator("#gt").fill("Call my parents every week")
-    page.locator("#gat").select_option("connection")
+    page.locator("#gat").select_option("relationships")
     page.locator("#gsk").select_option("family")
     page.get_by_role("button", name="Accept main quest").click()
     expect(page.locator(".toast")).to_contain_text("Main quest accepted")
@@ -257,7 +257,7 @@ def test_responsive(server, browser, width, height, name):
     page.get_by_label("Password").fill(PASSWORD)
     page.get_by_role("button", name="Sign in").click()
     expect(page.get_by_role("link", name=re.compile("North Star"))).to_be_visible()
-    for path in ["/", "/attributes", "/attributes/wealth", "/quests", "/chronicle", "/player"]:
+    for path in ["/", "/attributes", "/attributes/career", "/quests", "/chronicle", "/player"]:
         page.goto(BASE + path)
         page.wait_for_load_state("networkidle")
         overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")

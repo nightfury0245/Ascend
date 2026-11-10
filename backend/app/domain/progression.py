@@ -363,7 +363,6 @@ class PlayerStats:
     active_days_last_7: int = 0
     skills_capable_or_above: int = 0
     attributes_with_evidence_last_7: int = 0
-    returns_after_break: int = 0
     trials_cleared: int = 0
     goals_completed: int = 0
     honest_not_cleared: int = 0
@@ -381,16 +380,14 @@ class AchievementDef:
 ACHIEVEMENTS: tuple[AchievementDef, ...] = (
     AchievementDef("first_quest", "First Step", "Clear your first quest", None, lambda s: s.quests_cleared >= 1),
     AchievementDef("first_daily_clear", "First Light", "Clear every core quest in a day", None, lambda s: s.daily_clears >= 1),
-    AchievementDef("week_active", "Seven Suns", "Be active on 7 of the last 7 days", AttributeKey.CHARACTER,
+    AchievementDef("week_active", "Seven Suns", "Be active on 7 of the last 7 days", None,
                    lambda s: s.active_days_last_7 >= 7),
     AchievementDef("first_capable", "Proof of Skill", "Reach Capable in any skill", None, lambda s: s.skills_capable_or_above >= 1),
-    AchievementDef("complete_human_week", "Complete Human", "Record evidence in all six attributes within a week", None,
-                   lambda s: s.attributes_with_evidence_last_7 >= 6),
-    AchievementDef("unbroken", "Unbroken", "Come back after a break, three times", AttributeKey.CHARACTER,
-                   lambda s: s.returns_after_break >= 3),
+    AchievementDef("complete_human_week", "Complete Human", "Record evidence in all five lanes within a week", None,
+                   lambda s: s.attributes_with_evidence_last_7 >= len(ATTRIBUTE_ORDER)),
     AchievementDef("first_trial", "Trial Walker", "Clear your first rank trial", None, lambda s: s.trials_cleared >= 1),
     AchievementDef("first_goal", "Main Quest Complete", "Complete a main quest", None, lambda s: s.goals_completed >= 1),
-    AchievementDef("honest_ledger", "Honest Ledger", "Record five quests you didn't clear, honestly", AttributeKey.CHARACTER,
+    AchievementDef("honest_ledger", "Honest Ledger", "Record five quests you didn't clear, honestly", None,
                    lambda s: s.honest_not_cleared >= 5),
     AchievementDef("quests_25", "Steady Hand", "Clear 25 quests", None, lambda s: s.quests_cleared >= 25),
 )
@@ -400,7 +397,7 @@ def new_achievements(stats: PlayerStats, already: set[str]) -> list[AchievementD
     return [a for a in ACHIEVEMENTS if a.code not in already and a.test(stats)]
 
 
-# ---------------------------------------------------------------- Character pattern evidence
+# ---------------------------------------------------------------- day activity
 
 
 @dataclass(frozen=True)
@@ -414,40 +411,6 @@ class DayActivity:
     @property
     def active(self) -> bool:
         return self.quests_recorded > 0
-
-
-@dataclass(frozen=True)
-class PatternEvidence:
-    skill_key: str           # character skill slug
-    local_date: date
-    difficulty: int
-    note: str
-
-    @property
-    def idempotency_key(self) -> str:
-        return f"pattern:{self.skill_key}:{self.local_date.isoformat()}"
-
-
-def character_patterns(history: list[DayActivity], day: date, gap_days: int = 2) -> list[PatternEvidence]:
-    """Pattern evidence for `day`, derived from behaviour, never from quest content.
-
-    Recorded at most once per skill per day (idempotency key), so it can't double-count.
-    """
-    by_day = {d.local_date: d for d in history}
-    today = by_day.get(day)
-    if today is None or not today.active:
-        return []
-    out: list[PatternEvidence] = []
-    if today.core_planned > 0 and today.core_cleared >= today.core_planned:
-        out.append(PatternEvidence("discipline", day, 3 if today.core_planned >= 2 else 2,
-                                   f"Cleared all {today.core_planned} core quests"))
-    if today.honest_not_cleared > 0:
-        out.append(PatternEvidence("accountability", day, 2, "Recorded a quest you didn't clear, honestly"))
-    previous_active = max((d.local_date for d in history if d.local_date < day and d.active), default=None)
-    if previous_active is not None and (day - previous_active).days > gap_days:
-        out.append(PatternEvidence("resilience", day, 3,
-                                   f"Came back after {(day - previous_active).days - 1} days away"))
-    return out
 
 
 def attribute_order() -> tuple[AttributeKey, ...]:

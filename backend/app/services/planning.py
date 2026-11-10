@@ -45,7 +45,7 @@ def history(db: Session, player_id, before: date, days: int = 21) -> list[DayAct
 
 
 def ensure_rollover(db: Session, player: m.Player, now: datetime | None = None) -> None:
-    """Close every past local day once: summaries, Character patterns, snapshots; release stale quests."""
+    """Close every past local day once: summaries, snapshots; release stale quests."""
     if player.onboarding_completed_at is None:
         return
     today = local_date(player.timezone, now)
@@ -61,7 +61,6 @@ def ensure_rollover(db: Session, player: m.Player, now: datetime | None = None) 
         if db.get(m.DaySummary, (player.id, d)) is None:
             db.add(day_activity(db, player.id, d))
             db.flush()
-        prog.record_patterns(db, player, history(db, player.id, d + timedelta(days=1)), d, now)
         prog.recompute(db, player, d)
         d += timedelta(days=1)
     released = expired = 0

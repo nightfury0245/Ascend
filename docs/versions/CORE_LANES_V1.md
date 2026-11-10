@@ -2,7 +2,7 @@
 
 **Release ID:** `REL-CLV1`  
 **Status:** draft; not released; 2026-11-10  
-**Git status:** no implementation commit is associated with this record.
+**Git status:** implemented on branch `feat/core-lanes-v1` (not merged, not released).
 
 ## Definition
 
@@ -12,13 +12,13 @@ Core Lanes V1 is the planned product-model version that replaces the legacy six-
 
 This is a breaking conceptual and likely persisted-data change. The current API/database/UI contract is based on six attributes, so Core Lanes V1 is **not compatible by assumption**.
 
-No compatibility approach has been approved yet:
+Approved 2026-11-10 (`DEC-CLV1-001`): **explicit migration, map-or-drop**. See [DATA-CLV1-001](../data/CORE_LANES_V1_MIGRATION.md).
 
 | Option | Meaning | Status |
 |---|---|---|
-| Reset | New Core Lanes V1 profiles begin without converted legacy progress. | undecided |
-| Explicit migration | Preserve selected legacy information through documented, reviewable transformations. | undecided |
-| Coexistence | Preserve legacy profiles while new profiles use Core Lanes V1. | undecided |
+| Reset | New Core Lanes V1 profiles begin without converted legacy progress. | rejected |
+| Explicit migration | Preserve selected legacy information through documented, reviewable transformations. | **chosen** (map-or-drop) |
+| Coexistence | Preserve legacy profiles while new profiles use Core Lanes V1. | rejected |
 
 Automatic conversion is prohibited until an owner approves one option and a data migration specification (`DATA-CLV1-001`) includes reversibility, user communication, validation and rollback.
 

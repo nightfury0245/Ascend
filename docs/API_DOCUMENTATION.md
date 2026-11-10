@@ -44,11 +44,11 @@ Base path `/api/v1`. JSON only. Timestamps are ISO-8601 with an offset (UTC). Lo
 ```json
 { "display_name": "Dheeraj", "timezone": "Asia/Kolkata",
   "north_star": {"statement": "...", "values": ["Craft","Freedom","Family"], "aspiration": "..."},
-  "priorities": {"health":"grow","wealth":"focus","wisdom":"grow","connection":"maintain","character":"grow","contribution":"dormant"},
+  "priorities": {"money":"grow","career":"focus","relationships":"maintain","workout":"grow","health":"dormant"},
   "capacity": {"weekday_minutes": 110, "weekend_minutes": 180, "wake_time": "07:00", "sleep_time": "23:30", "preferred_window": "evening"},
   "protected_blocks": [{"label":"Work","category":"work","start_time":"10:00","end_time":"19:00","days_of_week":[0,1,2,3,4]}],
-  "development_areas": [{"attribute":"wealth","skill_key":"earning_power","claimed_state":2}],
-  "goals": [{"title":"…","attribute":"wealth","skill_key":"earning_power","priority":"critical","target_date":"2027-03-31",
+  "development_areas": [{"attribute":"career","skill_key":"earning_power","claimed_state":2}],
+  "goals": [{"title":"…","attribute":"career","skill_key":"earning_power","priority":"critical","target_date":"2027-03-31",
              "serves_value":"Craft","milestones":["Foundations","Pattern mastery"],"specialisations":["Graphs"]}] }   // 0–6 goals
 ```
 
@@ -106,8 +106,8 @@ Base path `/api/v1`. JSON only. Timestamps are ISO-8601 with an offset (UTC). Lo
 → { "quest": {...}, "xp": {"amount":140,"lines":[["Base · difficulty 3, 60 min estimate","70"],["Total","+140 XP"]]},
     "bonuses": [{"kind":"daily_clear","amount":30}], "evidence": {...},
     "skill_changes": [{"skill":"Graphs","from":"practicing","to":"capable","proof":"5 of your last 7…"}],
-    "levels": {"player": {"before":21,"after":22}, "attribute": {"wealth": {"before":14,"after":14}}},
-    "development": {"wealth": {"before":44,"after":47}}, "achievements": [...],
+    "levels": {"player": {"before":21,"after":22}, "attribute": {"career": {"before":14,"after":14}}},
+    "development": {"career": {"before":44,"after":47}}, "achievements": [...],
     "adaptations": [{"code":"raise_difficulty","message":"The next Graphs quest gets harder, not longer."}],
     "daily_clear": true }
 ```

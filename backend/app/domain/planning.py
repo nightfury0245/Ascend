@@ -4,9 +4,9 @@ Guarantees (each covered by tests):
   * Nothing is ever scheduled over a protected commitment (sleep, work, leisure, …).
   * Focus quests never exceed the day's capacity budget, and never exceed real free time.
   * Life quests run only inside a protected block that may host their attribute
-    (exercise → Health, relationship → Connection) and do not use focus time.
+    (exercise → Workout and Health, relationship → Relationships) and do not use focus time.
   * Dormant attributes receive nothing. Priorities and recent neglect redistribute
-    attention across the six attributes.
+    attention across the five lanes.
   * Unplaced quests are reported as deferred with a reason; the planner never
     builds a backlog of obligations.
   * Every decision carries a human-readable reason.

@@ -9,22 +9,22 @@ from enum import Enum, IntEnum
 
 
 class AttributeKey(str, Enum):
+    """The five Core Lanes (Core Lanes V1). Code and API keep the name "attribute"."""
+
+    MONEY = "money"
+    CAREER = "career"
+    RELATIONSHIPS = "relationships"
+    WORKOUT = "workout"
     HEALTH = "health"
-    WEALTH = "wealth"
-    WISDOM = "wisdom"
-    CONNECTION = "connection"
-    CHARACTER = "character"
-    CONTRIBUTION = "contribution"
 
 
-# Clockwise radar order, fixed by the product specification.
+# Clockwise radar order.
 ATTRIBUTE_ORDER: tuple[AttributeKey, ...] = (
+    AttributeKey.MONEY,
+    AttributeKey.CAREER,
+    AttributeKey.RELATIONSHIPS,
+    AttributeKey.WORKOUT,
     AttributeKey.HEALTH,
-    AttributeKey.WEALTH,
-    AttributeKey.WISDOM,
-    AttributeKey.CONNECTION,
-    AttributeKey.CHARACTER,
-    AttributeKey.CONTRIBUTION,
 )
 
 
@@ -125,7 +125,7 @@ class EvidenceKind(str, Enum):
     QUEST = "quest"              # produced by a debriefed quest
     MEASUREMENT = "measurement"  # a measured result, e.g. a 5K time
     REFLECTION = "reflection"    # written reflection credited to one skill
-    PATTERN = "pattern"          # behaviour over time (Character); computed, once per period
+    PATTERN = "pattern"          # legacy: Character behaviour evidence, removed with Core Lanes V1
     PROOF = "proof"              # real-stakes demonstration (interview, race, shipped work)
     TRIAL = "trial"              # cleared rank trial
 

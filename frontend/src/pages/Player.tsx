@@ -150,7 +150,7 @@ function Blocks() {
   };
   return (
     <Section id="blocks" title="Protected time">
-      <p className="tiny dim" style={{ margin: 0 }}>The planner never schedules over these. Exercise and relationship time can host Health and Connection quests.</p>
+      <p className="tiny dim" style={{ margin: 0 }}>The planner never schedules over these. Exercise time can host Workout and Health quests; relationship time can host Relationships quests.</p>
       {blocks.isLoading && <div className="loading">Loading…</div>}
       {drafts.map((b, i) => (
         <div key={b.id ?? `new${i}`}>

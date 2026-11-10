@@ -98,7 +98,6 @@ function Header({ d }: { d: AttributeDetail }) {
         <div style={{ flex: "1 1 220px" }}>
           <h1 className="h1">{d.name}</h1>
           <div className="dim small">{d.epithet}</div>
-          {d.pattern_based && <div className="tiny faint" style={{ marginTop: 4 }}>Character grows from how you play: showing up, coming back after a miss, and following through. It can't be farmed with quests.</div>}
         </div>
         <div className="astat"><div className="k">Development</div><div className="v">{d.development}</div></div>
         <div className="astat"><div className="k">Level</div><div className="v">{d.level}</div><div className="tiny dim num">{d.xp.into_level}/{d.xp.for_next} XP</div></div>

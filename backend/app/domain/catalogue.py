@@ -1,4 +1,4 @@
-"""The fixed six-attribute model, its default skill trees and starter quest templates.
+"""The five Core Lanes, its default skill trees and starter quest templates.
 
 The catalogue is the seed for every new Player. Players can rename, hide, awaken
 and add skills, but attribute keys are fixed so progression semantics stay
@@ -33,41 +33,31 @@ class AttributeDef:
 
 
 ATTRIBUTES: dict[AttributeKey, AttributeDef] = {
-    AttributeKey.HEALTH: AttributeDef(
-        AttributeKey.HEALTH, "Health", "The body that carries everything else", "#4FE3A1", "pulse",
+    AttributeKey.MONEY: AttributeDef(
+        AttributeKey.MONEY, "Money", "Day-to-day stability and intentional spending", "#F4C25B", "rise",
         (
-            SkillDef("strength", "Strength"),
-            SkillDef("endurance", "Endurance"),
-            SkillDef("mobility", "Mobility"),
-            SkillDef("nutrition", "Nutrition"),
-            SkillDef("recovery", "Recovery"),
-            SkillDef("mental_wellbeing", "Mental Well-being", sensitive=True),
-        ),
-        hostable_in=frozenset({BlockCategory.EXERCISE}),
-    ),
-    AttributeKey.WEALTH: AttributeDef(
-        AttributeKey.WEALTH, "Wealth", "Earning power and the freedom it buys", "#F4C25B", "rise",
-        (
-            SkillDef("earning_power", "Earning Power"),
+            SkillDef("financial_discipline", "Financial Discipline"),
             SkillDef("financial_literacy", "Financial Literacy"),
             SkillDef("investing", "Investing"),
-            SkillDef("entrepreneurship", "Entrepreneurship"),
-            SkillDef("financial_discipline", "Financial Discipline"),
         ),
     ),
-    AttributeKey.WISDOM: AttributeDef(
-        AttributeKey.WISDOM, "Wisdom", "Seeing clearly and thinking well", "#62A8FF", "eye",
+    AttributeKey.CAREER: AttributeDef(
+        AttributeKey.CAREER, "Career", "Craft, job search and professional momentum", "#62A8FF", "eye",
         (
+            SkillDef("earning_power", "Earning Power"),
             SkillDef("knowledge", "Knowledge"),
+            SkillDef("communication", "Communication"),
             SkillDef("critical_thinking", "Critical Thinking"),
             SkillDef("decision_making", "Decision-making"),
-            SkillDef("communication", "Communication"),
-            SkillDef("creativity", "Creativity"),
-            SkillDef("perspective", "Perspective"),
+            SkillDef("creation", "Creation"),
+            SkillDef("innovation", "Innovation"),
+            SkillDef("leadership", "Leadership"),
+            SkillDef("mentorship", "Mentorship"),
+            SkillDef("entrepreneurship", "Entrepreneurship"),
         ),
     ),
-    AttributeKey.CONNECTION: AttributeDef(
-        AttributeKey.CONNECTION, "Connection", "The people who make it worth it", "#FF86B0", "rings",
+    AttributeKey.RELATIONSHIPS: AttributeDef(
+        AttributeKey.RELATIONSHIPS, "Relationships", "Deliberate care for the people you choose", "#FF86B0", "rings",
         (
             SkillDef("family", "Family"),
             SkillDef("friendship", "Friendship"),
@@ -78,27 +68,23 @@ ATTRIBUTES: dict[AttributeKey, AttributeDef] = {
         ),
         hostable_in=frozenset({BlockCategory.RELATIONSHIP}),
     ),
-    AttributeKey.CHARACTER: AttributeDef(
-        AttributeKey.CHARACTER, "Character", "Who you are when it's hard", "#B392FF", "shield",
+    AttributeKey.WORKOUT: AttributeDef(
+        AttributeKey.WORKOUT, "Workout", "Training and physical activity", "#FF9B5E", "bolt",
         (
-            SkillDef("discipline", "Discipline", pattern_only=True),
-            SkillDef("integrity", "Integrity"),
-            SkillDef("courage", "Courage"),
-            SkillDef("resilience", "Resilience", pattern_only=True),
-            SkillDef("accountability", "Accountability", pattern_only=True),
-            SkillDef("emotional_regulation", "Emotional Regulation"),
+            SkillDef("strength", "Strength"),
+            SkillDef("endurance", "Endurance"),
+            SkillDef("mobility", "Mobility"),
         ),
+        hostable_in=frozenset({BlockCategory.EXERCISE}),
     ),
-    AttributeKey.CONTRIBUTION: AttributeDef(
-        AttributeKey.CONTRIBUTION, "Contribution", "What you add to the world", "#FF9B5E", "spark",
+    AttributeKey.HEALTH: AttributeDef(
+        AttributeKey.HEALTH, "Health", "Recovery, energy and sustainable routines", "#4FE3A1", "pulse",
         (
-            SkillDef("creation", "Creation"),
-            SkillDef("service", "Service"),
-            SkillDef("leadership", "Leadership"),
-            SkillDef("mentorship", "Mentorship"),
-            SkillDef("innovation", "Innovation"),
-            SkillDef("impact", "Impact"),
+            SkillDef("recovery", "Recovery"),
+            SkillDef("nutrition", "Nutrition"),
+            SkillDef("mental_wellbeing", "Mental Well-being", sensitive=True),
         ),
+        hostable_in=frozenset({BlockCategory.EXERCISE}),
     ),
 }
 
@@ -127,45 +113,37 @@ class QuestTemplate:
     host_category: BlockCategory | None = None  # may run inside this protected block
 
 
+# Keys are stored on quests (template_key), so they stay stable across the Core Lanes V1 migration.
 STARTER_TEMPLATES: tuple[QuestTemplate, ...] = (
     QuestTemplate("health.walk", AttributeKey.HEALTH, "recovery", QuestKind.DAILY, "Phone-free walk",
                   "A walk without your phone, at an easy pace.", "A clearer head and some movement",
                   ("Walk for the full time", "Leave the phone behind or in airplane mode"), 1, 20, 10,
                   BlockCategory.EXERCISE),
-    QuestTemplate("health.strength", AttributeKey.HEALTH, "strength", QuestKind.DAILY, "Strength session",
+    QuestTemplate("health.strength", AttributeKey.WORKOUT, "strength", QuestKind.DAILY, "Strength session",
                   "A full-body strength session at a weight you can control.", "A logged session with weights and reps",
                   ("Complete every planned set", "Log weights and reps"), 3, 45, 25, BlockCategory.EXERCISE),
-    QuestTemplate("health.mobility", AttributeKey.HEALTH, "mobility", QuestKind.SIDE, "Mobility reset",
+    QuestTemplate("health.mobility", AttributeKey.WORKOUT, "mobility", QuestKind.SIDE, "Mobility reset",
                   "Ten minutes of hips, shoulders and spine.", "Less stiffness", ("Hold each position 45 seconds",), 1, 10, 5),
-    QuestTemplate("wealth.budget_review", AttributeKey.WEALTH, "financial_discipline", QuestKind.DAILY, "Weekly money review",
+    QuestTemplate("wealth.budget_review", AttributeKey.MONEY, "financial_discipline", QuestKind.DAILY, "Weekly money review",
                   "Compare this week's spending with your budget.", "Know where the money went",
                   ("Categorise every transaction", "Write one adjustment for next week"), 2, 25, 15),
-    QuestTemplate("wealth.learn_finance", AttributeKey.WEALTH, "financial_literacy", QuestKind.SIDE, "One money concept",
+    QuestTemplate("wealth.learn_finance", AttributeKey.MONEY, "financial_literacy", QuestKind.SIDE, "One money concept",
                   "Learn one personal-finance concept and explain it in three lines.", "A concept you can explain",
                   ("Write the three-line explanation",), 2, 20, 10),
-    QuestTemplate("wisdom.read", AttributeKey.WISDOM, "knowledge", QuestKind.DAILY, "Deep reading",
+    QuestTemplate("wisdom.read", AttributeKey.CAREER, "knowledge", QuestKind.DAILY, "Deep reading",
                   "Read a serious book with notes.", "Notes you can revisit", ("Read for the full time", "Write 3 notes"), 2, 30, 15),
-    QuestTemplate("wisdom.decision_review", AttributeKey.WISDOM, "decision_making", QuestKind.SIDE, "Decision review",
+    QuestTemplate("wisdom.decision_review", AttributeKey.CAREER, "decision_making", QuestKind.SIDE, "Decision review",
                   "Revisit one past decision now that you know the outcome.", "One lesson about how you decide",
                   ("Write what you expected", "Write what happened and one lesson"), 2, 15, 10),
-    QuestTemplate("wisdom.draw", AttributeKey.WISDOM, "creativity", QuestKind.EXPLORATION, "Draw the machine",
-                  "Sketch by hand how something you use every day works, before looking it up.",
-                  "A drawing that shows what you really understand", ("Draw first, check after", "Circle what you got wrong"), 2, 20, 10),
-    QuestTemplate("connection.call_family", AttributeKey.CONNECTION, "family", QuestKind.SIDE, "Call home",
+    QuestTemplate("connection.call_family", AttributeKey.RELATIONSHIPS, "family", QuestKind.SIDE, "Call home",
                   "A short call with family. No agenda.", "A real conversation",
                   ("Call", "Note one thing you learned about their week"), 1, 15, 10, BlockCategory.RELATIONSHIP),
-    QuestTemplate("connection.reach_out", AttributeKey.CONNECTION, "friendship", QuestKind.SIDE, "Reach out",
+    QuestTemplate("connection.reach_out", AttributeKey.RELATIONSHIPS, "friendship", QuestKind.SIDE, "Reach out",
                   "Message a friend you haven't spoken to in a month and suggest a plan.", "A plan with a friend",
                   ("Send the message", "Propose a time"), 1, 10, 5, BlockCategory.RELATIONSHIP),
-    QuestTemplate("character.hard_thing", AttributeKey.CHARACTER, "courage", QuestKind.CHALLENGE, "One uncomfortable thing",
-                  "Do one thing you've been avoiding because it's uncomfortable.", "Avoidance turned into action",
-                  ("Name it before you start", "Do it", "Write how it went"), 3, 20, 10),
-    QuestTemplate("character.pause", AttributeKey.CHARACTER, "emotional_regulation", QuestKind.SIDE, "Name it",
-                  "When something upsets you today, name the feeling before you respond.", "One calmer response",
-                  ("Write the situation and the feeling",), 1, 5, 5),
-    QuestTemplate("contribution.make", AttributeKey.CONTRIBUTION, "creation", QuestKind.DAILY, "Make something",
+    QuestTemplate("contribution.make", AttributeKey.CAREER, "creation", QuestKind.DAILY, "Make something",
                   "Spend focused time building something other people could use.", "Visible progress on a creation",
                   ("Ship or save one concrete increment",), 3, 45, 20),
-    QuestTemplate("contribution.help", AttributeKey.CONTRIBUTION, "mentorship", QuestKind.SIDE, "Teach one thing",
+    QuestTemplate("contribution.help", AttributeKey.CAREER, "mentorship", QuestKind.SIDE, "Teach one thing",
                   "Help someone learn something you know well.", "Someone else gets better", ("Explain it", "Check they understood"), 2, 20, 10),
 )

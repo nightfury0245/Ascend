@@ -5,7 +5,8 @@
 
 | Priority | ID | Work | Depends on | Exit evidence | Status |
 |---|---|---|---|---|---|
-| P0 | `TODO-CLV1-001` | Approve the existing-player policy: reset, explicit migration, or legacy/new coexistence. | Product owner decision | `DEC-CLV1-001` and `DATA-CLV1-001` are published. | blocked |
+| P0 | `TODO-CLV1-001` | Approve the existing-player policy: reset, explicit migration, or legacy/new coexistence. | Product owner decision | `DEC-CLV1-001` and `DATA-CLV1-001` are published. | done 2026-11-10: map-or-drop migration ([record](../data/CORE_LANES_V1_MIGRATION.md)) |
+| P0 | `TODO-CLV1-006` | Run the backend suite (including `test_core_lanes_migration.py`) against Postgres on OLE, then a dry run of migration `0002` on a restored copy of real data. | `TODO-CLV1-001` | Passing test output and before/after row counts in the log. | not started |
 | P0 | `TODO-CLV1-002` | Write the versioned five-lane and user-defined-lane data/API contract. | `TODO-CLV1-001` | Contract links from `REQ-CLV1-001` through `003`. | not started |
 | P0 | `TODO-CLV1-003` | Specify the quest, completion receipt, XP/coin and inventory ledger rules. | `TODO-CLV1-002` | `DATA-CLV1-003`, deterministic formulas and lifecycle cases published. | not started |
 | P1 | `TODO-CLV1-004` | Create UI acceptance and accessibility test cases for onboarding, Today and completion receipt. | `TODO-CLV1-002`, `003` | Test plan linked to `REQ-CLV1-004`, `005`, `008`. | not started |

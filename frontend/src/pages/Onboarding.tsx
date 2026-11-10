@@ -5,11 +5,11 @@ import { ATTR_ORDER } from "../api/types";
 import { Glyph, acStyle } from "../components/ui";
 
 const FOCUSES: { attribute: AttrKey; label: string; detail: string; skill: string; value: string }[] = [
-  { attribute: "health", label: "Fitness", detail: "Move, train, recover", skill: "recovery", value: "Health" },
-  { attribute: "wealth", label: "Money", detail: "Earn, save, get stable", skill: "financial_discipline", value: "Security" },
-  { attribute: "connection", label: "Relationships", detail: "Show up for your people", skill: "family", value: "Family" },
-  { attribute: "wisdom", label: "Learning", detail: "Think better and build skill", skill: "knowledge", value: "Growth" },
-  { attribute: "character", label: "Courage", detail: "Do the hard useful thing", skill: "courage", value: "Integrity" },
+  { attribute: "money", label: "Money", detail: "Save, spend on purpose, get stable", skill: "financial_discipline", value: "Security" },
+  { attribute: "career", label: "Career", detail: "Build skill and professional momentum", skill: "knowledge", value: "Growth" },
+  { attribute: "relationships", label: "Relationships", detail: "Show up for your people", skill: "family", value: "Family" },
+  { attribute: "workout", label: "Workout", detail: "Train and move", skill: "strength", value: "Strength" },
+  { attribute: "health", label: "Health", detail: "Sleep, eat and recover well", skill: "recovery", value: "Health" },
 ];
 
 const priorityFor = (selected: AttrKey[]): Record<AttrKey, Priority> => Object.fromEntries(
@@ -17,7 +17,7 @@ const priorityFor = (selected: AttrKey[]): Record<AttrKey, Priority> => Object.f
 ) as Record<AttrKey, Priority>;
 
 export default function Onboarding({ me, onDone }: { me: Me; onDone: () => Promise<void> }) {
-  const [selected, setSelected] = useState<AttrKey[]>(["health", "wealth"]);
+  const [selected, setSelected] = useState<AttrKey[]>(["workout", "money"]);
   const [outcome, setOutcome] = useState("");
   const [minutes, setMinutes] = useState(30);
   const [error, setError] = useState<string | null>(null);
