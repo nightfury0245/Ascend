@@ -24,6 +24,12 @@ This directory is the durable source of truth for product intent, technical deci
 | [`logs/`](logs/README.md) | Dated, append-only decision, validation and operational observations | [2026-11 project log](logs/2026-11.md) |
 | [`todo/`](todo/README.md) | One prioritized, traceable backlog | [Current to-do](todo/CURRENT.md) |
 
+## Current design records
+
+- [First-session activation](vision/FIRST_SESSION_ACTIVATION.md): the accountable plan for turning a newly initialized player into someone who takes one clear, real first action.
+- [First-session market and pattern research](research/FIRST_SESSION_ACTIVATION_RESEARCH_2026-11-10.md): current product-pattern research and what Couch Life will deliberately not copy.
+- [Interaction telemetry contract](data/INTERACTION_TELEMETRY_CONTRACT.md): deterministic, privacy-bounded evidence for understanding what a player saw, clicked and completed.
+
 ## Existing reference documents
 
 These remain canonical until a later documentation migration relocates them; do not create competing copies.
