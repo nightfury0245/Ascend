@@ -10,6 +10,8 @@ Couch Life will use five fixed, first-class lanes: **Money, Career, Relationship
 
 The product intent, reward policy, privacy limits and AI authority boundary are defined in [the product vision](../PRODUCT_VISION.md).
 
+The imported [2026-11 foundation research package](../research/README.md#2026-11-10-ascend-product-research-and-architecture-package) is supporting source material. Its adoption/conflict map is authoritative for this plan: in particular, its proposed mandatory AI Director and coding-first wedge are not adopted by default.
+
 ## Requirement map
 
 | ID | Requirement | Decision/data dependency | Implementation evidence | Test/release evidence | Status |

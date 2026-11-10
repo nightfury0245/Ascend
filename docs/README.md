@@ -19,6 +19,7 @@ This directory is the durable source of truth for product intent, technical deci
 | [`versions/`](versions/README.md) | Product/schema/release version records and compatibility statements | [Core Lanes V1 record](versions/CORE_LANES_V1.md) |
 | [`implementation/`](implementation/README.md) | Approved plans and delivery checklists; not a record of work merely proposed | [Core Lanes V1 plan](implementation/CORE_LANES_V1.md) |
 | [`data/`](data/README.md) | Data contract, retention, migration and provenance records | [Current schema](DATABASE_SCHEMA.md) |
+| [`research/`](research/README.md) | Retained source research and its explicit adoption/conflict map | [2026-11 foundation package](research/README.md#2026-11-10-ascend-product-research-and-architecture-package) |
 | [`operations/`](operations/README.md) | Host and deployment runbooks, boundaries and incident-ready procedures | [OLE](OLE_OPERATIONS.md) · [Alpha](PRODUCTION_OPERATIONS.md) |
 | [`logs/`](logs/README.md) | Dated, append-only decision, validation and operational observations | [2026-11 project log](logs/2026-11.md) |
 | [`todo/`](todo/README.md) | One prioritized, traceable backlog | [Current to-do](todo/CURRENT.md) |
