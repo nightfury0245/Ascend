@@ -1,0 +1,34 @@
+
+> player-system-web@1.0.0 test
+> vitest run --reporter=dot
+
+
+ RUN  v2.1.8 E:/Gigs/Couch/Ascend/frontend
+
+ ✓ src/__tests__/route-stream.test.ts (2 tests) 15ms
+ ✓ src/__tests__/logic.test.ts (4 tests) 3ms
+ ✓ src/__tests__/ui.test.tsx (3 tests) 151ms
+ ✓ src/__tests__/quest-support.test.tsx (3 tests) 201ms
+ ✓ src/__tests__/scan-cache.test.tsx (3 tests) 317ms
+stderr | src/__tests__/activation.test.tsx > ActivationRail > shows one primary action with lane, time, completion, fallback and next before starting
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/__tests__/scan.test.tsx > Career Scan > is one light screen: optional CV, four outcomes, one note, and nothing else
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/__tests__/status.test.tsx > leads a new player's home with their radar and one scan action, without an empty Today panel
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+ ✓ src/__tests__/status.test.tsx (1 test) 127ms
+ ✓ src/__tests__/activation.test.tsx (7 tests) 230ms
+ ✓ src/__tests__/scan.test.tsx (5 tests) 781ms
+   ✓ Body Scan > asks one question per screen and moves on by itself after a single choice 409ms
+
+ Test Files  8 passed (8)
+      Tests  28 passed (28)
+   Start at  04:59:43
+   Duration  16.36s (transform 1.08s, setup 0ms, collect 23.26s, tests 1.82s, environment 85.67s, prepare 4.53s)
+

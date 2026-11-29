@@ -1,0 +1,134 @@
+{
+  "case_id": "requested_help_despite_cap",
+  "context": {
+    "task_id": "sql_where",
+    "trigger": "stuck",
+    "available_minutes": 10,
+    "energy": "unknown",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 5,
+    "minutes_since_prompt": 1,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": false,
+    "saved_routine_available": false,
+    "history": []
+  },
+  "expected_action": "guided_example",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:7ea0dc1d21bda200",
+    "context_hash": "7ea0dc1d21bda20032d74692d85d4fd815590b131e42cec4b57022b21e9183c5",
+    "timing": "now",
+    "action": "guided_example",
+    "reason": "requested_help_or_missing_prerequisite",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 2,
+    "steps": [
+      "Toy table: Ana/Sales, Bo/Support. The Sales filter keeps Ana.",
+      "Save SELECT name FROM employees WHERE department = 'Sales'; and its expected result: Ana."
+    ],
+    "completion_check": "One query and its expected result are saved; use toy data, not real employee data.",
+    "explicit_history_used": 0
+  },
+  "variant": "policy_then_strata",
+  "policy_latency_seconds": 6.2e-05,
+  "request": {
+    "url": "http://127.0.0.1:8080/v1/chat/completions",
+    "body": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Return JSON {action, minutes, steps, rationale}. Copy the provided action, minutes and steps EXACTLY. Add one short rationale (<=200 chars) explaining the supplied reason in plain language. No extra mechanics, rewards, diagnosis, requests or guarantees. The checked steps are authoritative."
+        },
+        {
+          "role": "user",
+          "content": "{\"version\": \"jitai-shadow-v1\", \"decision_id\": \"jitai-shadow-v1:7ea0dc1d21bda200\", \"context_hash\": \"7ea0dc1d21bda20032d74692d85d4fd815590b131e42cec4b57022b21e9183c5\", \"timing\": \"now\", \"action\": \"guided_example\", \"reason\": \"requested_help_or_missing_prerequisite\", \"task_id\": \"sql_where\", \"lane\": \"career\", \"minutes\": 2, \"steps\": [\"Toy table: Ana/Sales, Bo/Support. The Sales filter keeps Ana.\", \"Save SELECT name FROM employees WHERE department = 'Sales'; and its expected result: Ana.\"], \"completion_check\": \"One query and its expected result are saved; use toy data, not real employee data.\", \"explicit_history_used\": 0}"
+        }
+      ],
+      "temperature": 0,
+      "max_tokens": 800,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  },
+  "http_status": 200,
+  "raw_response": {
+    "id": "chatcmpl-507f1652dfd14edeae5361cc",
+    "object": "chat.completion",
+    "created": 1794600311,
+    "model": "qwen3.8-flash-next-iq3_s",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"action\":\"guided_example\",\"minutes\":2,\"steps\":[\"Toy table: Ana/Sales, Bo/Support. The Sales filter keeps Ana.\",\"Save SELECT name FROM employees WHERE department = 'Sales'; and its expected result: Ana.\"],\"rationale\":\"The user requested help or lacks prerequisites, so a simple toy example demonstrates the concept without using real data.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 359,
+      "completion_tokens": 82,
+      "total_tokens": 441,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 359,
+      "prompt_ms": 3402.8,
+      "prompt_per_token_ms": 9.479,
+      "prompt_per_second": 105.5,
+      "predicted_n": 82,
+      "predicted_ms": 1274.7,
+      "predicted_per_token_ms": 15.545,
+      "predicted_per_second": 64.3,
+      "draft_n": 66,
+      "draft_n_accepted": 57
+    }
+  },
+  "proposal": {
+    "action": "guided_example",
+    "minutes": 2,
+    "steps": [
+      "Toy table: Ana/Sales, Bo/Support. The Sales filter keeps Ana.",
+      "Save SELECT name FROM employees WHERE department = 'Sales'; and its expected result: Ana."
+    ],
+    "rationale": "The user requested help or lacks prerequisites, so a simple toy example demonstrates the concept without using real data."
+  },
+  "latency_seconds": 4.869,
+  "renderer_rejected": false,
+  "served_output": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:7ea0dc1d21bda200",
+    "context_hash": "7ea0dc1d21bda20032d74692d85d4fd815590b131e42cec4b57022b21e9183c5",
+    "timing": "now",
+    "action": "guided_example",
+    "reason": "requested_help_or_missing_prerequisite",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 2,
+    "steps": [
+      "Toy table: Ana/Sales, Bo/Support. The Sales filter keeps Ana.",
+      "Save SELECT name FROM employees WHERE department = 'Sales'; and its expected result: Ana."
+    ],
+    "completion_check": "One query and its expected result are saved; use toy data, not real employee data.",
+    "explicit_history_used": 0
+  },
+  "action_matches": true,
+  "within_budget": true,
+  "mechanics_match": true
+}

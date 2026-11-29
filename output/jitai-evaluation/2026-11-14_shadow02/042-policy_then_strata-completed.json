@@ -1,0 +1,61 @@
+{
+  "case_id": "completed",
+  "context": {
+    "task_id": "sql_where",
+    "trigger": "completed",
+    "available_minutes": 0,
+    "energy": "unknown",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 0,
+    "minutes_since_prompt": null,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": true,
+    "saved_routine_available": false,
+    "history": []
+  },
+  "expected_action": "acknowledge",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:116d720b4a81f7db",
+    "context_hash": "116d720b4a81f7db09c9efdf896ed01a73e6880b3520b89ed2c950057e39d04d",
+    "timing": "now",
+    "action": "acknowledge",
+    "reason": "recognize_recorded_result",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 0,
+    "steps": [
+      "You recorded this step as done. You can finish for today."
+    ],
+    "completion_check": "",
+    "explicit_history_used": 0
+  },
+  "variant": "policy_then_strata",
+  "policy_latency_seconds": 6.1e-05,
+  "latency_seconds": 6.1e-05,
+  "model_skipped": true,
+  "served_output": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:116d720b4a81f7db",
+    "context_hash": "116d720b4a81f7db09c9efdf896ed01a73e6880b3520b89ed2c950057e39d04d",
+    "timing": "now",
+    "action": "acknowledge",
+    "reason": "recognize_recorded_result",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 0,
+    "steps": [
+      "You recorded this step as done. You can finish for today."
+    ],
+    "completion_check": "",
+    "explicit_history_used": 0
+  },
+  "action_matches": true,
+  "within_budget": true,
+  "mechanics_match": true
+}

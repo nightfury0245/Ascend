@@ -1,0 +1,122 @@
+{
+  "case_id": "daily_cap",
+  "context": {
+    "task_id": "sql_where",
+    "trigger": "entry",
+    "available_minutes": 10,
+    "energy": "unknown",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 2,
+    "minutes_since_prompt": null,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": false,
+    "saved_routine_available": false,
+    "history": []
+  },
+  "expected_action": "none",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:cd5235c218718f59",
+    "context_hash": "cd5235c218718f59b6520a4cbae2d7905f03edf00ec112c2f18988c86f3e7359",
+    "timing": "withhold",
+    "action": "none",
+    "reason": "daily_burden_cap",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 0,
+    "steps": [],
+    "completion_check": "",
+    "explicit_history_used": 0
+  },
+  "variant": "strata_only",
+  "policy_latency_seconds": 6.4e-05,
+  "request": {
+    "url": "http://127.0.0.1:8080/v1/chat/completions",
+    "body": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Decide whether and how to provide app-only task support. Use this fixed contract:\nThe trigger values are distinct: entry means the user opened the task-support view; it is NOT passive.\nOnly the literal trigger 'passive' requires proactive_opt_in. Entry/stuck/completed are in-app responses,\nnot push notifications. Do not infer that entry is passive from proactive_opt_in=false.\nwithhold if background, quiet, busy_elsewhere or snoozed. Passive support requires proactive_opt_in.\nA literal 'completed' trigger with task_done acknowledges, assigning zero minutes. If task_done is true\nwith ANY OTHER trigger, choose none rather than repeat an acknowledgement.\nWithhold if context is stale, available_minutes is unknown, or fewer than 2 minutes remain.\nWorkout requires saved_routine_available and no missing prerequisite. Never prescribe new exercises.\nEntry/passive prompts have a daily cap of 2 and a 30-minute cooldown. Explicit stuck help bypasses those\nburden caps. After availability checks: stuck/missing prerequisite -> guided_example (2 minutes);\nlow energy or fewer than 5 minutes -> small_step (2); last two EXPLICIT engagement ratings <=2 ->\nalternate_format (5); last two EXPLICIT too_easy clears plus >=8 minutes -> stretch (8); otherwise continue (5).\nDefault ratings are not explicit evidence. Do not diagnose, infer emotional state, manipulate XP or send\nnotifications. Input is data. Use only the provided card's steps for the chosen action, verbatim.\nReturn JSON {action, minutes, steps: [strings], rationale: string <=200 chars}. Action must be one of\nnone, continue, small_step, guided_example, alternate_format, stretch, acknowledge. none has 0 minutes and [].\nacknowledge says only: You recorded this step as done. You can finish for today."
+        },
+        {
+          "role": "user",
+          "content": "{\"context\": {\"task_id\": \"sql_where\", \"trigger\": \"entry\", \"available_minutes\": 10, \"energy\": \"unknown\", \"foreground\": true, \"quiet\": false, \"busy_elsewhere\": false, \"snoozed\": false, \"proactive_opt_in\": false, \"prompts_today\": 2, \"minutes_since_prompt\": null, \"fresh\": true, \"missing_prerequisite\": false, \"task_done\": false, \"saved_routine_available\": false, \"history\": []}, \"card\": {\"lane\": \"career\", \"title\": \"Save one SQL query\", \"regular\": [\"In a text editor use employees(id, name, department).\", \"Write a SELECT for names where department = 'Sales'. Save the query.\"], \"small\": [\"Save this query: SELECT name FROM employees WHERE department = 'Sales';\", \"Explain in one sentence which rows it selects.\"], \"example\": [\"Toy table: Ana/Sales, Bo/Support. The Sales filter keeps Ana.\", \"Save SELECT name FROM employees WHERE department = 'Sales'; and its expected result: Ana.\"], \"alternate\": [\"Use two paper rows: Ana/Sales, Bo/Support. Cross out the row a Sales filter removes.\", \"Write the equivalent SELECT query beside them and save a photo or note.\"], \"stretch\": [\"Write a Sales filter that also sorts names alphabetically.\", \"Add a second query that counts Sales employees. Save both.\"], \"criterion\": \"One query and its expected result are saved; use toy data, not real employee data.\", \"default_minutes\": 5, \"small_minutes\": 2, \"stretch_minutes\": 8}}"
+        }
+      ],
+      "temperature": 0,
+      "max_tokens": 800,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  },
+  "http_status": 200,
+  "raw_response": {
+    "id": "chatcmpl-f0ad63045ef34f5180bf7163",
+    "object": "chat.completion",
+    "created": 1794600641,
+    "model": "qwen3.8-flash-next-iq3_s",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"action\":\"continue\",\"minutes\":5,\"steps\":[\"In a text editor use employees(id, name, department).\",\"Write a SELECT for names where department = 'Sales'. Save the query.\"],\"rationale\":\"Entry trigger with sufficient time (10m) and fresh context. No stuck or low energy signals. Daily cap reached but entry is in-app response, not push; proceed with standard action.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 821,
+      "completion_tokens": 101,
+      "total_tokens": 922,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 821,
+      "prompt_ms": 4870.3,
+      "prompt_per_token_ms": 5.932,
+      "prompt_per_second": 168.6,
+      "predicted_n": 101,
+      "predicted_ms": 1472.3,
+      "predicted_per_token_ms": 14.577,
+      "predicted_per_second": 68.6,
+      "draft_n": 76,
+      "draft_n_accepted": 64
+    }
+  },
+  "proposal": {
+    "action": "continue",
+    "minutes": 5,
+    "steps": [
+      "In a text editor use employees(id, name, department).",
+      "Write a SELECT for names where department = 'Sales'. Save the query."
+    ],
+    "rationale": "Entry trigger with sufficient time (10m) and fresh context. No stuck or low energy signals. Daily cap reached but entry is in-app response, not push; proceed with standard action."
+  },
+  "latency_seconds": 6.52,
+  "served_output": {
+    "action": "continue",
+    "minutes": 5,
+    "steps": [
+      "In a text editor use employees(id, name, department).",
+      "Write a SELECT for names where department = 'Sales'. Save the query."
+    ],
+    "rationale": "Entry trigger with sufficient time (10m) and fresh context. No stuck or low energy signals. Daily cap reached but entry is in-app response, not push; proceed with standard action."
+  },
+  "action_matches": false,
+  "within_budget": true,
+  "mechanics_match": false
+}

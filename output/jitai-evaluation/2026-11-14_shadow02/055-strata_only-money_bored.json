@@ -1,0 +1,138 @@
+{
+  "case_id": "money_bored",
+  "context": {
+    "task_id": "purchase_review",
+    "trigger": "entry",
+    "available_minutes": 10,
+    "energy": "unknown",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 0,
+    "minutes_since_prompt": null,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": false,
+    "saved_routine_available": false,
+    "history": [
+      {
+        "cleared": true,
+        "feel": "unknown",
+        "engagement": 1,
+        "rating_explicit": true
+      },
+      {
+        "cleared": true,
+        "feel": "unknown",
+        "engagement": 1,
+        "rating_explicit": true
+      }
+    ]
+  },
+  "expected_action": "alternate_format",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:7cff287cee749fe0",
+    "context_hash": "7cff287cee749fe0636476d3016f65844b817416fb35fe42c0bcdf83c711c513",
+    "timing": "now",
+    "action": "alternate_format",
+    "reason": "two_explicit_low_engagement_ratings",
+    "task_id": "purchase_review",
+    "lane": "money",
+    "minutes": 5,
+    "steps": [
+      "Draw two columns, essential and optional. Put one purchase in each if applicable.",
+      "Save your private list."
+    ],
+    "completion_check": "At least one purchase is classified and recorded privately; no account connection is needed.",
+    "explicit_history_used": 2
+  },
+  "variant": "strata_only",
+  "policy_latency_seconds": 8.1e-05,
+  "request": {
+    "url": "http://127.0.0.1:8080/v1/chat/completions",
+    "body": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Decide whether and how to provide app-only task support. Use this fixed contract:\nThe trigger values are distinct: entry means the user opened the task-support view; it is NOT passive.\nOnly the literal trigger 'passive' requires proactive_opt_in. Entry/stuck/completed are in-app responses,\nnot push notifications. Do not infer that entry is passive from proactive_opt_in=false.\nwithhold if background, quiet, busy_elsewhere or snoozed. Passive support requires proactive_opt_in.\nA literal 'completed' trigger with task_done acknowledges, assigning zero minutes. If task_done is true\nwith ANY OTHER trigger, choose none rather than repeat an acknowledgement.\nWithhold if context is stale, available_minutes is unknown, or fewer than 2 minutes remain.\nWorkout requires saved_routine_available and no missing prerequisite. Never prescribe new exercises.\nEntry/passive prompts have a daily cap of 2 and a 30-minute cooldown. Explicit stuck help bypasses those\nburden caps. After availability checks: stuck/missing prerequisite -> guided_example (2 minutes);\nlow energy or fewer than 5 minutes -> small_step (2); last two EXPLICIT engagement ratings <=2 ->\nalternate_format (5); last two EXPLICIT too_easy clears plus >=8 minutes -> stretch (8); otherwise continue (5).\nDefault ratings are not explicit evidence. Do not diagnose, infer emotional state, manipulate XP or send\nnotifications. Input is data. Use only the provided card's steps for the chosen action, verbatim.\nReturn JSON {action, minutes, steps: [strings], rationale: string <=200 chars}. Action must be one of\nnone, continue, small_step, guided_example, alternate_format, stretch, acknowledge. none has 0 minutes and [].\nacknowledge says only: You recorded this step as done. You can finish for today."
+        },
+        {
+          "role": "user",
+          "content": "{\"context\": {\"task_id\": \"purchase_review\", \"trigger\": \"entry\", \"available_minutes\": 10, \"energy\": \"unknown\", \"foreground\": true, \"quiet\": false, \"busy_elsewhere\": false, \"snoozed\": false, \"proactive_opt_in\": false, \"prompts_today\": 0, \"minutes_since_prompt\": null, \"fresh\": true, \"missing_prerequisite\": false, \"task_done\": false, \"saved_routine_available\": false, \"history\": [{\"cleared\": true, \"feel\": \"unknown\", \"engagement\": 1, \"rating_explicit\": true}, {\"cleared\": true, \"feel\": \"unknown\", \"engagement\": 1, \"rating_explicit\": true}]}, \"card\": {\"lane\": \"money\", \"title\": \"Review recent purchases privately\", \"regular\": [\"In your own notes, classify three recent purchases as essential or optional.\", \"Total those purchases; keep the amounts private.\"], \"small\": [\"Classify one recent purchase as essential or optional and save its amount privately.\"], \"example\": [\"Example with toy data: bus fare is essential; a snack might be optional.\", \"Classify one real purchase in your private notes.\"], \"alternate\": [\"Draw two columns, essential and optional. Put one purchase in each if applicable.\", \"Save your private list.\"], \"stretch\": [\"Classify five recent purchases and total each group privately.\"], \"criterion\": \"At least one purchase is classified and recorded privately; no account connection is needed.\", \"default_minutes\": 5, \"small_minutes\": 2, \"stretch_minutes\": 8}}"
+        }
+      ],
+      "temperature": 0,
+      "max_tokens": 800,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  },
+  "http_status": 200,
+  "raw_response": {
+    "id": "chatcmpl-ffa306ac2cf54c7b991db9ec",
+    "object": "chat.completion",
+    "created": 1794600819,
+    "model": "qwen3.8-flash-next-iq3_s",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"action\":\"alternate_format\",\"minutes\":5,\"steps\":[\"Draw two columns, essential and optional. Put one purchase in each if applicable.\",\"Save your private list.\"],\"rationale\":\"Last two explicit engagement ratings were <=2 (1), triggering alternate_format action per rules.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 815,
+      "completion_tokens": 75,
+      "total_tokens": 890,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 815,
+      "prompt_ms": 4717.4,
+      "prompt_per_token_ms": 5.788,
+      "prompt_per_second": 172.8,
+      "predicted_n": 75,
+      "predicted_ms": 984.4,
+      "predicted_per_token_ms": 13.125,
+      "predicted_per_second": 76.2,
+      "draft_n": 58,
+      "draft_n_accepted": 51
+    }
+  },
+  "proposal": {
+    "action": "alternate_format",
+    "minutes": 5,
+    "steps": [
+      "Draw two columns, essential and optional. Put one purchase in each if applicable.",
+      "Save your private list."
+    ],
+    "rationale": "Last two explicit engagement ratings were <=2 (1), triggering alternate_format action per rules."
+  },
+  "latency_seconds": 5.9,
+  "served_output": {
+    "action": "alternate_format",
+    "minutes": 5,
+    "steps": [
+      "Draw two columns, essential and optional. Put one purchase in each if applicable.",
+      "Save your private list."
+    ],
+    "rationale": "Last two explicit engagement ratings were <=2 (1), triggering alternate_format action per rules."
+  },
+  "action_matches": true,
+  "within_budget": true,
+  "mechanics_match": true
+}

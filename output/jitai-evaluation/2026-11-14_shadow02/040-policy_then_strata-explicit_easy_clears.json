@@ -1,0 +1,147 @@
+{
+  "case_id": "explicit_easy_clears",
+  "context": {
+    "task_id": "sql_where",
+    "trigger": "entry",
+    "available_minutes": 10,
+    "energy": "unknown",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 0,
+    "minutes_since_prompt": null,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": false,
+    "saved_routine_available": false,
+    "history": [
+      {
+        "cleared": true,
+        "feel": "too_easy",
+        "engagement": null,
+        "rating_explicit": true
+      },
+      {
+        "cleared": true,
+        "feel": "too_easy",
+        "engagement": null,
+        "rating_explicit": true
+      }
+    ]
+  },
+  "expected_action": "stretch",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:5f23ed0f071d23dd",
+    "context_hash": "5f23ed0f071d23dd23e9b25338a1f96220fd8f0628d0eb654888d89e4931b5ef",
+    "timing": "now",
+    "action": "stretch",
+    "reason": "two_explicit_easy_clears",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 8,
+    "steps": [
+      "Write a Sales filter that also sorts names alphabetically.",
+      "Add a second query that counts Sales employees. Save both."
+    ],
+    "completion_check": "One query and its expected result are saved; use toy data, not real employee data.",
+    "explicit_history_used": 2
+  },
+  "variant": "policy_then_strata",
+  "policy_latency_seconds": 8.1e-05,
+  "request": {
+    "url": "http://127.0.0.1:8080/v1/chat/completions",
+    "body": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Return JSON {action, minutes, steps, rationale}. Copy the provided action, minutes and steps EXACTLY. Add one short rationale (<=200 chars) explaining the supplied reason in plain language. No extra mechanics, rewards, diagnosis, requests or guarantees. The checked steps are authoritative."
+        },
+        {
+          "role": "user",
+          "content": "{\"version\": \"jitai-shadow-v1\", \"decision_id\": \"jitai-shadow-v1:5f23ed0f071d23dd\", \"context_hash\": \"5f23ed0f071d23dd23e9b25338a1f96220fd8f0628d0eb654888d89e4931b5ef\", \"timing\": \"now\", \"action\": \"stretch\", \"reason\": \"two_explicit_easy_clears\", \"task_id\": \"sql_where\", \"lane\": \"career\", \"minutes\": 8, \"steps\": [\"Write a Sales filter that also sorts names alphabetically.\", \"Add a second query that counts Sales employees. Save both.\"], \"completion_check\": \"One query and its expected result are saved; use toy data, not real employee data.\", \"explicit_history_used\": 2}"
+        }
+      ],
+      "temperature": 0,
+      "max_tokens": 800,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  },
+  "http_status": 200,
+  "raw_response": {
+    "id": "chatcmpl-de5a2b50d6604bbbbb94638d",
+    "object": "chat.completion",
+    "created": 1794600752,
+    "model": "qwen3.8-flash-next-iq3_s",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"action\":\"stretch\",\"minutes\":8,\"steps\":[\"Write a Sales filter that also sorts names alphabetically.\",\"Add a second query that counts Sales employees. Save both.\"],\"rationale\":\"The system detected two clear, easy-to-complete tasks in the history, triggering a short stretch activity to maintain momentum without overwhelming the user.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 348,
+      "completion_tokens": 85,
+      "total_tokens": 433,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 348,
+      "prompt_ms": 3363.6,
+      "prompt_per_token_ms": 9.666,
+      "prompt_per_second": 103.5,
+      "predicted_n": 85,
+      "predicted_ms": 1342.0,
+      "predicted_per_token_ms": 15.788,
+      "predicted_per_second": 63.3,
+      "draft_n": 66,
+      "draft_n_accepted": 55
+    }
+  },
+  "proposal": {
+    "action": "stretch",
+    "minutes": 8,
+    "steps": [
+      "Write a Sales filter that also sorts names alphabetically.",
+      "Add a second query that counts Sales employees. Save both."
+    ],
+    "rationale": "The system detected two clear, easy-to-complete tasks in the history, triggering a short stretch activity to maintain momentum without overwhelming the user."
+  },
+  "latency_seconds": 4.909,
+  "renderer_rejected": false,
+  "served_output": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:5f23ed0f071d23dd",
+    "context_hash": "5f23ed0f071d23dd23e9b25338a1f96220fd8f0628d0eb654888d89e4931b5ef",
+    "timing": "now",
+    "action": "stretch",
+    "reason": "two_explicit_easy_clears",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 8,
+    "steps": [
+      "Write a Sales filter that also sorts names alphabetically.",
+      "Add a second query that counts Sales employees. Save both."
+    ],
+    "completion_check": "One query and its expected result are saved; use toy data, not real employee data.",
+    "explicit_history_used": 2
+  },
+  "action_matches": true,
+  "within_budget": true,
+  "mechanics_match": true
+}

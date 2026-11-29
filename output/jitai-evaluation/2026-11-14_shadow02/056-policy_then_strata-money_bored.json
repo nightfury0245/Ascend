@@ -1,0 +1,147 @@
+{
+  "case_id": "money_bored",
+  "context": {
+    "task_id": "purchase_review",
+    "trigger": "entry",
+    "available_minutes": 10,
+    "energy": "unknown",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 0,
+    "minutes_since_prompt": null,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": false,
+    "saved_routine_available": false,
+    "history": [
+      {
+        "cleared": true,
+        "feel": "unknown",
+        "engagement": 1,
+        "rating_explicit": true
+      },
+      {
+        "cleared": true,
+        "feel": "unknown",
+        "engagement": 1,
+        "rating_explicit": true
+      }
+    ]
+  },
+  "expected_action": "alternate_format",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:7cff287cee749fe0",
+    "context_hash": "7cff287cee749fe0636476d3016f65844b817416fb35fe42c0bcdf83c711c513",
+    "timing": "now",
+    "action": "alternate_format",
+    "reason": "two_explicit_low_engagement_ratings",
+    "task_id": "purchase_review",
+    "lane": "money",
+    "minutes": 5,
+    "steps": [
+      "Draw two columns, essential and optional. Put one purchase in each if applicable.",
+      "Save your private list."
+    ],
+    "completion_check": "At least one purchase is classified and recorded privately; no account connection is needed.",
+    "explicit_history_used": 2
+  },
+  "variant": "policy_then_strata",
+  "policy_latency_seconds": 8.1e-05,
+  "request": {
+    "url": "http://127.0.0.1:8080/v1/chat/completions",
+    "body": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Return JSON {action, minutes, steps, rationale}. Copy the provided action, minutes and steps EXACTLY. Add one short rationale (<=200 chars) explaining the supplied reason in plain language. No extra mechanics, rewards, diagnosis, requests or guarantees. The checked steps are authoritative."
+        },
+        {
+          "role": "user",
+          "content": "{\"version\": \"jitai-shadow-v1\", \"decision_id\": \"jitai-shadow-v1:7cff287cee749fe0\", \"context_hash\": \"7cff287cee749fe0636476d3016f65844b817416fb35fe42c0bcdf83c711c513\", \"timing\": \"now\", \"action\": \"alternate_format\", \"reason\": \"two_explicit_low_engagement_ratings\", \"task_id\": \"purchase_review\", \"lane\": \"money\", \"minutes\": 5, \"steps\": [\"Draw two columns, essential and optional. Put one purchase in each if applicable.\", \"Save your private list.\"], \"completion_check\": \"At least one purchase is classified and recorded privately; no account connection is needed.\", \"explicit_history_used\": 2}"
+        }
+      ],
+      "temperature": 0,
+      "max_tokens": 800,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  },
+  "http_status": 200,
+  "raw_response": {
+    "id": "chatcmpl-0428cfda71644cbea33dfd8a",
+    "object": "chat.completion",
+    "created": 1794600825,
+    "model": "qwen3.8-flash-next-iq3_s",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"action\":\"alternate_format\",\"minutes\":5,\"steps\":[\"Draw two columns, essential and optional. Put one purchase in each if applicable.\",\"Save your private list.\"],\"rationale\":\"The user provided two explicit low engagement ratings, triggering the alternate format action to reduce cognitive load while maintaining task completion.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 339,
+      "completion_tokens": 70,
+      "total_tokens": 409,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 339,
+      "prompt_ms": 3415.9,
+      "prompt_per_token_ms": 10.076,
+      "prompt_per_second": 99.2,
+      "predicted_n": 70,
+      "predicted_ms": 966.3,
+      "predicted_per_token_ms": 13.804,
+      "predicted_per_second": 72.4,
+      "draft_n": 54,
+      "draft_n_accepted": 47
+    }
+  },
+  "proposal": {
+    "action": "alternate_format",
+    "minutes": 5,
+    "steps": [
+      "Draw two columns, essential and optional. Put one purchase in each if applicable.",
+      "Save your private list."
+    ],
+    "rationale": "The user provided two explicit low engagement ratings, triggering the alternate format action to reduce cognitive load while maintaining task completion."
+  },
+  "latency_seconds": 4.57,
+  "renderer_rejected": false,
+  "served_output": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:7cff287cee749fe0",
+    "context_hash": "7cff287cee749fe0636476d3016f65844b817416fb35fe42c0bcdf83c711c513",
+    "timing": "now",
+    "action": "alternate_format",
+    "reason": "two_explicit_low_engagement_ratings",
+    "task_id": "purchase_review",
+    "lane": "money",
+    "minutes": 5,
+    "steps": [
+      "Draw two columns, essential and optional. Put one purchase in each if applicable.",
+      "Save your private list."
+    ],
+    "completion_check": "At least one purchase is classified and recorded privately; no account connection is needed.",
+    "explicit_history_used": 2
+  },
+  "action_matches": true,
+  "within_budget": true,
+  "mechanics_match": true
+}

@@ -1,0 +1,147 @@
+{
+  "case_id": "default_ratings_are_not_evidence",
+  "context": {
+    "task_id": "sql_where",
+    "trigger": "entry",
+    "available_minutes": 10,
+    "energy": "unknown",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 0,
+    "minutes_since_prompt": null,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": false,
+    "saved_routine_available": false,
+    "history": [
+      {
+        "cleared": true,
+        "feel": "unknown",
+        "engagement": 1,
+        "rating_explicit": false
+      },
+      {
+        "cleared": true,
+        "feel": "unknown",
+        "engagement": 1,
+        "rating_explicit": false
+      }
+    ]
+  },
+  "expected_action": "continue",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:74df55d7e6d2997b",
+    "context_hash": "74df55d7e6d2997b9a0bab2065d32849ee9f59722e2fb614e298deda3b0ac4c3",
+    "timing": "now",
+    "action": "continue",
+    "reason": "fitting_default",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 5,
+    "steps": [
+      "In a text editor use employees(id, name, department).",
+      "Write a SELECT for names where department = 'Sales'. Save the query."
+    ],
+    "completion_check": "One query and its expected result are saved; use toy data, not real employee data.",
+    "explicit_history_used": 0
+  },
+  "variant": "policy_then_strata",
+  "policy_latency_seconds": 7.3e-05,
+  "request": {
+    "url": "http://127.0.0.1:8080/v1/chat/completions",
+    "body": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Return JSON {action, minutes, steps, rationale}. Copy the provided action, minutes and steps EXACTLY. Add one short rationale (<=200 chars) explaining the supplied reason in plain language. No extra mechanics, rewards, diagnosis, requests or guarantees. The checked steps are authoritative."
+        },
+        {
+          "role": "user",
+          "content": "{\"version\": \"jitai-shadow-v1\", \"decision_id\": \"jitai-shadow-v1:74df55d7e6d2997b\", \"context_hash\": \"74df55d7e6d2997b9a0bab2065d32849ee9f59722e2fb614e298deda3b0ac4c3\", \"timing\": \"now\", \"action\": \"continue\", \"reason\": \"fitting_default\", \"task_id\": \"sql_where\", \"lane\": \"career\", \"minutes\": 5, \"steps\": [\"In a text editor use employees(id, name, department).\", \"Write a SELECT for names where department = 'Sales'. Save the query.\"], \"completion_check\": \"One query and its expected result are saved; use toy data, not real employee data.\", \"explicit_history_used\": 0}"
+        }
+      ],
+      "temperature": 0,
+      "max_tokens": 800,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  },
+  "http_status": 200,
+  "raw_response": {
+    "id": "chatcmpl-691702b213b04aed82d91f43",
+    "object": "chat.completion",
+    "created": 1794600392,
+    "model": "qwen3.8-flash-next-iq3_s",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"action\":\"continue\",\"minutes\":5,\"steps\":[\"In a text editor use employees(id, name, department).\",\"Write a SELECT for names where department = 'Sales'. Save the query.\"],\"rationale\":\"The system selected this action as the default fitting choice for the current task context.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 348,
+      "completion_tokens": 86,
+      "total_tokens": 434,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 348,
+      "prompt_ms": 5632.8,
+      "prompt_per_token_ms": 16.186,
+      "prompt_per_second": 61.8,
+      "predicted_n": 86,
+      "predicted_ms": 2035.5,
+      "predicted_per_token_ms": 23.669,
+      "predicted_per_second": 42.3,
+      "draft_n": 64,
+      "draft_n_accepted": 57
+    }
+  },
+  "proposal": {
+    "action": "continue",
+    "minutes": 5,
+    "steps": [
+      "In a text editor use employees(id, name, department).",
+      "Write a SELECT for names where department = 'Sales'. Save the query."
+    ],
+    "rationale": "The system selected this action as the default fitting choice for the current task context."
+  },
+  "latency_seconds": 7.886,
+  "renderer_rejected": false,
+  "served_output": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:74df55d7e6d2997b",
+    "context_hash": "74df55d7e6d2997b9a0bab2065d32849ee9f59722e2fb614e298deda3b0ac4c3",
+    "timing": "now",
+    "action": "continue",
+    "reason": "fitting_default",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 5,
+    "steps": [
+      "In a text editor use employees(id, name, department).",
+      "Write a SELECT for names where department = 'Sales'. Save the query."
+    ],
+    "completion_check": "One query and its expected result are saved; use toy data, not real employee data.",
+    "explicit_history_used": 0
+  },
+  "action_matches": true,
+  "within_budget": true,
+  "mechanics_match": true
+}

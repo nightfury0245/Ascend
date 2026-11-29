@@ -1,0 +1,38 @@
+[
+  {
+    "path": "AGENTS.md",
+    "sha256": "9DC6FEE8A756BA8E619057615C3B044D1CFDE96366C5E3A0FD2CE8C31E99E203"
+  },
+  {
+    "path": "backend/app/api/v1/voice.py",
+    "sha256": "201AF0BA2A930EFDC471DF6BDC206EE36D9B9CDCFEA8BE243F85BB857BDE34D7"
+  },
+  {
+    "path": "backend/app/domain/voice.py",
+    "sha256": "7DCFC26F95574603304DE3B04C4E9C4C08A6F7B2F34EB3711B0A311088FAF2F7"
+  },
+  {
+    "path": "backend/app/services/voice.py",
+    "sha256": "265D698DB97CCE874D2CF1DFAD3F7DAB0A72742E6B62E4AA539FD46BFA76C603"
+  },
+  {
+    "path": "backend/app/services/voice_worker.py",
+    "sha256": "7FA38854DA9277057C78F228DB5E5ED4A79BF5F02642C32DB33798629C7EF022"
+  },
+  {
+    "path": "backend/app/db/migrations/versions/0007_voice_pilot.py",
+    "sha256": "C4AED3639D6727F08EECC31A9E0EB38B3A641A03580DCAF5BD6720D9674F0C4A"
+  },
+  {
+    "path": "frontend/src/components/Calling.tsx",
+    "sha256": "D9E3C4F516CA9CDCF2F2819B378A2F3F7C0CDFF41F17999A7D90A1752D0A261F"
+  },
+  {
+    "path": "deploy/docker-compose.yml",
+    "sha256": "C35946396760B35CA370AB93F0A38B271D40F3622A22E57C852EF15494A76034"
+  },
+  {
+    "path": "deploy/ole-build-test.ps1",
+    "sha256": "419395D2674F4FBDA5411A3976901175139FFBDBD3A74119A325AE06DED3F110"
+  }
+]

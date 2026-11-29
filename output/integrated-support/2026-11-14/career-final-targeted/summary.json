@@ -1,0 +1,27 @@
+{
+  "metadata": {
+    "started_utc": "2026-11-13T21:26:42.859816+00:00",
+    "model": "qwen3.8-flash-next-iq3_s",
+    "endpoint": "http://127.0.0.1:8080/v1",
+    "synthetic": true,
+    "timeout_seconds": 30,
+    "reasoning_budget_tokens": 0,
+    "explicit_thinking_disabled": true,
+    "stream_without_response_format": false,
+    "comparison": "same inputs and gateway validator; only the experimental system prompt differs",
+    "finished_utc": "2026-11-13T21:26:59.034411+00:00"
+  },
+  "career": {
+    "baseline": {
+      "n": 2,
+      "ai_accepted": 2,
+      "fallback": 0,
+      "gateway_statuses": {
+        "ok": 2
+      },
+      "median_seconds": 8.085,
+      "p95_seconds": 8.427,
+      "flags": {}
+    }
+  }
+}

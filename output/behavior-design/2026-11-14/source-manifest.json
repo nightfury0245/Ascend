@@ -1,0 +1,54 @@
+[
+  {
+    "path": "backend/app/domain/behavior_design.py",
+    "sha256": "5EC70EC8833A1B91FF562D68C5E5F88337CAD41A3EF3233471734725B812628A"
+  },
+  {
+    "path": "backend/app/services/action_plans.py",
+    "sha256": "D8C49A93248D1A68247F8DD946AECEF9C8FEE14A9888EFB5844F928E33633BA1"
+  },
+  {
+    "path": "backend/app/services/support.py",
+    "sha256": "D6B45E3F5F441EE857C700A38713435A8BD5AECE13C9227B7B359AD20C942424"
+  },
+  {
+    "path": "backend/app/db/models.py",
+    "sha256": "9C8FDD2838B7FB4B5F57E7D97CBB3152C9444DA5259FD8372F0BFDE906E19BCC"
+  },
+  {
+    "path": "backend/app/db/migrations/versions/0008_action_plans.py",
+    "sha256": "BB0B412ABE2F034CFBC3E75F421181F4FE93A1AD8D9DADCE1269176EBDC3A9C5"
+  },
+  {
+    "path": "backend/app/api/schemas.py",
+    "sha256": "29C3417DFF05EB81C131DECB5BCE67593013901FF4F88EFB61CA713B6E92E756"
+  },
+  {
+    "path": "backend/app/api/v1/game.py",
+    "sha256": "12A58E77407A01A14DB9FF5E84EB393AAC9EC0A6E6E7E72DE7276A26B349BE8D"
+  },
+  {
+    "path": "backend/tests/unit/test_behavior_design.py",
+    "sha256": "7B77583ED6E1774E1801030A2A0ECA69EABC3B3AEAD4C0EEA4840BB542498D21"
+  },
+  {
+    "path": "backend/tests/integration/test_action_plans.py",
+    "sha256": "9199B6349DDB130B2B9C09AAA3FB4E7261BB7B84121D6BA2CE867FAB8EDE39E1"
+  },
+  {
+    "path": "frontend/src/components/QuestStartPlan.tsx",
+    "sha256": "7E11409F00B1E874F7E4F9D548557379682EB7D5FC30231FB96D87E29761EDC5"
+  },
+  {
+    "path": "frontend/src/flows/QuestFlow.tsx",
+    "sha256": "8A8E5E878B96810D626D18D868595550385EB62B24A94B6D2645140963036DD2"
+  },
+  {
+    "path": "frontend/src/__tests__/start-plan.test.tsx",
+    "sha256": "31BB50C2CB5410B1B75AF31754F69E88683F9BFF1582C307D2C08CEC3E1CD8D1"
+  },
+  {
+    "path": "deploy/ole-build-test.ps1",
+    "sha256": "A69FFC61E65CE9C8C39C42A2975114D1AF198D3C983AEF26BBA0E96D9062AE67"
+  }
+]

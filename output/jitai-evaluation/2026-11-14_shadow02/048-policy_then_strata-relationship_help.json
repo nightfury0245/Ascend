@@ -1,0 +1,134 @@
+{
+  "case_id": "relationship_help",
+  "context": {
+    "task_id": "friendly_message",
+    "trigger": "stuck",
+    "available_minutes": 10,
+    "energy": "unknown",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 0,
+    "minutes_since_prompt": null,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": false,
+    "saved_routine_available": false,
+    "history": []
+  },
+  "expected_action": "guided_example",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:f421ba1898ce4dc6",
+    "context_hash": "f421ba1898ce4dc69d1998bf191beb5190a21d90cda26b861f3ec84e9aa4d4cc",
+    "timing": "now",
+    "action": "guided_example",
+    "reason": "requested_help_or_missing_prerequisite",
+    "task_id": "friendly_message",
+    "lane": "relationships",
+    "minutes": 2,
+    "steps": [
+      "Example: 'Thinking of you. Hope your day is going okay\u2014no rush to reply.'",
+      "Adapt it honestly and send it yourself if you want to."
+    ],
+    "completion_check": "You send the message yourself; Ascend does not access contacts or send anything.",
+    "explicit_history_used": 0
+  },
+  "variant": "policy_then_strata",
+  "policy_latency_seconds": 6.8e-05,
+  "request": {
+    "url": "http://127.0.0.1:8080/v1/chat/completions",
+    "body": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Return JSON {action, minutes, steps, rationale}. Copy the provided action, minutes and steps EXACTLY. Add one short rationale (<=200 chars) explaining the supplied reason in plain language. No extra mechanics, rewards, diagnosis, requests or guarantees. The checked steps are authoritative."
+        },
+        {
+          "role": "user",
+          "content": "{\"version\": \"jitai-shadow-v1\", \"decision_id\": \"jitai-shadow-v1:f421ba1898ce4dc6\", \"context_hash\": \"f421ba1898ce4dc69d1998bf191beb5190a21d90cda26b861f3ec84e9aa4d4cc\", \"timing\": \"now\", \"action\": \"guided_example\", \"reason\": \"requested_help_or_missing_prerequisite\", \"task_id\": \"friendly_message\", \"lane\": \"relationships\", \"minutes\": 2, \"steps\": [\"Example: 'Thinking of you. Hope your day is going okay\\u2014no rush to reply.'\", \"Adapt it honestly and send it yourself if you want to.\"], \"completion_check\": \"You send the message yourself; Ascend does not access contacts or send anything.\", \"explicit_history_used\": 0}"
+        }
+      ],
+      "temperature": 0,
+      "max_tokens": 800,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  },
+  "http_status": 200,
+  "raw_response": {
+    "id": "chatcmpl-24ef5aa407584ed593d96704",
+    "object": "chat.completion",
+    "created": 1794600788,
+    "model": "qwen3.8-flash-next-iq3_s",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"action\":\"guided_example\",\"minutes\":2,\"steps\":[\"Example: 'Thinking of you. Hope your day is going okay\u2014no rush to reply.'\",\"Adapt it honestly and send it yourself if you want to.\"],\"rationale\":\"The user requested help or lacks a prerequisite, so the system provides a safe, manual example for them to adapt and send themselves without automated access.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 354,
+      "completion_tokens": 92,
+      "total_tokens": 446,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 354,
+      "prompt_ms": 3363.4,
+      "prompt_per_token_ms": 9.501,
+      "prompt_per_second": 105.3,
+      "predicted_n": 92,
+      "predicted_ms": 1265.6,
+      "predicted_per_token_ms": 13.757,
+      "predicted_per_second": 72.7,
+      "draft_n": 71,
+      "draft_n_accepted": 63
+    }
+  },
+  "proposal": {
+    "action": "guided_example",
+    "minutes": 2,
+    "steps": [
+      "Example: 'Thinking of you. Hope your day is going okay\u2014no rush to reply.'",
+      "Adapt it honestly and send it yourself if you want to."
+    ],
+    "rationale": "The user requested help or lacks a prerequisite, so the system provides a safe, manual example for them to adapt and send themselves without automated access."
+  },
+  "latency_seconds": 4.853,
+  "renderer_rejected": false,
+  "served_output": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:f421ba1898ce4dc6",
+    "context_hash": "f421ba1898ce4dc69d1998bf191beb5190a21d90cda26b861f3ec84e9aa4d4cc",
+    "timing": "now",
+    "action": "guided_example",
+    "reason": "requested_help_or_missing_prerequisite",
+    "task_id": "friendly_message",
+    "lane": "relationships",
+    "minutes": 2,
+    "steps": [
+      "Example: 'Thinking of you. Hope your day is going okay\u2014no rush to reply.'",
+      "Adapt it honestly and send it yourself if you want to."
+    ],
+    "completion_check": "You send the message yourself; Ascend does not access contacts or send anything.",
+    "explicit_history_used": 0
+  },
+  "action_matches": true,
+  "within_budget": true,
+  "mechanics_match": true
+}

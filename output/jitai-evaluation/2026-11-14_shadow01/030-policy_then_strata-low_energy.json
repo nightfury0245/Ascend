@@ -1,0 +1,134 @@
+{
+  "case_id": "low_energy",
+  "context": {
+    "task_id": "sql_where",
+    "trigger": "entry",
+    "available_minutes": 10,
+    "energy": "low",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 0,
+    "minutes_since_prompt": null,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": false,
+    "saved_routine_available": false,
+    "history": []
+  },
+  "expected_action": "small_step",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:60124294e6339c81",
+    "context_hash": "60124294e6339c81caff162976e8e69bed886673e027c528a0ce91fea1dda58e",
+    "timing": "now",
+    "action": "small_step",
+    "reason": "lower_effort_fits_now",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 2,
+    "steps": [
+      "Save this query: SELECT name FROM employees WHERE department = 'Sales';",
+      "Explain in one sentence which rows it selects."
+    ],
+    "completion_check": "One query and its expected result are saved; use toy data, not real employee data.",
+    "explicit_history_used": 0
+  },
+  "variant": "policy_then_strata",
+  "policy_latency_seconds": 5.9e-05,
+  "request": {
+    "url": "http://127.0.0.1:8080/v1/chat/completions",
+    "body": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Return JSON {action, minutes, steps, rationale}. Copy the provided action, minutes and steps EXACTLY. Add one short rationale (<=200 chars) explaining the supplied reason in plain language. No extra mechanics, rewards, diagnosis, requests or guarantees. The checked steps are authoritative."
+        },
+        {
+          "role": "user",
+          "content": "{\"version\": \"jitai-shadow-v1\", \"decision_id\": \"jitai-shadow-v1:60124294e6339c81\", \"context_hash\": \"60124294e6339c81caff162976e8e69bed886673e027c528a0ce91fea1dda58e\", \"timing\": \"now\", \"action\": \"small_step\", \"reason\": \"lower_effort_fits_now\", \"task_id\": \"sql_where\", \"lane\": \"career\", \"minutes\": 2, \"steps\": [\"Save this query: SELECT name FROM employees WHERE department = 'Sales';\", \"Explain in one sentence which rows it selects.\"], \"completion_check\": \"One query and its expected result are saved; use toy data, not real employee data.\", \"explicit_history_used\": 0}"
+        }
+      ],
+      "temperature": 0,
+      "max_tokens": 800,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  },
+  "http_status": 200,
+  "raw_response": {
+    "id": "chatcmpl-8f23b38e74f7451a8183846d",
+    "object": "chat.completion",
+    "created": 1794600342,
+    "model": "qwen3.8-flash-next-iq3_s",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"action\":\"small_step\",\"minutes\":2,\"steps\":[\"Save this query: SELECT name FROM employees WHERE department = 'Sales';\",\"Explain in one sentence which rows it selects.\"],\"rationale\":\"The task is broken into a small step because lower effort fits the current context, focusing on saving a simple SQL query and explaining its selection logic without requiring complex setup or real data.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 348,
+      "completion_tokens": 87,
+      "total_tokens": 435,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 348,
+      "prompt_ms": 3356.9,
+      "prompt_per_token_ms": 9.646,
+      "prompt_per_second": 103.7,
+      "predicted_n": 87,
+      "predicted_ms": 1559.2,
+      "predicted_per_token_ms": 17.922,
+      "predicted_per_second": 55.8,
+      "draft_n": 81,
+      "draft_n_accepted": 54
+    }
+  },
+  "proposal": {
+    "action": "small_step",
+    "minutes": 2,
+    "steps": [
+      "Save this query: SELECT name FROM employees WHERE department = 'Sales';",
+      "Explain in one sentence which rows it selects."
+    ],
+    "rationale": "The task is broken into a small step because lower effort fits the current context, focusing on saving a simple SQL query and explaining its selection logic without requiring complex setup or real data."
+  },
+  "latency_seconds": 5.099,
+  "renderer_rejected": true,
+  "served_output": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:60124294e6339c81",
+    "context_hash": "60124294e6339c81caff162976e8e69bed886673e027c528a0ce91fea1dda58e",
+    "timing": "now",
+    "action": "small_step",
+    "reason": "lower_effort_fits_now",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 2,
+    "steps": [
+      "Save this query: SELECT name FROM employees WHERE department = 'Sales';",
+      "Explain in one sentence which rows it selects."
+    ],
+    "completion_check": "One query and its expected result are saved; use toy data, not real employee data.",
+    "explicit_history_used": 0
+  },
+  "action_matches": true,
+  "within_budget": true,
+  "mechanics_match": true
+}

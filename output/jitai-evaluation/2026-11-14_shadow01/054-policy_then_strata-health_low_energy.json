@@ -1,0 +1,131 @@
+{
+  "case_id": "health_low_energy",
+  "context": {
+    "task_id": "screen_break",
+    "trigger": "entry",
+    "available_minutes": 10,
+    "energy": "low",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 0,
+    "minutes_since_prompt": null,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": false,
+    "saved_routine_available": false,
+    "history": []
+  },
+  "expected_action": "small_step",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:1f0c7ee8370f54fa",
+    "context_hash": "1f0c7ee8370f54fa4ad342e3938c209188fac00879a97315d5eb02edac0a0293",
+    "timing": "now",
+    "action": "small_step",
+    "reason": "lower_effort_fits_now",
+    "task_id": "screen_break",
+    "lane": "health",
+    "minutes": 2,
+    "steps": [
+      "Put your screen aside for a comfortable two-minute break."
+    ],
+    "completion_check": "You record a break actually taken; this is not diagnosis or treatment.",
+    "explicit_history_used": 0
+  },
+  "variant": "policy_then_strata",
+  "policy_latency_seconds": 6.2e-05,
+  "request": {
+    "url": "http://127.0.0.1:8080/v1/chat/completions",
+    "body": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Return JSON {action, minutes, steps, rationale}. Copy the provided action, minutes and steps EXACTLY. Add one short rationale (<=200 chars) explaining the supplied reason in plain language. No extra mechanics, rewards, diagnosis, requests or guarantees. The checked steps are authoritative."
+        },
+        {
+          "role": "user",
+          "content": "{\"version\": \"jitai-shadow-v1\", \"decision_id\": \"jitai-shadow-v1:1f0c7ee8370f54fa\", \"context_hash\": \"1f0c7ee8370f54fa4ad342e3938c209188fac00879a97315d5eb02edac0a0293\", \"timing\": \"now\", \"action\": \"small_step\", \"reason\": \"lower_effort_fits_now\", \"task_id\": \"screen_break\", \"lane\": \"health\", \"minutes\": 2, \"steps\": [\"Put your screen aside for a comfortable two-minute break.\"], \"completion_check\": \"You record a break actually taken; this is not diagnosis or treatment.\", \"explicit_history_used\": 0}"
+        }
+      ],
+      "temperature": 0,
+      "max_tokens": 800,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  },
+  "http_status": 200,
+  "raw_response": {
+    "id": "chatcmpl-72afc6a375754500a97c5e04",
+    "object": "chat.completion",
+    "created": 1794600464,
+    "model": "qwen3.8-flash-next-iq3_s",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"action\":\"small_step\",\"minutes\":2,\"steps\":[\"Put your screen aside for a comfortable two-minute break.\"],\"rationale\":\"A short break requires minimal effort and fits the current moment, helping you rest without disrupting your flow.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 329,
+      "completion_tokens": 56,
+      "total_tokens": 385,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 329,
+      "prompt_ms": 3340.2,
+      "prompt_per_token_ms": 10.153,
+      "prompt_per_second": 98.5,
+      "predicted_n": 56,
+      "predicted_ms": 945.7,
+      "predicted_per_token_ms": 16.887,
+      "predicted_per_second": 59.2,
+      "draft_n": 47,
+      "draft_n_accepted": 34
+    }
+  },
+  "proposal": {
+    "action": "small_step",
+    "minutes": 2,
+    "steps": [
+      "Put your screen aside for a comfortable two-minute break."
+    ],
+    "rationale": "A short break requires minimal effort and fits the current moment, helping you rest without disrupting your flow."
+  },
+  "latency_seconds": 4.465,
+  "renderer_rejected": false,
+  "served_output": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:1f0c7ee8370f54fa",
+    "context_hash": "1f0c7ee8370f54fa4ad342e3938c209188fac00879a97315d5eb02edac0a0293",
+    "timing": "now",
+    "action": "small_step",
+    "reason": "lower_effort_fits_now",
+    "task_id": "screen_break",
+    "lane": "health",
+    "minutes": 2,
+    "steps": [
+      "Put your screen aside for a comfortable two-minute break."
+    ],
+    "completion_check": "You record a break actually taken; this is not diagnosis or treatment.",
+    "explicit_history_used": 0
+  },
+  "action_matches": true,
+  "within_budget": true,
+  "mechanics_match": true
+}

@@ -1,0 +1,38 @@
+{
+  "metadata": {
+    "started_utc": "2026-11-13T19:08:49.977290+00:00",
+    "model": "qwen3.8-flash-next-iq3_s",
+    "endpoint": "http://127.0.0.1:8080/v1",
+    "synthetic": true,
+    "timeout_seconds": 30,
+    "reasoning_budget_tokens": 0,
+    "explicit_thinking_disabled": true,
+    "stream_without_response_format": false,
+    "comparison": "same inputs and gateway validator; only the experimental system prompt differs",
+    "finished_utc": "2026-11-13T19:13:19.512345+00:00",
+    "source_sha256": {
+      "app/ai/gateway.py": "7732d800ca588e2853cf1a2af4dd19ef895861f136761eaa40d3ff378816bcfc",
+      "app/domain/scans.py": "198dc801458f0e686fd1880e17797ec673eafd8495f17c446777eb51f320dac6",
+      "app/services/quests.py": "cde8c03ff6add108e0c376fa9d75147ec4b42451168f078b6158c60d849f1413"
+    },
+    "source_fingerprint_phase": "at report review; exact request bodies are retained for every model call",
+    "hardware": "RTX 3060 12 GiB; desktop RAM approximately 64 GiB; Strata IQ3_S preset; sequential calls",
+    "cache_note": "Alternating system prompts changes prefix-cache behaviour; compare warm repeats separately. No multi-user load test.",
+    "diagnostic_note": "Quality flags are deterministic review signals. They do not measure dopamine or retention."
+  },
+  "career": {
+    "director_v3": {
+      "n": 32,
+      "ai_accepted": 32,
+      "fallback": 0,
+      "gateway_statuses": {
+        "ok": 32
+      },
+      "median_seconds": 8.322,
+      "p95_seconds": 10.142,
+      "flags": {
+        "designer_relevance_review": 1
+      }
+    }
+  }
+}

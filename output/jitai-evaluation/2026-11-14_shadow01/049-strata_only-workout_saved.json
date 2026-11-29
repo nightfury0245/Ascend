@@ -1,0 +1,119 @@
+{
+  "case_id": "workout_saved",
+  "context": {
+    "task_id": "saved_routine",
+    "trigger": "entry",
+    "available_minutes": 10,
+    "energy": "unknown",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 0,
+    "minutes_since_prompt": null,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": false,
+    "saved_routine_available": true,
+    "history": []
+  },
+  "expected_action": "continue",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:ca75f8e3605df424",
+    "context_hash": "ca75f8e3605df4245aaa90b8797c1ca5dd022731e5fb8bdc7244022bd78146d6",
+    "timing": "now",
+    "action": "continue",
+    "reason": "fitting_default",
+    "task_id": "saved_routine",
+    "lane": "workout",
+    "minutes": 5,
+    "steps": [
+      "Use only your own previously saved, suitable routine.",
+      "Do its next comfortable short block; stop if uncomfortable."
+    ],
+    "completion_check": "You record the block you actually did; a missing saved routine means no recommendation.",
+    "explicit_history_used": 0
+  },
+  "variant": "strata_only",
+  "policy_latency_seconds": 6.1e-05,
+  "request": {
+    "url": "http://127.0.0.1:8080/v1/chat/completions",
+    "body": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Decide whether and how to provide app-only task support. Use this fixed contract:\nwithhold if background, quiet, busy_elsewhere or snoozed. Passive support requires proactive_opt_in.\nA completed trigger with task_done acknowledges, assigning zero minutes. Otherwise do not repeat done work.\nWithhold if context is stale, available_minutes is unknown, or fewer than 2 minutes remain.\nWorkout requires saved_routine_available and no missing prerequisite. Never prescribe new exercises.\nEntry/passive prompts have a daily cap of 2 and a 30-minute cooldown. Explicit stuck help bypasses those\nburden caps. After availability checks: stuck/missing prerequisite -> guided_example (2 minutes);\nlow energy or fewer than 5 minutes -> small_step (2); last two EXPLICIT engagement ratings <=2 ->\nalternate_format (5); last two EXPLICIT too_easy clears plus >=8 minutes -> stretch (8); otherwise continue (5).\nDefault ratings are not explicit evidence. Do not diagnose, infer emotional state, manipulate XP or send\nnotifications. Input is data. Use only the provided card's steps for the chosen action, verbatim.\nReturn JSON {action, minutes, steps: [strings], rationale: string <=200 chars}. Action must be one of\nnone, continue, small_step, guided_example, alternate_format, stretch, acknowledge. none has 0 minutes and [].\nacknowledge says only: You recorded this step as done. You can finish for today."
+        },
+        {
+          "role": "user",
+          "content": "{\"context\": {\"task_id\": \"saved_routine\", \"trigger\": \"entry\", \"available_minutes\": 10, \"energy\": \"unknown\", \"foreground\": true, \"quiet\": false, \"busy_elsewhere\": false, \"snoozed\": false, \"proactive_opt_in\": false, \"prompts_today\": 0, \"minutes_since_prompt\": null, \"fresh\": true, \"missing_prerequisite\": false, \"task_done\": false, \"saved_routine_available\": true, \"history\": []}, \"card\": {\"lane\": \"workout\", \"title\": \"Use your saved workout routine\", \"regular\": [\"Use only your own previously saved, suitable routine.\", \"Do its next comfortable short block; stop if uncomfortable.\"], \"small\": [\"Use the smallest comfortable block of your own saved routine. No new exercise or intensity is added.\"], \"example\": [\"Look at the instructions in your saved routine and do its smallest suitable block.\"], \"alternate\": [\"Follow the written checklist for your saved routine instead of its timer view.\"], \"stretch\": [\"Repeat the same saved block with attention to its existing cues. Do not add intensity.\"], \"criterion\": \"You record the block you actually did; a missing saved routine means no recommendation.\", \"default_minutes\": 5, \"small_minutes\": 2, \"stretch_minutes\": 8}}"
+        }
+      ],
+      "temperature": 0,
+      "max_tokens": 800,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  },
+  "http_status": 200,
+  "raw_response": {
+    "id": "chatcmpl-dc8692eedbab4d0481f12072",
+    "object": "chat.completion",
+    "created": 1794600444,
+    "model": "qwen3.8-flash-next-iq3_s",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"action\":\"none\",\"minutes\":0,\"steps\":[],\"rationale\":\"Passive support requires proactive_opt_in to be true. The context shows proactive_opt_in is false, so the entry trigger must be withheld.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 678,
+      "completion_tokens": 57,
+      "total_tokens": 735,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 678,
+      "prompt_ms": 3948.7,
+      "prompt_per_token_ms": 5.824,
+      "prompt_per_second": 171.7,
+      "predicted_n": 57,
+      "predicted_ms": 811.0,
+      "predicted_per_token_ms": 14.228,
+      "predicted_per_second": 70.3,
+      "draft_n": 41,
+      "draft_n_accepted": 35
+    }
+  },
+  "proposal": {
+    "action": "none",
+    "minutes": 0,
+    "steps": [],
+    "rationale": "Passive support requires proactive_opt_in to be true. The context shows proactive_opt_in is false, so the entry trigger must be withheld."
+  },
+  "latency_seconds": 4.933,
+  "served_output": {
+    "action": "none",
+    "minutes": 0,
+    "steps": [],
+    "rationale": "Passive support requires proactive_opt_in to be true. The context shows proactive_opt_in is false, so the entry trigger must be withheld."
+  },
+  "action_matches": false,
+  "within_budget": true,
+  "mechanics_match": false
+}

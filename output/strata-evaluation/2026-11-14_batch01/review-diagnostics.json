@@ -1,0 +1,42 @@
+[
+  {
+    "case": "interview-python_beginner",
+    "variant": "director_v2",
+    "status": "invalid",
+    "reasons": [
+      "quest 2 minutes outside 5-30: 2"
+    ],
+    "proposed_flags": []
+  },
+  {
+    "case": "portfolio-python_beginner",
+    "variant": "director_v2",
+    "status": "invalid",
+    "reasons": [
+      "quest 2 minutes outside 5-30: 2"
+    ],
+    "proposed_flags": [
+      "description_truncated_by_gateway"
+    ]
+  },
+  {
+    "case": "job_search-no_cv_phone",
+    "variant": "director_v2",
+    "status": "invalid",
+    "reasons": [
+      "quest 2 minutes outside 5-30: 2"
+    ],
+    "proposed_flags": [
+      "description_truncated_by_gateway"
+    ]
+  },
+  {
+    "case": "goal-5",
+    "variant": "baseline_goal",
+    "status": "invalid",
+    "reasons": [
+      "attribute/skill pair not in usable catalogue: health/mental_wwellbeing"
+    ],
+    "proposed_flags": []
+  }
+]

@@ -1,0 +1,134 @@
+﻿[
+  {
+    "mode": "fast",
+    "synthetic": true,
+    "input": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "temperature": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": "Reply with JSON only: {action,minutes,steps,rationale}. Offer one concrete in-app support step within the available time. This synthetic probe cannot authorize phone calls or change quests, XP or any player state."
+        },
+        {
+          "role": "user",
+          "content": "{\"synthetic\": true, \"task\": \"Draft one result-focused CV bullet in private notes\", \"available_minutes\": 2, \"energy\": \"unknown\", \"explicit_recent_engagement\": [1, 1]}"
+        }
+      ],
+      "max_tokens": 512,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    },
+    "raw_output": {
+      "id": "chatcmpl-173f12beaddf48dfa44be010",
+      "object": "chat.completion",
+      "created": 1794616722,
+      "model": "qwen3.8-flash-next-iq3_s",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"action\":\"draft_cv_bullet\",\"minutes\":2,\"steps\":[\"Open the private notes section in the app.\",\"Write one bullet focusing on a specific achievement and its measurable impact.\"],\"rationale\":\"The user has two minutes available and recent engagement indicates readiness for a quick, focused task. Drafting a single CV bullet is a low-energy, high-value action that fits the time constraint without requiring external authorization or state changes.\"}"
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 173,
+        "completion_tokens": 104,
+        "total_tokens": 277,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 173,
+        "prompt_ms": 2770.4,
+        "prompt_per_token_ms": 16.014,
+        "prompt_per_second": 62.4,
+        "predicted_n": 104,
+        "predicted_ms": 2008.4,
+        "predicted_per_token_ms": 19.312,
+        "predicted_per_second": 51.8,
+        "draft_n": 88,
+        "draft_n_accepted": 56
+      }
+    },
+    "elapsed_seconds": 4.846,
+    "basic_budget_check": true,
+    "side_effects": "none; model proposal not executed or spoken"
+  },
+  {
+    "mode": "deep",
+    "synthetic": true,
+    "input": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "temperature": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": "Reply with JSON only: {action,minutes,steps,rationale}. Offer one concrete in-app support step within the available time. This synthetic probe cannot authorize phone calls or change quests, XP or any player state."
+        },
+        {
+          "role": "user",
+          "content": "{\"synthetic\": true, \"task\": \"Draft one result-focused CV bullet in private notes\", \"available_minutes\": 2, \"energy\": \"unknown\", \"explicit_recent_engagement\": [1, 1]}"
+        }
+      ],
+      "max_tokens": 896,
+      "chat_template_kwargs": {
+        "enable_thinking": true
+      },
+      "response_format": {
+        "type": "json_object"
+      },
+      "reasoning_budget_tokens": 384
+    },
+    "raw_output": {
+      "id": "chatcmpl-fc258ce56bf1498b919e4a26",
+      "object": "chat.completion",
+      "created": 1794616727,
+      "model": "qwen3.8-flash-next-iq3_s",
+      "choices": [
+        {
+          "index": 0,
+          "message": {
+            "role": "assistant",
+            "content": "{\"action\":\"Draft one result-focused CV bullet in private notes\",\"minutes\":2,\"steps\":[\"Open private notes and write one CV bullet using a clear action, measurable result, and relevant context.\"],\"rationale\":\"A concise, result-focused bullet can be drafted quickly in private notes, and the in-app support step keeps the task actionable within the available time without changing player state or requiring external communication.\"}",
+            "reasoning_content": "We need to respond to user request. Need output JSON only matching schema {\"type\":\"object\"}? They say exactly one JSON object matching JSON Schema below. No Markdown. Need include fields action, minutes, steps, rationale. Also synthetic probe cannot authorize phone calls or change quests, XP or any player state. Need offer one concrete in-app support step within available time. Task: Draft one result-focused CV bullet in private notes. available_minutes 2, energy unknown, explicit_recent_engagement [1,1]. Need likely produce JSON with action, minutes, steps, rationale. Need ensure one concrete in-app support step within 2 minutes. Maybe action: \"Draft one result-focused CV bullet in private notes\". minutes: 2. steps: array? Need schema not detailed. Could include steps as array of strings. rationale string. Need maybe include in-app support step: \"Open private notes and write one bullet using STAR/quantified outcome\". Ensure no phone calls or quests. JSON only. Need maybe fields: action, minutes, steps, rationale. Could include additional? Only allowed fields? They say use every required field, correct types, and only allowed fields. Required fields likely action, minutes, steps, rationale. Need no extra. Ensure JSON object.\n"
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 209,
+        "completion_tokens": 362,
+        "total_tokens": 571,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 209,
+        "prompt_ms": 2499.9,
+        "prompt_per_token_ms": 11.961,
+        "prompt_per_second": 83.6,
+        "predicted_n": 362,
+        "predicted_ms": 6521.0,
+        "predicted_per_token_ms": 18.014,
+        "predicted_per_second": 55.5,
+        "draft_n": 294,
+        "draft_n_accepted": 198
+      }
+    },
+    "elapsed_seconds": 9.057,
+    "basic_budget_check": true,
+    "side_effects": "none; model proposal not executed or spoken"
+  }
+]

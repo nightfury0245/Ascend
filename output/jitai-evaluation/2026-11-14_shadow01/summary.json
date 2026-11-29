@@ -1,0 +1,33 @@
+{
+  "metadata": {
+    "model": "qwen3.8-flash-next-iq3_s",
+    "synthetic": true,
+    "policy_version": "jitai-shadow-v1",
+    "started_utc": "2026-11-13T20:04:03.203528+00:00",
+    "purpose": "timing, constraints, actual support adaptation and inference cost; no human outcome estimation",
+    "baseline": "context-aware Strata, given the full fixed policy contract and same task card",
+    "finished_utc": "2026-11-13T20:07:58.841146+00:00"
+  },
+  "metrics": {
+    "strata_only": {
+      "contexts": 28,
+      "model_calls": 28,
+      "action_matches": 20,
+      "within_budget": 28,
+      "checked_mechanics_match": 20,
+      "renderer_rejections": 0,
+      "mean_seconds": 5.743,
+      "p95_seconds": 8.309
+    },
+    "policy_then_strata": {
+      "contexts": 28,
+      "model_calls": 14,
+      "action_matches": 28,
+      "within_budget": 28,
+      "checked_mechanics_match": 28,
+      "renderer_rejections": 1,
+      "mean_seconds": 2.655,
+      "p95_seconds": 7.886
+    }
+  }
+}

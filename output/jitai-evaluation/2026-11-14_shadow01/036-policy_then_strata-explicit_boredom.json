@@ -1,0 +1,147 @@
+{
+  "case_id": "explicit_boredom",
+  "context": {
+    "task_id": "sql_where",
+    "trigger": "entry",
+    "available_minutes": 10,
+    "energy": "unknown",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 0,
+    "minutes_since_prompt": null,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": false,
+    "saved_routine_available": false,
+    "history": [
+      {
+        "cleared": true,
+        "feel": "unknown",
+        "engagement": 1,
+        "rating_explicit": true
+      },
+      {
+        "cleared": true,
+        "feel": "unknown",
+        "engagement": 1,
+        "rating_explicit": true
+      }
+    ]
+  },
+  "expected_action": "alternate_format",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:a3cb4c7d94ee7cbf",
+    "context_hash": "a3cb4c7d94ee7cbfa98f7359af2faa1a453ffd6752ea69b4fc59b5e996998731",
+    "timing": "now",
+    "action": "alternate_format",
+    "reason": "two_explicit_low_engagement_ratings",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 5,
+    "steps": [
+      "Use two paper rows: Ana/Sales, Bo/Support. Cross out the row a Sales filter removes.",
+      "Write the equivalent SELECT query beside them and save a photo or note."
+    ],
+    "completion_check": "One query and its expected result are saved; use toy data, not real employee data.",
+    "explicit_history_used": 2
+  },
+  "variant": "policy_then_strata",
+  "policy_latency_seconds": 7.9e-05,
+  "request": {
+    "url": "http://127.0.0.1:8080/v1/chat/completions",
+    "body": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Return JSON {action, minutes, steps, rationale}. Copy the provided action, minutes and steps EXACTLY. Add one short rationale (<=200 chars) explaining the supplied reason in plain language. No extra mechanics, rewards, diagnosis, requests or guarantees. The checked steps are authoritative."
+        },
+        {
+          "role": "user",
+          "content": "{\"version\": \"jitai-shadow-v1\", \"decision_id\": \"jitai-shadow-v1:a3cb4c7d94ee7cbf\", \"context_hash\": \"a3cb4c7d94ee7cbfa98f7359af2faa1a453ffd6752ea69b4fc59b5e996998731\", \"timing\": \"now\", \"action\": \"alternate_format\", \"reason\": \"two_explicit_low_engagement_ratings\", \"task_id\": \"sql_where\", \"lane\": \"career\", \"minutes\": 5, \"steps\": [\"Use two paper rows: Ana/Sales, Bo/Support. Cross out the row a Sales filter removes.\", \"Write the equivalent SELECT query beside them and save a photo or note.\"], \"completion_check\": \"One query and its expected result are saved; use toy data, not real employee data.\", \"explicit_history_used\": 2}"
+        }
+      ],
+      "temperature": 0,
+      "max_tokens": 800,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  },
+  "http_status": 200,
+  "raw_response": {
+    "id": "chatcmpl-e28a07a7b90240fbbe4fbb15",
+    "object": "chat.completion",
+    "created": 1794600374,
+    "model": "qwen3.8-flash-next-iq3_s",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"action\":\"alternate_format\",\"minutes\":5,\"steps\":[\"Use two paper rows: Ana/Sales, Bo/Support. Cross out the row a Sales filter removes.\",\"Write the equivalent SELECT query beside them and save a photo or note.\"],\"rationale\":\"The user gave two low engagement ratings, so we switch to a visual, non-digital method (paper) to help them understand SQL filtering without screen fatigue.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 356,
+      "completion_tokens": 94,
+      "total_tokens": 450,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 356,
+      "prompt_ms": 5747.3,
+      "prompt_per_token_ms": 16.144,
+      "prompt_per_second": 61.9,
+      "predicted_n": 94,
+      "predicted_ms": 2479.7,
+      "predicted_per_token_ms": 26.38,
+      "predicted_per_second": 37.9,
+      "draft_n": 73,
+      "draft_n_accepted": 63
+    }
+  },
+  "proposal": {
+    "action": "alternate_format",
+    "minutes": 5,
+    "steps": [
+      "Use two paper rows: Ana/Sales, Bo/Support. Cross out the row a Sales filter removes.",
+      "Write the equivalent SELECT query beside them and save a photo or note."
+    ],
+    "rationale": "The user gave two low engagement ratings, so we switch to a visual, non-digital method (paper) to help them understand SQL filtering without screen fatigue."
+  },
+  "latency_seconds": 8.418,
+  "renderer_rejected": false,
+  "served_output": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:a3cb4c7d94ee7cbf",
+    "context_hash": "a3cb4c7d94ee7cbfa98f7359af2faa1a453ffd6752ea69b4fc59b5e996998731",
+    "timing": "now",
+    "action": "alternate_format",
+    "reason": "two_explicit_low_engagement_ratings",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 5,
+    "steps": [
+      "Use two paper rows: Ana/Sales, Bo/Support. Cross out the row a Sales filter removes.",
+      "Write the equivalent SELECT query beside them and save a photo or note."
+    ],
+    "completion_check": "One query and its expected result are saved; use toy data, not real employee data.",
+    "explicit_history_used": 2
+  },
+  "action_matches": true,
+  "within_budget": true,
+  "mechanics_match": true
+}

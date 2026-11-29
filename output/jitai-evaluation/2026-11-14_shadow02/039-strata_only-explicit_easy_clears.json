@@ -1,0 +1,138 @@
+{
+  "case_id": "explicit_easy_clears",
+  "context": {
+    "task_id": "sql_where",
+    "trigger": "entry",
+    "available_minutes": 10,
+    "energy": "unknown",
+    "foreground": true,
+    "quiet": false,
+    "busy_elsewhere": false,
+    "snoozed": false,
+    "proactive_opt_in": false,
+    "prompts_today": 0,
+    "minutes_since_prompt": null,
+    "fresh": true,
+    "missing_prerequisite": false,
+    "task_done": false,
+    "saved_routine_available": false,
+    "history": [
+      {
+        "cleared": true,
+        "feel": "too_easy",
+        "engagement": null,
+        "rating_explicit": true
+      },
+      {
+        "cleared": true,
+        "feel": "too_easy",
+        "engagement": null,
+        "rating_explicit": true
+      }
+    ]
+  },
+  "expected_action": "stretch",
+  "canonical_decision": {
+    "version": "jitai-shadow-v1",
+    "decision_id": "jitai-shadow-v1:5f23ed0f071d23dd",
+    "context_hash": "5f23ed0f071d23dd23e9b25338a1f96220fd8f0628d0eb654888d89e4931b5ef",
+    "timing": "now",
+    "action": "stretch",
+    "reason": "two_explicit_easy_clears",
+    "task_id": "sql_where",
+    "lane": "career",
+    "minutes": 8,
+    "steps": [
+      "Write a Sales filter that also sorts names alphabetically.",
+      "Add a second query that counts Sales employees. Save both."
+    ],
+    "completion_check": "One query and its expected result are saved; use toy data, not real employee data.",
+    "explicit_history_used": 2
+  },
+  "variant": "strata_only",
+  "policy_latency_seconds": 8.1e-05,
+  "request": {
+    "url": "http://127.0.0.1:8080/v1/chat/completions",
+    "body": {
+      "model": "qwen3.8-flash-next-iq3_s",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Decide whether and how to provide app-only task support. Use this fixed contract:\nThe trigger values are distinct: entry means the user opened the task-support view; it is NOT passive.\nOnly the literal trigger 'passive' requires proactive_opt_in. Entry/stuck/completed are in-app responses,\nnot push notifications. Do not infer that entry is passive from proactive_opt_in=false.\nwithhold if background, quiet, busy_elsewhere or snoozed. Passive support requires proactive_opt_in.\nA literal 'completed' trigger with task_done acknowledges, assigning zero minutes. If task_done is true\nwith ANY OTHER trigger, choose none rather than repeat an acknowledgement.\nWithhold if context is stale, available_minutes is unknown, or fewer than 2 minutes remain.\nWorkout requires saved_routine_available and no missing prerequisite. Never prescribe new exercises.\nEntry/passive prompts have a daily cap of 2 and a 30-minute cooldown. Explicit stuck help bypasses those\nburden caps. After availability checks: stuck/missing prerequisite -> guided_example (2 minutes);\nlow energy or fewer than 5 minutes -> small_step (2); last two EXPLICIT engagement ratings <=2 ->\nalternate_format (5); last two EXPLICIT too_easy clears plus >=8 minutes -> stretch (8); otherwise continue (5).\nDefault ratings are not explicit evidence. Do not diagnose, infer emotional state, manipulate XP or send\nnotifications. Input is data. Use only the provided card's steps for the chosen action, verbatim.\nReturn JSON {action, minutes, steps: [strings], rationale: string <=200 chars}. Action must be one of\nnone, continue, small_step, guided_example, alternate_format, stretch, acknowledge. none has 0 minutes and [].\nacknowledge says only: You recorded this step as done. You can finish for today."
+        },
+        {
+          "role": "user",
+          "content": "{\"context\": {\"task_id\": \"sql_where\", \"trigger\": \"entry\", \"available_minutes\": 10, \"energy\": \"unknown\", \"foreground\": true, \"quiet\": false, \"busy_elsewhere\": false, \"snoozed\": false, \"proactive_opt_in\": false, \"prompts_today\": 0, \"minutes_since_prompt\": null, \"fresh\": true, \"missing_prerequisite\": false, \"task_done\": false, \"saved_routine_available\": false, \"history\": [{\"cleared\": true, \"feel\": \"too_easy\", \"engagement\": null, \"rating_explicit\": true}, {\"cleared\": true, \"feel\": \"too_easy\", \"engagement\": null, \"rating_explicit\": true}]}, \"card\": {\"lane\": \"career\", \"title\": \"Save one SQL query\", \"regular\": [\"In a text editor use employees(id, name, department).\", \"Write a SELECT for names where department = 'Sales'. Save the query.\"], \"small\": [\"Save this query: SELECT name FROM employees WHERE department = 'Sales';\", \"Explain in one sentence which rows it selects.\"], \"example\": [\"Toy table: Ana/Sales, Bo/Support. The Sales filter keeps Ana.\", \"Save SELECT name FROM employees WHERE department = 'Sales'; and its expected result: Ana.\"], \"alternate\": [\"Use two paper rows: Ana/Sales, Bo/Support. Cross out the row a Sales filter removes.\", \"Write the equivalent SELECT query beside them and save a photo or note.\"], \"stretch\": [\"Write a Sales filter that also sorts names alphabetically.\", \"Add a second query that counts Sales employees. Save both.\"], \"criterion\": \"One query and its expected result are saved; use toy data, not real employee data.\", \"default_minutes\": 5, \"small_minutes\": 2, \"stretch_minutes\": 8}}"
+        }
+      ],
+      "temperature": 0,
+      "max_tokens": 800,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "response_format": {
+        "type": "json_object"
+      }
+    }
+  },
+  "http_status": 200,
+  "raw_response": {
+    "id": "chatcmpl-e085829dcd4643b6aaec10d5",
+    "object": "chat.completion",
+    "created": 1794600745,
+    "model": "qwen3.8-flash-next-iq3_s",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"action\":\"stretch\",\"minutes\":8,\"steps\":[\"Write a Sales filter that also sorts names alphabetically.\",\"Add a second query that counts Sales employees. Save both.\"],\"rationale\":\"Trigger is entry (not passive). Fresh context, 10 mins available (>2). Last two explicit ratings were 'too_easy' clears. Since >=8 minutes remain, apply stretch action per rules.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 870,
+      "completion_tokens": 99,
+      "total_tokens": 969,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 870,
+      "prompt_ms": 4837.5,
+      "prompt_per_token_ms": 5.56,
+      "prompt_per_second": 179.8,
+      "predicted_n": 99,
+      "predicted_ms": 1638.2,
+      "predicted_per_token_ms": 16.547,
+      "predicted_per_second": 60.4,
+      "draft_n": 90,
+      "draft_n_accepted": 63
+    }
+  },
+  "proposal": {
+    "action": "stretch",
+    "minutes": 8,
+    "steps": [
+      "Write a Sales filter that also sorts names alphabetically.",
+      "Add a second query that counts Sales employees. Save both."
+    ],
+    "rationale": "Trigger is entry (not passive). Fresh context, 10 mins available (>2). Last two explicit ratings were 'too_easy' clears. Since >=8 minutes remain, apply stretch action per rules."
+  },
+  "latency_seconds": 6.674,
+  "served_output": {
+    "action": "stretch",
+    "minutes": 8,
+    "steps": [
+      "Write a Sales filter that also sorts names alphabetically.",
+      "Add a second query that counts Sales employees. Save both."
+    ],
+    "rationale": "Trigger is entry (not passive). Fresh context, 10 mins available (>2). Last two explicit ratings were 'too_easy' clears. Since >=8 minutes remain, apply stretch action per rules."
+  },
+  "action_matches": true,
+  "within_budget": true,
+  "mechanics_match": true
+}
