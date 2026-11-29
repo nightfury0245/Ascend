@@ -66,7 +66,7 @@ export function Bar({ fraction, attr }: { fraction: number; attr?: AttrKey }) {
 }
 
 /* One axis per lane. Axes are clickable and keyboard-accessible. */
-export function Radar({ data, big = false, onSelect, selected }: { data: { attribute: AttrKey; development: number; priority?: string }[]; big?: boolean; onSelect?: (k: AttrKey) => void; selected?: AttrKey | null }) {
+export function Radar({ data, big = false, onSelect, selected, highlight }: { data: { attribute: AttrKey; development: number; priority?: string }[]; big?: boolean; onSelect?: (k: AttrKey) => void; selected?: AttrKey | null; highlight?: AttrKey | null }) {
   const ordered = ATTR_ORDER.map((k) => data.find((d) => d.attribute === k) ?? { attribute: k, development: 0 });
   const n = ATTR_ORDER.length, cx = 150, cy = 140, R = big ? 104 : 92;
   const pt = (i: number, r: number) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
@@ -77,15 +77,16 @@ export function Radar({ data, big = false, onSelect, selected }: { data: { attri
       {[0.25, 0.5, 0.75, 1].map((f) => <polygon key={f} points={ordered.map((_, i) => pt(i, R * f).join(",")).join(" ")} fill="none" stroke="var(--line)" />)}
       {ordered.map((_, i) => { const [x, y] = pt(i, R); return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--line)" />; })}
       <polygon points={ordered.map((d, i) => pt(i, val(d)).join(",")).join(" ")} fill="var(--accent)" fillOpacity={0.13} stroke="var(--accent)" strokeWidth={1.5} />
+      {highlight && (() => { const [x, y] = pt(ATTR_ORDER.indexOf(highlight), R); return <line x1={cx} y1={cy} x2={x} y2={y} stroke={ATTR[highlight].color} strokeWidth={2.5} strokeDasharray="4 3" />; })()}
       {ordered.map((d, i) => { const [x, y] = pt(i, val(d)); return <circle key={d.attribute} cx={x} cy={y} r={3.5} fill={ATTR[d.attribute].color} />; })}
       {ordered.map((d, i) => {
         const [x, y] = pt(i, R + 24);
         const pr = "priority" in d && d.priority ? (d.priority === "focus" ? " · Focus" : d.priority === "dormant" ? " · Dormant" : "") : "";
         return (
-          <g key={d.attribute} className="rlabel" role="button" tabIndex={onSelect ? 0 : -1} aria-label={`Open ${ATTR[d.attribute].name}`}
+          <g key={d.attribute} className="rlabel" role="button" opacity={"priority" in d && d.priority === "dormant" ? 0.45 : 1} tabIndex={onSelect ? 0 : -1} aria-label={`Open ${ATTR[d.attribute].name}`}
             onClick={() => onSelect?.(d.attribute)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(d.attribute); } }}>
             <rect x={x - 46} y={y - 14} width={92} height={28} rx={4} fill="transparent" />
-            <text x={x} y={y - 1} textAnchor="middle" fill={ATTR[d.attribute].color} fontSize={11.5} fontWeight={selected === d.attribute ? 700 : 600}>{ATTR[d.attribute].name}</text>
+            <text x={x} y={y - 1} textAnchor="middle" fill={ATTR[d.attribute].color} fontSize={11.5} fontWeight={selected === d.attribute || highlight === d.attribute ? 700 : 600}>{ATTR[d.attribute].name}</text>
             <text x={x} y={y + 11} textAnchor="middle" fill="var(--dim)" fontSize={10}>{d.development}{pr}</text>
           </g>
         );

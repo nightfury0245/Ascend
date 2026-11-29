@@ -1,0 +1,71 @@
+/* Quest Builder games. Match/flip-card/confetti rules adapted from StudyDeck styles.css (MIT, see public/licenses/studydeck-MIT.txt);
+   boss battle is Ascend's own. Colours come from the lane (--ac). */
+.battle, .match, .fc { display: flex; flex-direction: column; gap: 14px; position: relative; min-width: 0; }
+
+/* boss */
+.boss { position: relative; display: flex; gap: 16px; align-items: center; padding: 14px 16px; border: 1px solid var(--ac, var(--accent));
+  border-radius: var(--r); background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--ac, var(--accent)) 22%, transparent), rgba(6, 14, 26, .92)); }
+.boss-sprite { position: relative; flex: none; width: 72px; height: 72px; border-radius: 22px 22px 30px 30px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ac, var(--accent)) 70%, #fff 0%), color-mix(in srgb, var(--ac, var(--accent)) 35%, #0b1b30));
+  box-shadow: 0 0 24px color-mix(in srgb, var(--ac, var(--accent)) 45%, transparent), inset 0 -8px 0 rgba(0,0,0,.25);
+  display: flex; justify-content: center; gap: 12px; padding-top: 24px; animation: boss-idle 2.4s ease-in-out infinite; }
+.boss-eye { width: 12px; height: 12px; border-radius: 50%; background: #0b1424; box-shadow: inset 3px -3px 0 #fff; }
+.boss.hit .boss-sprite { animation: boss-hit .45s ease-out; }
+.boss.miss .boss-sprite { animation: boss-taunt .5s ease-out; }
+.boss.down .boss-sprite { filter: grayscale(1) brightness(.6); transform: rotate(-12deg) translateY(6px); animation: none; }
+.boss-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.boss-name { font-family: var(--f-disp); font-size: 20px; letter-spacing: .04em; }
+.boss-hp { display: flex; gap: 4px; }
+.boss-hp i { flex: 1; height: 10px; border-radius: 3px; background: #1c2c40; transition: background .3s; }
+.boss-hp i.on { background: linear-gradient(90deg, #ff6b6b, #ff9b5e); box-shadow: 0 0 8px rgba(255,107,107,.5); }
+.boss-pop { position: absolute; right: 16px; top: 10px; font: 700 18px var(--f-mono); color: #ff6b6b; animation: boss-pop 1s ease-out forwards; pointer-events: none; }
+.boss.miss .boss-pop { color: var(--dim); }
+@keyframes boss-idle { 50% { transform: translateY(-4px); } }
+@keyframes boss-hit { 0% { transform: translateX(0); filter: brightness(2.2); } 25% { transform: translateX(-8px) rotate(-6deg); } 60% { transform: translateX(5px); } 100% { transform: none; filter: none; } }
+@keyframes boss-taunt { 50% { transform: scale(1.08); } }
+@keyframes boss-pop { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-26px); } }
+.battle-end { position: relative; text-align: center; padding: 12px 0; overflow: hidden; }
+.battle-end h2 { margin: 4px 0; }
+
+/* confetti */
+.confetti-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti { position: absolute; top: -20px; width: 9px; height: 13px; border-radius: 2px; animation: confetti-fall 3s ease-in forwards; }
+@keyframes confetti-fall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(420px) rotate(720deg); opacity: 0; } }
+
+/* match */
+.match-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.match-timer { font: 700 20px var(--f-mono, monospace); padding: 6px 14px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(10,24,44,.6); }
+.match-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.match-tile { min-height: 86px; padding: 10px; border-radius: 12px; border: 1px solid var(--line2); color: var(--ink); font: inherit; font-size: 14px;
+  line-height: 1.3; background: linear-gradient(180deg, rgba(20,44,78,.6), rgba(10,24,44,.6)); cursor: pointer; overflow-wrap: anywhere;
+  transition: transform .18s, border-color .18s, background .18s; }
+.match-tile:hover:not(:disabled) { border-color: var(--ac, var(--accent)); transform: translateY(-2px); }
+.match-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.match-tile.is-selected { border-color: var(--ac, var(--accent)); background: color-mix(in srgb, var(--ac, var(--accent)) 22%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac, var(--accent)) 25%, transparent); }
+.match-tile.is-wrong { animation: tile-shake .4s ease-in-out; border-color: #ff6b6b; background: rgba(255,59,48,.16); }
+.match-tile.is-gone { animation: tile-match .45s ease-out forwards; pointer-events: none; }
+@keyframes tile-match { 0% { background: rgba(52,199,89,.32); border-color: #4fe3a1; transform: scale(1.03); box-shadow: 0 0 28px rgba(52,199,89,.5); } 100% { opacity: 0; transform: scale(.6); } }
+@keyframes tile-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+
+/* flip card */
+.fc-stage { perspective: 1600px; width: 100%; aspect-ratio: 16 / 10; max-height: 340px; position: relative; }
+.fc-card { position: absolute; inset: 0; border: 0; padding: 0; background: none; color: var(--ink); font: inherit; cursor: pointer;
+  transform-style: preserve-3d; transition: transform .5s cubic-bezier(.34, 1.4, .64, 1); border-radius: var(--r); }
+.fc-card.is-flipped { transform: rotateY(180deg); }
+.fc-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.fc-face { position: absolute; inset: 0; border-radius: var(--r); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 28px; text-align: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 1px solid var(--line2);
+  background: rgba(10, 24, 44, .92); box-shadow: var(--glow); }
+.fc-face-front { background: linear-gradient(140deg, color-mix(in srgb, var(--ac, var(--accent)) 22%, transparent), rgba(10,24,44,.95)); }
+.fc-face-back { transform: rotateY(180deg); }
+.fc-face-label { position: absolute; top: 14px; left: 16px; text-transform: uppercase; letter-spacing: .12em; font-size: 11px; color: var(--dim); font-weight: 700; }
+.fc-face-text { font-size: clamp(20px, 3.4vw, 32px); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.fc-face-text.small-text { font-size: clamp(16px, 2.4vw, 22px); font-weight: 500; line-height: 1.4; }
+.fc-flip-hint { position: absolute; bottom: 14px; right: 16px; font-size: 11.5px; color: var(--dim); }
+
+@media (max-width: 560px) { .match-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fc-stage { aspect-ratio: 4 / 5; max-height: 420px; } }
+@media (prefers-reduced-motion: reduce) {
+  .boss-sprite, .boss.hit .boss-sprite, .boss.miss .boss-sprite, .boss-pop, .confetti, .match-tile, .fc-card { animation: none !important; transition: none !important; }
+  .confetti-layer { display: none; }
+}

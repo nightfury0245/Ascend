@@ -158,7 +158,8 @@ def create_goal_record(db: Session, player: m.Player, g: dict, skills: dict | No
 
 # ---------------------------------------------------------------- profile & settings
 
-def update_profile(db: Session, player: m.Player, display_name: str | None, timezone: str | None, title: str | None) -> None:
+def update_profile(db: Session, player: m.Player, display_name: str | None, timezone: str | None, title: str | None,
+                   *, planner_uses_profile: bool | None = None, notice_seen: bool = False) -> None:
     if display_name is not None:
         player.display_name = display_name.strip()[:80]
     if timezone is not None:
@@ -166,6 +167,12 @@ def update_profile(db: Session, player: m.Player, display_name: str | None, time
         player.timezone = timezone
     if title is not None:
         player.title = title.strip()[:80]
+    if planner_uses_profile is not None:
+        player.planner_uses_profile = planner_uses_profile
+    if notice_seen and player.planning_notice_seen_at is None:
+        from app.services.activation import record_server
+        player.planning_notice_seen_at = utcnow()
+        record_server(db, player, "setup.notice_dismissed", "status", context={"entry_point": "planning_notice"})
     emit(db, player.id, "player.updated", "player", player.id)
 
 
@@ -301,6 +308,9 @@ def export(db: Session, player: m.Player) -> dict:
             continue
         rows = db.scalars(select(cls).where(cls.player_id == player.id)).all()
         data[table] = [_row(r) for r in rows]
+        if cls is m.PracticeSession:
+            for item in data[table]:
+                item["questions"] = [{k: v for k, v in q.items() if k not in ("correct_index", "explanation")} for q in item["questions"]]
     return data
 
 

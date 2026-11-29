@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     allow_registration: bool = False
     cookie_secure: bool = False
     cookie_domain: str | None = None
+    cookie_name_prefix: str = Field("ps", pattern=r"^[A-Za-z][A-Za-z0-9_]{0,30}$")
+    cookie_path_prefix: str = Field("", pattern=r"^(?:/[A-Za-z0-9_-]+)*$")
     default_timezone: str = "Asia/Kolkata"
     expose_docs: bool = True
     cors_origins: list[str] = []
@@ -40,6 +42,20 @@ class Settings(BaseSettings):
     ai_api_key: str | None = None
     ai_timeout_seconds: float = Field(30.0, ge=1, le=120)
     ai_max_tokens: int = Field(600, ge=64, le=4000)
+    # thinking models (Strata) spend tokens before answering; cap them and add the cap on top of the answer's room
+    ai_reasoning_budget_tokens: int = Field(384, ge=0, le=4000)
+    ai_disable_thinking: bool = False  # opt in for Strata/Qwen; not every compatible provider accepts this field
+    # Calling pilot: one operator-owned, provider-verified destination; disabled until configured.
+    voice_live_enabled: bool = False
+    audio_worker_url: str = ""
+    audio_worker_key: str = Field("", repr=False)
+    voice_test_player_id: str | None = None
+    voice_test_account_hash: str = Field("", repr=False)  # private pilot binding survives an authorized fresh signup
+    voice_test_number: str = Field("", repr=False)
+    voice_number_verified: bool = False
+    twilio_account_sid: str = Field("", repr=False)
+    twilio_auth_token: str = Field("", repr=False)
+    twilio_from_number: str = Field("", repr=False)
 
     @property
     def is_production(self) -> bool:

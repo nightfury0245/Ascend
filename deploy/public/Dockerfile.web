@@ -1,0 +1,2 @@
+FROM ascend-public-base-web:20261116
+COPY dist/ /usr/share/nginx/html/

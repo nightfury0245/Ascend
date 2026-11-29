@@ -57,6 +57,15 @@ def status(db: Session, player: m.Player, display: bool = False) -> dict:
                                "attribute": i["attribute"], "key": i["key"], "recommendation": i["recommendation"]}
                               for i in found if i["tone"] == "warning"][:3]
     out["next_unlock"] = next_unlock(db, player)
+    from app.services.activation import view as activation_view
+    out["activation"] = activation_view(db, player)
+    from app.domain.scans import SCAN_CTA
+    done = {r.lane: r.status for r in db.scalars(select(m.ScanDraft).where(m.ScanDraft.player_id == player.id))}
+    prio = priorities(db, player.id)
+    out["scans"] = sorted(({"lane": k, "status": done.get(k, "new"), "focus": prio.get(k) == "focus",
+                            "title": SCAN_CTA[k][0], "promise": SCAN_CTA[k][1]}
+                           for k in ("career", "workout") if prio.get(k) != "dormant"), key=lambda x: not x["focus"])
+    out["planning_notice"] = player.planning_notice_seen_at is None
     out["recent_changes"] = system_log(db, player, limit=2)
     return out
 

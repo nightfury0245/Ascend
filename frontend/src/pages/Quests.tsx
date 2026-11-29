@@ -8,6 +8,7 @@ import { QuestRow } from "../components/QuestRow";
 import { useQuestFlow } from "../flows/QuestFlow";
 import { ATTR, Glyph, Seg, Win, acStyle, cap, fmtDate, fmtTime, useToast } from "../components/ui";
 import { MODE_LABEL } from "./Status";
+import { BuiltForYou } from "./QuestBuilder";
 
 const TABS = [["today", "Today"], ["all", "All quests"], ["main", "Main quests"]] as const;
 
@@ -19,7 +20,10 @@ export default function QuestsPage() {
   return (
     <>
       <div className="topbar"><h1 className="h1">Quests</h1><span className="spacer" />
-        <button type="button" className="btn primary" onClick={() => flow.create({ scheduled_date: null })}>New quest</button></div>
+        <Link className="btn" to="/practice">Quick challenge</Link>
+        <button type="button" className="btn ghost" onClick={() => flow.create({ scheduled_date: null })}>Write my own</button>
+        <Link className="btn primary" to="/build">New quest</Link></div>
+      <BuiltForYou />
       <nav className="tabs" aria-label="Quest views">{TABS.map(([t, l]) => <Link key={t} to={t === "today" ? "/quests" : `/quests/${t}`} className={tab === t ? "active" : ""} aria-current={tab === t ? "page" : undefined}>{l}</Link>)}</nav>
       {tab === "today" && <TodayList />}
       {tab === "all" && <AllList />}
@@ -179,7 +183,7 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: (id?: string) => void
   const skills = cat.data?.attributes.find((a) => a.key === f.attribute)?.skills.filter((s) => !s.pattern_only && !s.private) ?? [];
   const suggest = async () => {
     try {
-      const r = await api<{ proposal: { attribute: AttrKey; skill_key: string; milestones: string[]; why?: string } }>("/ai/goal-proposal", { method: "POST", body: { text: f.title } });
+      const r = await api<{ proposal: { attribute: AttrKey; skill_key: string; milestones: string[]; why?: string } }>("/ai/goal-proposal", { method: "POST", body: { text: f.title, attribute_hint: f.attribute } });
       setF((x) => ({ ...x, attribute: r.proposal.attribute, skill_key: r.proposal.skill_key, milestones: x.milestones || r.proposal.milestones.join("\n") }));
     } catch (e) { setErr(issues(e)); }
   };

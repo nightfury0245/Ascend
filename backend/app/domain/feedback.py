@@ -78,13 +78,13 @@ def adaptations(fb: Feedback, *, skill_name: str, difficulty: int, estimated_min
 
     if fb.feel == Feel.TOO_EASY and clean and last and last.feel == Feel.TOO_EASY and last.outcome == QuestOutcome.CLEARED:
         if difficulty < 5:
-            out.append(Adaptation("raise_difficulty", f"The next {skill_name} quest gets harder, not longer.",
+            out.append(Adaptation("raise_difficulty", f"Your {skill_name} difficulty target moves up one step. Support can offer a quality check on the next quest.",
                                   {"difficulty": difficulty + 1}))
     struggling_now = fb.feel == Feel.TOO_HARD or fb.outcome == QuestOutcome.NOT_CLEARED
     struggling_before = last is not None and (last.feel == Feel.TOO_HARD or last.outcome == QuestOutcome.NOT_CLEARED)
     if struggling_now and struggling_before:
         out.append(Adaptation("lower_difficulty",
-                              f"{skill_name} drops one difficulty step, and a short review comes first.",
+                              f"Your {skill_name} difficulty target drops one step. Open ‘I'm stuck’ for a review of the next quest.",
                               {"difficulty": max(1, difficulty - 1), "add_review": True}))
     elif struggling_now:
         out.append(Adaptation("hold_difficulty", f"{skill_name} difficulty is held for the next attempt.", {}))
@@ -102,9 +102,9 @@ def adaptations(fb: Feedback, *, skill_name: str, difficulty: int, estimated_min
         out.append(Adaptation("lighter_tomorrow", "Tomorrow starts 15 minutes lighter. Nothing carries over.",
                               {"capacity_delta_minutes": -15, "days": 1}))
     if Blocker.MISSING_PREREQUISITE in fb.blockers and not any(a.code == "lower_difficulty" for a in out):
-        out.append(Adaptation("add_prerequisite", f"A prerequisite review for {skill_name} comes before the next attempt.",
+        out.append(Adaptation("add_prerequisite", f"Use ‘I'm stuck’ to check {skill_name} prerequisites before the next attempt.",
                               {"add_review": True}))
     if fb.engagement <= 2 and last is not None and last.engagement <= 2:
-        out.append(Adaptation("change_format", f"{skill_name} quests switch to a different format to keep them interesting.",
+        out.append(Adaptation("change_format", f"A checklist format is available in the next {skill_name} quest's support.",
                               {"vary_format": True}))
     return out

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Explicit operator request: dedicated desktop-key SSH account with sudo.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+[[ $EUID == 0 && $(hostname) == alpha ]] || { echo 'Run with sudo on Alpha.'; exit 1; }
+[[ $(cat /sys/class/net/eno1/address) == b4:b6:86:91:e4:38 ]] || { echo 'Wrong physical host.'; exit 1; }
+command -v visudo >/dev/null
+key='@@PUBLIC_KEY@@'
+entry='restrict,from="192.168.1.171,192.168.137.1" @@PUBLIC_KEY@@'
+account=ascendops
+auth=/home/ascendops/.ssh/authorized_keys
+if id "$account" >/dev/null 2>&1; then
+    [[ -f $auth ]] && grep -qxF "$entry" "$auth" || { echo 'Existing ops account differs; stop for review.'; exit 1; }
+else
+    useradd -m -U -s /bin/bash "$account"
+    passwd -l "$account" >/dev/null
+    install -d -o "$account" -g "$account" -m 700 /home/ascendops/.ssh
+    printf '%s\n' "$entry" >"$auth"
+    chown "$account:$account" "$auth"
+    chmod 600 "$auth"
+fi
+[[ ! -L /etc/sudoers.d/90-ascendops ]] || { echo 'Unexpected sudoers symlink.'; exit 1; }
+draft=$(mktemp)
+trap 'rm -f "$draft"' EXIT
+printf '%s\n' 'ascendops ALL=(ALL:ALL) NOPASSWD: ALL' >"$draft"
+visudo -cf "$draft"
+if [[ -e /etc/sudoers.d/90-ascendops ]] && ! cmp -s "$draft" /etc/sudoers.d/90-ascendops; then
+    echo 'Existing sudoers entry differs; stop for review.'; exit 1
+fi
+install -o root -g root -m 440 "$draft" /etc/sudoers.d/90-ascendops
+visudo -cf /etc/sudoers.d/90-ascendops
+[[ $(runuser -u "$account" -- sudo -n id -u) == 0 ]] || { echo 'Ops sudo verification failed.'; exit 1; }
+echo 'SSH bootstrap ready: desktop key only; dedicated ascendops sudo account.'
+echo 'Existing apps, Wi-Fi and databases unchanged.'

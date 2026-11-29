@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api.v1 import auth, game, player
+from app.api.v1 import auth, game, player, voice, practice, internet_calls, quest_builder
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import RequestContextMiddleware, configure_logging
@@ -34,6 +34,10 @@ def create_app() -> FastAPI:
     v1.include_router(auth.router)
     v1.include_router(player.router)
     v1.include_router(game.router)
+    v1.include_router(voice.router)
+    v1.include_router(practice.router)
+    v1.include_router(internet_calls.router)
+    v1.include_router(quest_builder.router)
 
     @v1.get("/health", tags=["system"])
     def health():

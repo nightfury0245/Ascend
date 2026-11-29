@@ -11,6 +11,7 @@ os.environ.setdefault("TEST_DATABASE_URL", "postgresql+psycopg://postgres@localh
 os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
 os.environ["ENVIRONMENT"] = "test"
 os.environ["COOKIE_SECURE"] = "false"
+os.environ["ALLOW_REGISTRATION"] = "false"  # test the closed default independently of OLE's signup-retest flag
 
 import pytest
 from alembic import command
@@ -63,6 +64,17 @@ def client(db_factory):
 
 
 PASSWORD = "correct horse battery"
+
+
+@pytest.fixture
+def planning_morning(monkeypatch):
+    from datetime import datetime, time, timezone
+    from app.api.v1 import game
+    from app.core.timeutil import local_date
+    from app.services import planning, scans
+    morning = datetime.combine(local_date("Asia/Kolkata"), time(3, 30), tzinfo=timezone.utc)
+    for module in (game, planning, scans):
+        monkeypatch.setattr(module, "utcnow", lambda: morning)
 
 
 def setup_player(client: TestClient, email="dheeraj@example.com", tz="Asia/Kolkata") -> dict:
@@ -121,7 +133,8 @@ def make_quest(client: TestClient, headers: dict, **kw) -> dict:
 
 
 def finish(client: TestClient, headers: dict, quest_id: str, **kw) -> dict:
-    body = {"outcome": "cleared", "actual_minutes": 50, "feel": "right", "engagement": 4, **kw}
+    body = {"outcome": "cleared", "actual_minutes": 50, "feel": "right", "engagement": 4,
+            "feel_explicit": True, "engagement_explicit": True, **kw}
     r = client.post(f"/api/v1/quests/{quest_id}/complete", json=body, headers=headers)
     assert r.status_code == 200, r.text
     return r.json()

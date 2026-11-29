@@ -1,23 +1,25 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from uuid import UUID
+import json
 
 from fastapi import APIRouter, Depends, Header, Query, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.ai.gateway import propose_goal
 from app.api.deps import Auth, current_auth, full_player, onboarded_player
-from app.api.schemas import (AiGoalIn, CancelIn, CheckinIn, CompleteIn, EvidenceIn, GoalIn, GoalPatch, GoalStatusIn,
-                             MilestoneIn, MilestonePatch, OrderIn, PriorityIn, QuestIn, QuestPatch, ReflectionIn,
-                             RescheduleIn, SkillIn, SkillPatch, SkipIn)
+from app.api.schemas import (ActionPlanIn, AiGoalIn, CancelIn, CheckinIn, CompleteIn, EvidenceIn, GoalIn, GoalPatch, GoalStatusIn,
+                             InteractionIn, MilestoneIn, MissionIn, MilestonePatch, OrderIn, PriorityIn, QuestIn, QuestPatch, ReflectionIn,
+                             RescheduleIn, ScanAcceptIn, ScanCvIn, ScanDraftIn, SkillIn, SkillPatch, SkipIn, SupportIn)
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.core.timeutil import local_date, utcnow
 from app.db.models import Player
 from app.db.session import get_db
 from app.domain.enums import AttributeKey
-from app.services import goals, planning, players, progression, quests, skills, views
+from app.services import action_plans, activation, goals, interaction_summary, planning, scans, players, progression, quests, skills, support, views
 from app.services.common import idempotent
 
 router = APIRouter(tags=["game"])
@@ -204,12 +206,140 @@ def cancel(quest_id: str, body: CancelIn | None = None, if_match: str | None = I
     return _act(db, player, quest_id, "cancel", if_match, idem, {"reason": reason}, reason=reason)
 
 
+@router.post("/quests/{quest_id}/support")
+def quest_support(quest_id: str, body: SupportIn, idem: str | None = IdemKey,
+                  player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    code, result = idempotent(db, player.id, idem, {"q": quest_id, "action": "support", **body.model_dump()},
+                              lambda: (200, support.request(db, player, quest_id, body.model_dump())))
+    return JSONResponse(result, status_code=code)
+
+
+@router.get("/quests/{quest_id}/action-plan")
+def action_plan(quest_id: str, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return action_plans.view(db, player, quest_id)
+
+
+@router.put("/quests/{quest_id}/action-plan")
+def save_action_plan(quest_id: str, body: ActionPlanIn, idem: str | None = IdemKey,
+                     player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    code, result = idempotent(db, player.id, idem, {"q": quest_id, "action": "save_action_plan", **body.model_dump(mode="json")},
+                             lambda: (200, action_plans.save(db, player, quest_id, body.model_dump())))
+    return JSONResponse(result, status_code=code)
+
+
+@router.delete("/quests/{quest_id}/action-plan")
+def remove_action_plan(quest_id: str, revision: UUID = Query(), player: Player = Depends(onboarded_player),
+                       db: Session = Depends(get_db, scope="function")):
+    return action_plans.remove(db, player, quest_id, revision)
+
+
+@router.get("/quests/{quest_id}/support")
+def quest_support_history(quest_id: str, player: Player = Depends(onboarded_player),
+                          db: Session = Depends(get_db, scope="function")):
+    return support.history(db, player, quest_id)
+
+
 @router.post("/quests/{quest_id}/complete")
 def complete(quest_id: str, body: CompleteIn, if_match: str | None = IfMatch, idem: str | None = IdemKey,
              player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
     status_code, resp = idempotent(db, player.id, idem, {"q": quest_id, "a": "complete", **body.model_dump()},
                                    lambda: (200, quests.complete(db, player, quest_id, body.model_dump(), if_match)))
     return JSONResponse(resp, status_code=status_code)
+
+
+# ---- Act I first session -------------------------------------------------------------------
+
+@router.get("/interactions/summary")
+def interaction_rollup(days: int = Query(7, ge=1, le=90), player: Player = Depends(onboarded_player),
+                        db: Session = Depends(get_db, scope="function")):
+    return interaction_summary.summary(db, player, days)
+
+
+@router.post("/interactions")
+def interaction(body: InteractionIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return activation.record(db, player, body.model_dump())
+
+
+@router.post("/activation/finish")
+def finish_activation(player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return activation.finish(db, player)
+
+
+@router.post("/activation/mission")
+def activation_mission(body: MissionIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    out = activation.choose_mission(db, player, body.lane, body.event.model_dump())
+    planning.generate(db, player, utcnow(), replan=True)   # the mission belongs in today's plan now, not tomorrow
+    return out
+
+
+# ---- Career and Workout scans -------------------------------------------------------------
+
+@router.get("/scans/catalogue")
+def scan_catalogue(player: Player = Depends(onboarded_player)):
+    from app.domain.scans import catalogue
+    return catalogue()
+
+
+@router.get("/scans/{lane}")
+def scan_get(lane: str, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return scans.view(db, player, lane)
+
+
+@router.put("/scans/{lane}")
+def scan_save(lane: str, body: ScanDraftIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return scans.save(db, player, lane, body.data, body.revision)
+
+
+@router.post("/scans/{lane}/route")
+def scan_route(lane: str, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function"),
+               settings: Settings = Depends(get_settings)):
+    return scans.propose(db, player, settings, lane)
+
+
+@router.post("/scans/career/cv")
+def scan_cv_add(body: ScanCvIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return scans.add_cv(db, player, body.filename, body.content_base64)
+
+
+@router.delete("/scans/career/cv")
+def scan_cv_remove(player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return scans.remove_cv(db, player)
+
+
+@router.post("/scans/{lane}/route/stream")
+def scan_route_stream(lane: str, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function"),
+                       settings: Settings = Depends(get_settings)):
+    # The request session closes before streaming. Own the entire proposal transaction in the iterator.
+    bind, player_id = db.get_bind(), player.id
+
+    def events():
+        yield "data: " + json.dumps({"type": "status", "message": "Finding a first action that fits your time…"}) + "\n\n"
+        with Session(bind=bind, expire_on_commit=False) as stream_db:
+            try:
+                current = stream_db.get(Player, player_id)
+                if current is None:
+                    raise ApiError(404, "not_found", "Player not found.")
+                route = scans.propose(stream_db, current, settings, lane)
+                stream_db.commit()  # never expose an actionable route that has not committed
+                yield "data: " + json.dumps({"type": "route", "route": route}) + "\n\n"
+            except ApiError as exc:
+                stream_db.rollback()
+                yield "data: " + json.dumps({"type": "error", "code": exc.code, "message": exc.message}) + "\n\n"
+            except Exception:
+                stream_db.rollback()
+                yield "data: " + json.dumps({"type": "error", "code": "route_failed", "message": "Your scan is saved. Try building the route again."}) + "\n\n"
+
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post("/scans/{lane}/accept")
+def scan_accept(lane: str, body: ScanAcceptIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return scans.accept(db, player, lane, body.model_dump())
+
+
+@router.post("/scans/{lane}/skip")
+def scan_skip(lane: str, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return scans.skip(db, player, lane)
 
 
 # ---- planning ----------------------------------------------------------------------------
@@ -297,4 +427,4 @@ def sync_changes(since: int = Query(0, ge=0), player: Player = Depends(onboarded
 @router.post("/ai/goal-proposal")
 def ai_goal(body: AiGoalIn, player: Player = Depends(full_player), db: Session = Depends(get_db, scope="function"),
             settings: Settings = Depends(get_settings)):
-    return propose_goal(db, settings, player.id, body.text)
+    return propose_goal(db, settings, player.id, body.text, body.attribute_hint)

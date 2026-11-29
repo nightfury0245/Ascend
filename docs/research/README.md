@@ -1,5 +1,15 @@
 # Research library
 
+- [Game template reuse, license audit and adoption](GAME_TEMPLATE_REUSE_2026-11-15.md): Gist-derived MCQ/true-false delivery; other supplied repositories remain explicit candidates.
+
+Latest authority: [unified behavior-design research, plan and implementation](BEHAVIOR_DESIGN_UNIFIED.md), 2026-11-14. It adapts [BCT](BCT_CURRENT_BUILD.md), [Octalysis](OCTALYSIS_CURRENT_BUILD.md) and [implementation intentions](IMPLEMENTATION_INTENTIONS_CURRENT_BUILD.md) to this build. [All 93 treatments](BCT_93_ADOPTION_MATRIX.md) and [source pages/hashes](source/2026-11-14_behavior_design_guides/README.md) are retained. First delivery: Career cue plans and descriptive support traces, OLE schema 0008; Alpha unchanged. No human efficacy claim. Historical local trial records below precede this private OLE rollout.
+
+Adaptive support evidence: [integration results](ADAPTIVE_SUPPORT_INTEGRATION_RESULTS_2026-11-14.md), [implementation](../implementation/ADAPTIVE_SUPPORT_2026-11-14.md), and [human feasibility protocol](ADAPTIVE_SUPPORT_FEASIBILITY_PROTOCOL.md). Integration was later deployed to private OLE; no participants, learned effect or Alpha rollout are implied.
+
+[JITAI research and local prototype, 2026-11-14](JITAI_RESEARCH_AND_LOCAL_TRIAL_2026-11-14.md) — verified 190-participant paper, fixed-rule support policy, 84 live Strata calls, explicit limits on what the comparison demonstrates.
+
+Latest local evidence: [Strata and engagement-loop evaluation, 2026-11-14](STRATA_ENGAGEMENT_EVALUATION_2026-11-14.md) — 129 real model requests, 130 deterministic probes, full transcripts and ranked implementation findings. Experimental prompts are not deployed.
+
 Research sources are preserved here as Markdown working copies. A source supports a proposal or decision; it does not automatically approve a feature, alter a product boundary, or authorize implementation.
 
 When relying on research, cite the source file, its as-of date, the claim category (fact, estimate, proposal, or interpretation), and the linked requirement or decision. Re-verify time-sensitive market, pricing, product-feature, platform-policy and legal claims before acting on them.

@@ -1,0 +1,5 @@
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+faster-whisper==1.2.1
+# faster-whisper 1.2.1 file decoding is incompatible with PyAV 19 (upstream #1589).
+av>=18,<19

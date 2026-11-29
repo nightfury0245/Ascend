@@ -124,7 +124,10 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
         statuses = {q.id: q.status for q in db.scalars(select(m.Quest).where(m.Quest.id.in_([i.quest_id for i in existing.items])))}
         locked = [i for i in existing.items if statuses.get(i.quest_id) not in (None, "planned")]
     locked_ids = {i.quest_id for i in locked}
-    used_focus = sum(i.minutes for i in locked if i.protected_block_label is None)
+    # finished quests use up the minutes the player logged, not the plan's estimate
+    logged = dict(db.execute(select(m.QuestFeedback.quest_id, m.QuestFeedback.actual_minutes)
+                             .where(m.QuestFeedback.quest_id.in_(locked_ids))).all()) if locked_ids else {}
+    used_focus = sum(logged.get(i.quest_id, i.minutes) for i in locked if i.protected_block_label is None)
     profile = pl.with_overrides(profile, focus_minutes=max(0, profile.focus_minutes - used_focus))
 
     prios = {r.attribute: r.priority for r in db.scalars(select(m.AttributeSetting).where(m.AttributeSetting.player_id == player.id))}
@@ -141,11 +144,14 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
     goals = {g.id: g for g in db.scalars(select(m.Goal).where(m.Goal.player_id == player.id))}
     skills = {s.id: s for s in db.scalars(select(m.Skill).where(m.Skill.player_id == player.id))}
     candidates = []
+    first_mission = player.activation_quest_id if player.activation_stage in ("mission_selected", "quest_opened", "quest_started") else None
     for q in quests:
         if q.id in locked_ids:
             continue
+        if first_mission and q.id != first_mission and q.source != "user":
+            continue  # one system mission to begin; user-added work remains available
         g = goals.get(q.goal_id) if q.goal_id else None
-        if g is not None and g.status not in ("active", "draft"):
+        if g is not None and g.status != "active":
             continue
         sk = skills.get(q.skill_id) if q.skill_id else None
         candidates.append(pl.Candidate(
@@ -162,7 +168,8 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
     private = {(AttributeKey(s.attribute), s.key) for s in skills.values() if s.is_private}
     templates = pl.candidates_from_templates(STARTER_TEMPLATES, {k: c.priority for k, c in contexts.items()},
                                              awakened, covered, private)
-    candidates.extend(templates)
+    if not first_mission:
+        candidates.extend(templates)
 
     requested = PlanMode(checkin.requested_mode) if checkin and checkin.requested_mode else None
     result = pl.plan_day(pl.PlanRequest(profile=profile, attributes=contexts, candidates=tuple(candidates),
@@ -204,6 +211,9 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
     plan.mode, plan.budget_minutes = result.mode.value, result.budget_minutes + used_focus
     plan.focus_minutes_planned = result.focus_minutes_planned + used_focus
     plan.notes = list(result.notes)
+    if locked and not result.items:
+        plan.notes = [n for n in plan.notes if not n.startswith("Nothing fits today.")]
+        plan.notes.append("No extra work was added. Your current quests stay in place.")
     titles = {str(q.id): q.title for q in quests} | {k: t.title for k, t in tmpl_by_key.items()}
     plan.deferred = [{"quest_id": cid if not cid.startswith("template:") else None, "title": titles.get(cid, cid), "reason": r}
                      for cid, r in result.deferred if not cid.startswith("template:")]
@@ -243,7 +253,8 @@ def plan_view(db: Session, player: m.Player, plan: m.DailyPlan | None) -> dict |
                       "minutes": i.minutes, "trimmed": i.trimmed, "protected_block": i.protected_block_label,
                       "reason": i.reason, "quest": view(db, q)})
     core = [x for x in items if x["role"] == "core"]
-    cleared = bool(core) and all(x["quest"]["status"] == "done" and x["quest"]["outcome"] in ("cleared", "partial") for x in core)
+    act1 = str(player.activation_quest_id) if player.activation_quest_id else None
+    cleared = any(x["quest"]["id"] != act1 for x in core) and         all(x["quest"]["status"] == "done" and x["quest"]["outcome"] in ("cleared", "partial") for x in core)
     return {"id": str(plan.id), "date": plan.local_date.isoformat(), "mode": plan.mode, "budget_minutes": plan.budget_minutes,
             "focus_minutes_planned": plan.focus_minutes_planned, "notes": plan.notes, "deferred": plan.deferred,
             "items": items, "daily_clear": cleared, "version": plan.version, "generated_at": plan.generated_at.isoformat(),

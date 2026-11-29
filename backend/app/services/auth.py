@@ -14,7 +14,7 @@ from app.core.security import (create_access_token, hash_password, hash_token, n
 from app.core.timeutil import utcnow, zone
 from app.db.models import AuthSession, Device, Player
 
-MIN_PASSWORD = 10
+MIN_PASSWORD = 8
 
 
 @dataclass

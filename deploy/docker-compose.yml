@@ -42,12 +42,66 @@ services:
       AI_API_KEY: ${AI_API_KEY:-}
       AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-30}
       AI_MAX_TOKENS: ${AI_MAX_TOKENS:-600}
+      AI_REASONING_BUDGET_TOKENS: ${AI_REASONING_BUDGET_TOKENS:-384}
+      AI_DISABLE_THINKING: ${AI_DISABLE_THINKING:-false}
+      AUDIO_WORKER_URL: http://audio:8090
+      AUDIO_WORKER_KEY: ${AUDIO_WORKER_KEY:-}
+      VOICE_LIVE_ENABLED: ${VOICE_LIVE_ENABLED:-false}
+      VOICE_TEST_PLAYER_ID: ${VOICE_TEST_PLAYER_ID:-}
+      VOICE_TEST_ACCOUNT_HASH: ${VOICE_TEST_ACCOUNT_HASH:-}
+      VOICE_TEST_NUMBER: ${VOICE_TEST_NUMBER:-}
+      VOICE_NUMBER_VERIFIED: ${VOICE_NUMBER_VERIFIED:-false}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
     networks: [internal]
     extra_hosts:
       - "host.docker.internal:host-gateway" # permits an opt-in same-host Strata connection only
     read_only: true
     tmpfs: [/tmp]
     security_opt: ["no-new-privileges:true"]
+
+  audio:
+    build: ../voice-audio
+    restart: unless-stopped
+    environment:
+      AUDIO_WORKER_KEY: ${AUDIO_WORKER_KEY:?set private AUDIO_WORKER_KEY}
+    volumes: ["speech_models:/models"]
+    ports: ["127.0.0.1:18091:8090"] # private A backend access; no LAN speech endpoint
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    cpus: 2
+
+  voice_worker:
+    profiles: [retired-pstn]
+    build: ../backend
+    restart: "no"
+    command: ["python", "-m", "app.services.voice_worker"]
+    depends_on:
+      backend: { condition: service_healthy }
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://player@db:5432/player
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      VOICE_LIVE_ENABLED: ${VOICE_LIVE_ENABLED:-false}
+      VOICE_TEST_PLAYER_ID: ${VOICE_TEST_PLAYER_ID:-}
+      VOICE_TEST_ACCOUNT_HASH: ${VOICE_TEST_ACCOUNT_HASH:-}
+      VOICE_TEST_NUMBER: ${VOICE_TEST_NUMBER:-}
+      VOICE_NUMBER_VERIFIED: ${VOICE_NUMBER_VERIFIED:-false}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    healthcheck:
+      disable: true
 
   web:
     build: ../frontend
@@ -81,6 +135,7 @@ services:
 
 volumes:
   pgdata:
+  speech_models:
 
 networks:
   internal:

@@ -13,7 +13,7 @@ NOW = datetime(2026, 11, 8, 18, 0, tzinfo=timezone.utc)
 
 def award(**kw):
     base = dict(quest_id="q1", kind=QuestKind.DAILY, difficulty=3, estimated_minutes=60,
-                outcome=QuestOutcome.CLEARED, was_started=True)
+                outcome=QuestOutcome.CLEARED)
     base.update(kw)
     return pg.quest_xp(pg.QuestAwardInput(**base), CFG)
 
@@ -56,9 +56,9 @@ def test_help_partial_and_kind_multipliers():
     assert award(kind=QuestKind.SIDE).amount == 56
 
 
-def test_not_cleared_earns_honest_attempt_only_if_started():
-    assert award(outcome=QuestOutcome.NOT_CLEARED).amount == CFG.honest_attempt_xp
-    assert award(outcome=QuestOutcome.NOT_CLEARED, was_started=False).amount == 0
+def test_not_cleared_earns_nothing_even_when_started():
+    a = award(outcome=QuestOutcome.NOT_CLEARED)
+    assert a.amount == 0 and a.lines[-1] == ("Total", "+0 XP")
 
 
 def test_tiny_quests_cannot_farm_xp():

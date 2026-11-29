@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
@@ -13,7 +13,8 @@ from app.db import models as m
 from app.domain import feedback as fbk
 from app.domain import lifecycle as lc
 from app.domain import progression as pg
-from app.domain.catalogue import ATTRIBUTES
+from app.domain.catalogue import ATTRIBUTES, RETIRED_ACTIVATION_KEYS
+from app.domain.errors import DuplicateAward
 from app.domain.enums import (AttributeKey, Blocker, Feel, HelpLevel, QuestKind, QuestOutcome, QuestStatus, SkillState)
 from app.services import progression as prog
 from app.services.common import check_version, emit, log_decision, owned
@@ -44,7 +45,12 @@ def quest_dict(q: m.Quest, skill_name: str | None = None, goal_title: str | None
 def view(db: Session, q: m.Quest) -> dict:
     sk = db.get(m.Skill, q.skill_id) if q.skill_id else None
     g = db.get(m.Goal, q.goal_id) if q.goal_id else None
-    return quest_dict(q, sk.name if sk else None, g.title if g else None)
+    fb = db.get(m.QuestFeedback, q.id) if q.status == "done" else None
+    fix = db.scalars(select(m.XpLedger).where(m.XpLedger.quest_id == q.id, m.XpLedger.idempotency_key.like("reversal:%"))
+                     ).first() if q.status == "done" and q.xp_awarded else None
+    return quest_dict(q, sk.name if sk else None, g.title if g else None) | {
+        "actual_minutes": fb.actual_minutes if fb else None,
+        "xp_correction": {"amount": fix.amount, "reason": fix.reason} if fix else None}
 
 
 def _validate_links(db: Session, player: m.Player, data: dict, attribute: str) -> tuple[m.Skill | None, m.Goal | None]:
@@ -167,6 +173,8 @@ def action(db: Session, player: m.Player, quest_id: str, name: str, if_match: st
     now, today = utcnow(), local_date(player.timezone)
     state = _state(q)
     if name == "start":
+        if q.template_key in RETIRED_ACTIVATION_KEYS:
+            raise ApiError(409, "retired_quest", "This setup quest has been retired. Open Status for your next real mission.")
         t = lc.start(state, now)
     elif name == "pause":
         t = lc.pause(state, now)
@@ -187,6 +195,8 @@ def action(db: Session, player: m.Player, quest_id: str, name: str, if_match: st
     else:
         raise ApiError(400, "invalid_action", "Unknown action.")
     _apply(q, t.state)
+    from app.services.activation import on_quest_fact   # local import: activation builds on this module
+    on_quest_fact(player, q)
     emit(db, player.id, f"quest.{t.event}", "quest", q.id, {"status": q.status})
     return view(db, q)
 
@@ -199,25 +209,28 @@ def complete(db: Session, player: m.Player, quest_id: str, data: dict, if_match:
     check_version(q.version, if_match)
     now, day = utcnow(), local_date(player.timezone)
     cfg = prog.prog_cfg()
+    if q.template_key in RETIRED_ACTIVATION_KEYS:
+        raise ApiError(409, "retired_quest", "This setup quest has been retired and cannot earn progress.")
 
     fb = fbk.validate_feedback(fbk.Feedback(
         outcome=QuestOutcome(data["outcome"]), actual_minutes=data["actual_minutes"], feel=Feel(data["feel"]),
         engagement=data["engagement"], blockers=tuple(Blocker(b) for b in data.get("blockers", [])),
         help=HelpLevel(data["help"]) if data.get("help") else None, learning=data.get("learning"),
         reflection=data.get("reflection")))
-    was_started = q.started_at is not None
     t = lc.complete(_state(q), now, fb.outcome)
     _apply(q, t.state)
 
     db.add(m.QuestFeedback(quest_id=q.id, player_id=player.id, outcome=fb.outcome.value, actual_minutes=fb.actual_minutes,
-                           feel=fb.feel.value, engagement=fb.engagement, help=fb.help.value if fb.help else None,
+                           feel=fb.feel.value, engagement=fb.engagement,
+                           feel_explicit=data.get("feel_explicit", False), engagement_explicit=data.get("engagement_explicit", False),
+                           help=fb.help.value if fb.help else None,
                            blockers=[b.value for b in fb.blockers], learning=fb.learning, reflection=fb.reflection,
                            local_date=day))
 
     skill = db.get(m.Skill, q.skill_id) if q.skill_id else None
     award = pg.quest_xp(pg.QuestAwardInput(
         quest_id=str(q.id), kind=QuestKind(q.kind), difficulty=q.difficulty, estimated_minutes=q.estimated_minutes,
-        outcome=fb.outcome, was_started=was_started, help=fb.help if skill is not None else None,
+        outcome=fb.outcome, help=fb.help if skill is not None else None,
         skill_verified_state=SkillState(skill.verified_state) if skill else SkillState.UNDISCOVERED,
         same_skill_completions_today=prog.same_skill_completions_on(db, player.id, skill.id, day) if skill else 0,
         xp_earned_today=prog.xp_earned_on(db, player.id, day)), cfg)
@@ -228,7 +241,7 @@ def complete(db: Session, player: m.Player, quest_id: str, data: dict, if_match:
     evidence = None
     skill_changes: list[dict] = []
     adaptations: list[dict] = []
-    if skill is not None:
+    if skill is not None and fb.outcome != QuestOutcome.NOT_CLEARED:   # an attempt that cleared nothing is not evidence
         kind = "trial" if (q.is_trial and fb.outcome == QuestOutcome.CLEARED) else "quest"
         e = m.Evidence(player_id=player.id, skill_id=skill.id, kind=kind, quest_id=q.id, occurred_at=now, local_date=day,
                        outcome=fb.outcome.value, difficulty=q.difficulty, help=fb.help.value if fb.help else None,
@@ -237,9 +250,24 @@ def complete(db: Session, player: m.Player, quest_id: str, data: dict, if_match:
         db.flush()
         evidence = {"skill": skill.name, "skill_id": str(skill.id), "kind": kind}
         skill_changes = prog.advance_skill(db, player, skill, now, day)
+    if skill is not None:
         adaptations = _adapt(db, player, q, skill, fb, now, day)
 
     bonuses = []
+    # One player-only bridge to Level 2, after a real, fully cleared first mission.
+    if (q.id == player.activation_quest_id and fb.outcome == QuestOutcome.CLEARED
+            and evidence is not None):
+        total = db.scalar(select(func.coalesce(func.sum(m.XpLedger.amount), 0)).where(
+            m.XpLedger.player_id == player.id)) or 0
+        amount = max(0, cfg.level_base - total)
+        if amount:
+            try:
+                prog.record_award(db, player.id, pg.XPAward(amount, "activation:first_clear",
+                                  (("First real mission · Level 2", f"+{amount}"),)), attribute=None,
+                                  reason="First real mission cleared", at=now, day=day, quest_id=q.id)
+                bonuses.append({"kind": "first_clear", "amount": amount})
+            except DuplicateAward:
+                pass
     if _daily_clear_reached(db, player, q, day):
         amount = prog.try_bonus(db, player.id, "daily_clear", day.isoformat(), attribute=None, at=now, day=day)
         if amount:
@@ -249,10 +277,23 @@ def complete(db: Session, player: m.Player, quest_id: str, data: dict, if_match:
     attrs = {q.attribute} | ({skill.attribute} if skill else set())
     progress = prog.recompute(db, player, day, attrs)
     achievements = prog.check_achievements(db, player, now, day)
+    from app.services.activation import on_quest_fact
+    on_quest_fact(player, q)
     emit(db, player.id, "quest.completed", "quest", q.id, {"outcome": fb.outcome.value, "xp": award.amount})
     return {"quest": view(db, q), "xp": {"amount": award.amount, "lines": [list(l) for l in award.lines]},
+            "activation_mission": q.id == player.activation_quest_id,
             "bonuses": bonuses, "evidence": evidence, "skill_changes": skill_changes, "progress": progress,
-            "achievements": achievements, "adaptations": adaptations, "daily_clear": bool(bonuses)}
+            "achievements": achievements, "adaptations": adaptations,
+            "daily_clear": any(b["kind"] == "daily_clear" for b in bonuses),
+            "next_quest": _next_quest(db, player, q)}
+
+
+def _next_quest(db: Session, player: m.Player, q: m.Quest) -> dict | None:
+    if q.outcome != "cleared" or q.goal_id is None:
+        return None
+    next_q = db.scalars(select(m.Quest).where(m.Quest.player_id == player.id, m.Quest.goal_id == q.goal_id,
+        m.Quest.id != q.id, m.Quest.status == "planned").order_by(m.Quest.created_at, m.Quest.id).limit(1)).first()
+    return view(db, next_q) if next_q else None
 
 
 def _daily_clear_reached(db: Session, player: m.Player, q: m.Quest, day: date) -> bool:
@@ -262,6 +303,8 @@ def _daily_clear_reached(db: Session, player: m.Player, q: m.Quest, day: date) -
     core = [i.quest_id for i in plan.items if i.role == "core"]
     if not core or q.id not in core:
         return False
+    if set(core) <= {player.activation_quest_id}:   # the Act I quest alone is one small step, not a day's clear
+        return False
     rows = db.scalars(select(m.Quest).where(m.Quest.id.in_(core))).all()
     return all(r.status == "done" and r.outcome in ("cleared", "partial") for r in rows)
 
@@ -270,12 +313,18 @@ def _adapt(db: Session, player: m.Player, q: m.Quest, skill: m.Skill, fb: fbk.Fe
     prev_rows = db.execute(select(m.QuestFeedback).join(m.Quest, m.Quest.id == m.QuestFeedback.quest_id)
                            .where(m.Quest.skill_id == skill.id, m.QuestFeedback.quest_id != q.id)
                            .order_by(m.QuestFeedback.created_at.desc()).limit(5)).scalars().all()
-    previous = [fbk.PastAttempt(QuestOutcome(r.outcome), Feel(r.feel), HelpLevel(r.help) if r.help else None, r.engagement)
-                for r in reversed(prev_rows)]
+    previous = [fbk.PastAttempt(QuestOutcome(r.outcome), Feel(r.feel), HelpLevel(r.help) if r.help else None,
+                                r.engagement if r.engagement_explicit else 3)
+                for r in reversed(prev_rows) if r.feel_explicit or r.engagement_explicit]
     out = []
     skill.estimate_ratio = fbk.update_estimate_ratio(skill.estimate_ratio, fb.actual_minutes, q.estimated_minutes)
     skill.estimate_samples += 1
-    for a in fbk.adaptations(fb, skill_name=skill.name, difficulty=q.difficulty, estimated_minutes=q.estimated_minutes,
+    # Defaults are transport compatibility values, not observed ratings.
+    from dataclasses import replace
+    row = db.get(m.QuestFeedback, q.id)
+    rated = replace(fb, feel=fb.feel if row.feel_explicit else Feel.RIGHT,
+                    engagement=fb.engagement if row.engagement_explicit else 3)
+    for a in fbk.adaptations(rated, skill_name=skill.name, difficulty=q.difficulty, estimated_minutes=q.estimated_minutes,
                              previous_for_skill=previous):
         if "difficulty" in a.change:
             skill.current_difficulty = a.change["difficulty"]

@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any, Callable, TypeVar
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError, Conflict, NotFound
@@ -76,6 +76,9 @@ def idempotent(session: Session, player_id: uuid.UUID, key: str | None, body: An
     if len(key) > 100:
         raise ApiError(400, "invalid_idempotency_key", "Idempotency-Key must be at most 100 characters.")
     rh = _request_hash(body)
+    # Serialize the same retry key before reading it; concurrent retries must replay, not collide at commit.
+    lock_id = int.from_bytes(hashlib.sha256(f"{player_id}:{key}".encode()).digest()[:8], "big", signed=True)
+    session.execute(select(func.pg_advisory_xact_lock(lock_id)))
     existing = session.get(IdempotencyKey, (player_id, key))
     if existing is not None:
         if existing.request_hash != rh:

@@ -14,3 +14,13 @@ e2e/screenshots/
 .coverage
 htmlcov/
 ~$*
+*.local.env
+tmp/pdfs/
+deploy/compare/preview/
+deploy/compare/evidence/
+deploy/compare/baseline/
+output/rca/
+output/runtime/
+deploy/runtime-evidence/
+output/android/
+.playwright-cli/

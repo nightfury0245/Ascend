@@ -31,7 +31,7 @@ describe("Onboarding", () => {
   it("starts with two focused areas and sends a small default plan", async () => {
     const done = vi.fn().mockResolvedValue(undefined);
     vi.mocked(api).mockResolvedValueOnce({});
-    render(<Onboarding me={{ id: "p", email: "p@example.com", display_name: "Player", timezone: "Asia/Kolkata", title: "", onboarded: false }} onDone={done} />);
+    render(<Onboarding me={{ id: "p", email: "p@example.com", display_name: "Player", timezone: "Asia/Kolkata", title: "", onboarded: false, planner_uses_profile: true, planning_notice_pending: true }} onDone={done} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
 

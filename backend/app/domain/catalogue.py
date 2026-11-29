@@ -147,3 +147,39 @@ STARTER_TEMPLATES: tuple[QuestTemplate, ...] = (
     QuestTemplate("contribution.help", AttributeKey.CAREER, "mentorship", QuestKind.SIDE, "Teach one thing",
                   "Help someone learn something you know well.", "Someone else gets better", ("Explain it", "Check they understood"), 2, 20, 10),
 )
+
+
+@dataclass(frozen=True)
+class ActivationMission:
+    """Act I: one 5-10 minute first step per lane. No connector, camera, credentials or private data needed."""
+    quest: QuestTemplate
+    why: str          # why this is the first move for the lane
+    fallback: str     # the smaller honest step
+
+
+# Career has no Act I mission: naming or choosing is setup, not progress (ACTIVATION_CORRECTION_2026-11-10).
+# Its first real action comes from the Career Scan route. Retired keys stay listed so old quests can be corrected.
+RETIRED_ACTIVATION_KEYS = ("activation.career", "activation.money", "activation.health")
+ACTIVATION_MISSIONS: dict[AttributeKey, ActivationMission] = {m.quest.attribute: m for m in (
+    ActivationMission(QuestTemplate(
+        "activation.money.review", AttributeKey.MONEY, "financial_discipline", QuestKind.DAILY, "Review three recent purchases",
+        "Check three recent purchases in your own records. Mark each as essential or optional and total them. "
+        "Keep the amounts in your own notes; no account details are needed here.",
+        "Three purchases reviewed and totalled", ("Three purchases classified", "Total saved privately"), 1, 5, 2),
+        "You finish a small spending review you can use today.", "Smaller step: classify and total one purchase."),
+    ActivationMission(QuestTemplate(
+        "activation.relationships", AttributeKey.RELATIONSHIPS, "friendship", QuestKind.DAILY, "Send one message",
+        "Send a short message to someone you'd like to hear from. No agenda needed.",
+        "One message sent", ("Message sent",), 1, 5, 2),
+        "Relationships grow from small, real contact.", "Smaller step: send one short hello to someone you trust."),
+    ActivationMission(QuestTemplate(
+        "activation.workout", AttributeKey.WORKOUT, "mobility", QuestKind.DAILY, "Five easy minutes of movement",
+        "Walk, stretch or do gentle bodyweight moves at a pace that feels easy. Stop anything that hurts.",
+        "Five minutes of easy movement", ("Moved for the time you chose",), 1, 5, 2),
+        "It starts your Workout lane with something you can repeat.", "Smaller step: two minutes of standing stretches."),
+    ActivationMission(QuestTemplate(
+        "activation.health.unwind", AttributeKey.HEALTH, "recovery", QuestKind.DAILY, "Take five screen-free minutes",
+        "Put your screen aside for five minutes and rest or read something on paper. Choose a comfortable place.",
+        "Five screen-free minutes taken", ("Screen put aside", "Break taken"), 1, 5, 2),
+        "You practise a recovery break instead of just scheduling one.", "Smaller step: take two screen-free minutes."),
+)}

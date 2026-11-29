@@ -12,6 +12,21 @@ from .conftest import PASSWORD, onboard, setup_player
 API = "/api/v1"
 
 
+def test_registration_flag_allows_signup_beside_existing_player(client):
+    from app.core.config import Settings
+    from app.main import app
+    setup_player(client)
+    app.dependency_overrides[get_settings] = lambda: Settings(allow_registration=True)
+    try:
+        assert client.get(f"{API}/auth/status").json()["registration_open"]
+        response = client.post(f"{API}/auth/setup", json={"email": "new-signup@example.com", "password": PASSWORD, "display_name": "New"})
+        assert response.status_code == 201 and not response.json()["player"]["onboarded"]
+        duplicate = client.post(f"{API}/auth/setup", json={"email": "new-signup@example.com", "password": PASSWORD, "display_name": "New"})
+        assert duplicate.status_code == 409 and duplicate.json()["error"]["code"] == "email_taken"
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_first_run_setup_only_once(client):
     assert client.get(f"{API}/auth/status").json()["setup_required"] is True
     setup_player(client)
@@ -21,7 +36,7 @@ def test_first_run_setup_only_once(client):
 
 
 def test_weak_password_and_bad_timezone_rejected(client):
-    assert client.post(f"{API}/auth/setup", json={"email": "a@example.com", "password": "short", "display_name": "A"}).status_code == 422
+    assert client.post(f"{API}/auth/setup", json={"email": "a@example.com", "password": "seven77", "display_name": "A"}).status_code == 422
     r = client.post(f"{API}/auth/setup", json={"email": "a@example.com", "password": PASSWORD, "display_name": "A",
                                                "timezone": "Mars/Olympus"})
     assert r.status_code == 400

@@ -13,7 +13,7 @@ export class ApiError extends Error {
   }
 }
 
-const BASE = "/api/v1";
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "") + "/api/v1";
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
 let onSignedOut: (() => void) | null = null;
@@ -37,7 +37,7 @@ export async function refreshSession(): Promise<boolean> {
       try {
         const r = await fetch(`${BASE}/auth/refresh`, {
           method: "POST", credentials: "same-origin",
-          headers: { "X-CSRF-Token": cookie("ps_csrf") ?? "" },
+          headers: { "X-CSRF-Token": cookie(import.meta.env.VITE_CSRF_COOKIE_NAME || "ps_csrf") ?? "" },
         });
         if (!r.ok) { accessToken = null; return false; }
         const data = await r.json();
@@ -51,22 +51,24 @@ export async function refreshSession(): Promise<boolean> {
 }
 
 export interface RequestOptions {
+  signal?: AbortSignal;
   method?: string;
   body?: unknown;
   ifMatch?: number | string;
   idempotencyKey?: string;
   auth?: boolean;
+  onStatus?: (message: string) => void;
 }
 
 export async function api<T = unknown>(path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: opts.onStatus ? "text/event-stream" : "application/json" };
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   if (opts.auth !== false && accessToken) headers.Authorization = `Bearer ${accessToken}`;
   if (opts.ifMatch !== undefined) headers["If-Match"] = String(opts.ifMatch);
   if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
   let res: Response;
   try {
-    res = await fetch(BASE + path, { method: opts.method ?? "GET", headers, credentials: "same-origin",
+    res = await fetch(BASE + path, { method: opts.method ?? "GET", headers, credentials: "same-origin", signal: opts.signal,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
   } catch {
     throw new ApiError(0, "network", "Can't reach the System. Check your connection and try again.");
@@ -76,6 +78,32 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}, 
     onSignedOut?.();
   }
   if (res.status === 204) return undefined as T;
+  if (res.ok && res.headers.get("Content-Type")?.includes("text/event-stream")) {
+    if (!res.body) throw new ApiError(0, "stream_closed", "The route connection closed. Your scan is saved.");
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let route: T | undefined;
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() ?? "";
+        for (const frame of frames) {
+          const line = frame.split("\n").find((l) => l.startsWith("data: "));
+          if (!line) continue;
+          const event = JSON.parse(line.slice(6));
+          if (event.type === "error") throw new ApiError(400, event.code, event.message);
+          if (event.type === "status" && typeof event.message === "string") opts.onStatus?.(event.message);
+          if (event.type === "route") route = event.route as T;
+        }
+        if (done) break;
+      }
+    } finally { await reader.cancel().catch(() => undefined); reader.releaseLock(); }
+    if (!route) throw new ApiError(0, "stream_closed", "The route connection closed before a checked route arrived. Try again.");
+    return route;
+  }
   let data: unknown = null;
   const text = await res.text();
   if (text) { try { data = JSON.parse(text); } catch { data = null; } }

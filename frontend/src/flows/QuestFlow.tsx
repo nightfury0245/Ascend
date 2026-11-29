@@ -2,8 +2,12 @@
    Every overlay in the app that acts on a single quest lives here so the rules stay in one place. */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, api, issues, newKey } from "../api/client";
+import { trackQuest } from "../api/track";
+import { playQuestSound, prepareQuestSound } from "../components/questSound";
+import { QuestStartPlan } from "../components/QuestStartPlan";
+import { Link } from "react-router-dom";
 import { useAttribute, useComplete, useGoals, useQuestAction, useRefreshAll } from "../api/hooks";
-import type { AttrKey, ProgressResult, Quest } from "../api/types";
+import type { AttrKey, ProgressResult, Quest, QuestSupport } from "../api/types";
 import { ATTR_ORDER } from "../api/types";
 import { ATTR, Glyph, Seg, acStyle, cap, fmtDate, todayLocal, useToast } from "../components/ui";
 
@@ -14,8 +18,6 @@ type View =
   | { k: "focus"; q: Quest }
   | { k: "debrief"; q: Quest; minutes: number; stuck?: boolean }
   | { k: "reward"; r: ProgressResult }
-  | { k: "skill"; r: ProgressResult; i: number }
-  | { k: "clear"; r: ProgressResult }
   | { k: "skip"; q: Quest }
   | { k: "resched"; q: Quest }
   | { k: "cancel"; q: Quest }
@@ -28,6 +30,7 @@ export const useQuestFlow = () => useContext(Ctx);
 const KIND_LABEL: Record<string, string> = { main: "Main quest", daily: "Daily quest", side: "Side quest", challenge: "Challenge", exploration: "Exploration" };
 export const kindLabel = (q: Quest) => (q.is_trial ? "Trial" : KIND_LABEL[q.kind] ?? q.kind);
 const ACTIVE = ["planned", "in_progress", "paused"];
+const isAwakening = (c: { from: string }) => c.from.toLowerCase() === "undiscovered";
 
 export function elapsedSeconds(q: Quest, now = Date.now()): number {
   const live = q.status === "in_progress" && q.resumed_at ? Math.max(0, (now - new Date(q.resumed_at).getTime()) / 1000) : 0;
@@ -36,6 +39,10 @@ export function elapsedSeconds(q: Quest, now = Date.now()): number {
 
 export function QuestFlowProvider({ children }: { children: ReactNode }) {
   const [view, setView] = useState<View | null>(null);
+  const refresh = useRefreshAll();
+  const finishTutorial = (r: ProgressResult) => {
+    if (r.activation_mission) void api("/activation/finish", { method: "POST" }).then(() => refresh()).catch(() => undefined);
+  };
   const flow = useMemo<Flow>(() => ({
     open: (q) => setView(q.status === "in_progress" ? { k: "focus", q } : { k: "brief", q }),
     focus: (q) => setView({ k: "focus", q }),
@@ -45,28 +52,18 @@ export function QuestFlowProvider({ children }: { children: ReactNode }) {
   const close = useCallback(() => setView(null), []);
 
   useEffect(() => {
-    if (!view || view.k === "focus" || view.k === "skill" || view.k === "clear") return;
+    if (!view || view.k === "focus") return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [view, close]);
 
-  const afterReward = (r: ProgressResult) => {
-    if (r.skill_changes.length) setView({ k: "skill", r, i: 0 });
-    else if (r.daily_clear) setView({ k: "clear", r });
-    else close();
-  };
-
   let overlay: ReactNode = null;
   if (view?.k === "brief") overlay = <Brief q={view.q} setView={setView} close={close} />;
   if (view?.k === "focus") overlay = <Focus q={view.q} setView={setView} close={close} />;
   if (view?.k === "debrief") overlay = <Debrief q={view.q} minutes={view.minutes} stuck={view.stuck} onDone={(r) => setView({ k: "reward", r })} close={close} />;
-  if (view?.k === "reward") overlay = <Reward r={view.r} onNext={() => afterReward(view.r)} />;
-  if (view?.k === "skill") overlay = <SkillCine r={view.r} i={view.i} onNext={() => {
-    if (view.i + 1 < view.r.skill_changes.length) setView({ k: "skill", r: view.r, i: view.i + 1 });
-    else if (view.r.daily_clear) setView({ k: "clear", r: view.r }); else close();
-  }} />;
-  if (view?.k === "clear") overlay = <ClearCine onNext={close} />;
+  if (view?.k === "reward") overlay = <Reward r={view.r} onNext={() => { finishTutorial(view.r); close(); }}
+    onQuest={(q) => { finishTutorial(view.r); setView({ k: "brief", q }); }} />;
   if (view?.k === "skip") overlay = <Skip q={view.q} close={close} />;
   if (view?.k === "resched") overlay = <Reschedule q={view.q} close={close} />;
   if (view?.k === "cancel") overlay = <Cancel q={view.q} close={close} />;
@@ -115,8 +112,13 @@ function Brief({ q, setView, close }: { q: Quest; setView: (v: View) => void; cl
   const [err, setErr] = useState<string | null>(null);
   const flow = useQuestFlow();
   const active = ACTIVE.includes(q.status);
+  useEffect(() => { trackQuest("quest.opened", "quest_brief", q.id, { lane: q.attribute }); }, [q.id, q.attribute]);
   const start = async () => {
-    try { const nq = await act.mutateAsync({ id: q.id, action: "start" }); setView({ k: "focus", q: nq }); }
+    try {
+      const nq = await act.mutateAsync({ id: q.id, action: "start" });
+      trackQuest("quest.started", "quest_brief", q.id, { lane: q.attribute });
+      setView({ k: "focus", q: nq });
+    }
     catch (e) { setErr(issues(e)); }
   };
   return (
@@ -128,8 +130,11 @@ function Brief({ q, setView, close }: { q: Quest; setView: (v: View) => void; cl
       {q.description && <p className="small" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{q.description}</p>}
       {q.expected_outcome && <div className="banner" style={acStyle(q.attribute)}><span className="tiny dim">Clear when</span><br />{q.expected_outcome}</div>}
       {q.completion_criteria.length > 0 && <ul className="notes">{q.completion_criteria.map((c, i) => <li key={i}>{c}</li>)}</ul>}
-      {q.minimum_minutes < q.estimated_minutes && active && <p className="tiny dim" style={{ margin: 0 }}>Short on time? The minimum version is {q.minimum_minutes} minutes and still counts.</p>}
-      {q.status === "done" && <div className="banner good">Cleared{q.outcome && q.outcome !== "cleared" ? ` (${cap(q.outcome)})` : ""}. +{q.xp_awarded} XP</div>}
+      {q.minimum_minutes < q.estimated_minutes && active && <p className="tiny dim" style={{ margin: 0 }}>Short on time? Use Make it smaller during the quest, then record only the criteria you actually meet.</p>}
+      {q.status === "done" && (q.outcome === "not_cleared"
+        ? <div className="banner">Not cleared, recorded honestly. No XP.</div>
+        : <div className="banner good">Cleared{q.outcome && q.outcome !== "cleared" ? ` (${cap(q.outcome)})` : ""}. +{q.xp_awarded + (q.xp_correction?.amount ?? 0)} XP</div>)}
+      {q.xp_correction && <div className="banner warn">{q.xp_correction.reason}: {q.xp_correction.amount} XP, kept in your ledger.</div>}
       {q.status === "skipped" && <div className="banner warn">Skipped: {q.skip_reason}</div>}
       {err && <p className="err" role="alert">{err}</p>}
       {active && (
@@ -144,24 +149,23 @@ function Brief({ q, setView, close }: { q: Quest; setView: (v: View) => void; cl
         </div>
       )}
       {q.status === "skipped" && <div className="row"><button type="button" className="btn sm" onClick={() => setView({ k: "resched", q })}>Bring it back</button></div>}
+      {active && q.attribute === "career" && <QuestStartPlan key={q.id} questId={q.id} />}
+      {active && ["career", "money", "workout"].includes(q.attribute) && <Link className="btn" to={`/practice?quest_id=${q.id}`} onClick={close}>Try a five-question challenge</Link>}
     </Sheet>
   );
 }
 
 /* ------------------------------------------------------------------ focus run */
 
-const STUCK_TIPS = [
-  "Shrink it: do only the first concrete step for five minutes.",
-  "Write down exactly where you're stuck in one sentence.",
-  "Take a hint, then try again. Hints still count, at slightly lower XP.",
-  "Stop at a partial clear. Partial progress is real evidence.",
-];
-
 function Focus({ q, setView, close }: { q: Quest; setView: (v: View) => void; close: () => void }) {
   const act = useQuestAction();
   const [quest, setQuest] = useState(q);
   const [now, setNow] = useState(Date.now());
-  const [stuck, setStuck] = useState(false);
+  const [support, setSupport] = useState<QuestSupport | null>(null);
+  const [helpPending, setHelpPending] = useState(false);
+  const [budget, setBudget] = useState(Math.min(240, q.estimated_minutes));
+  const [budgetExplicit, setBudgetExplicit] = useState(false);
+  const entryKey = useRef(newKey());
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const secs = elapsedSeconds(quest, now);
@@ -172,30 +176,59 @@ function Focus({ q, setView, close }: { q: Quest; setView: (v: View) => void; cl
     catch (e) { setErr(issues(e)); }
   };
   const finish = (isStuck = false) => setView({ k: "debrief", q: quest, minutes: Math.max(1, Math.round(secs / 60)), stuck: isStuck });
+  useEffect(() => {
+    if (document.visibilityState === "hidden") return;
+    let live = true;
+    api<QuestSupport>(`/quests/${q.id}/support`, { method: "POST", idempotencyKey: entryKey.current,
+      body: { trigger: "entry", available_minutes: Math.min(240, q.estimated_minutes), budget_source: "quest_estimate" },
+    }).then((s) => { if (live && !["continue", "none"].includes(s.action)) setSupport(s); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [q.id, q.estimated_minutes]);
+  const askSupport = async (trigger: "entry" | "stuck" | "smaller") => {
+    setHelpPending(true); setErr(null);
+    try { setSupport(await api<QuestSupport>(`/quests/${quest.id}/support`, {
+      method: "POST", body: { trigger, available_minutes: budget, budget_source: budgetExplicit ? "user_input" : "quest_estimate" }, idempotencyKey: newKey(),
+    })); } catch (e) { setErr(issues(e)); }
+    finally { setHelpPending(false); }
+  };
   return (
     <div className="focus" role="dialog" aria-modal="true" aria-label={`Focus: ${quest.title}`} style={acStyle(quest.attribute)}>
       <div className="mono tiny" style={{ color: "var(--accent)", letterSpacing: ".2em" }}>{running ? "QUEST IN PROGRESS" : "PAUSED"}</div>
       <h1 className="h2" style={{ maxWidth: 640 }}>{quest.title}</h1>
+      <section className="quest-instructions" aria-label="Quest instructions">
+        {quest.description && <p style={{ whiteSpace: "pre-wrap", marginTop: 0 }}>{quest.description}</p>}
+        <b>Clear when</b>
+        {quest.completion_criteria.length > 0
+          ? <ul className="notes">{quest.completion_criteria.map((c, i) => <li key={i}>{c}</li>)}</ul>
+          : <p>{quest.expected_outcome || quest.title}</p>}
+      </section>
       <div className="timer" aria-live="off" role="timer" aria-label={`${Math.floor(secs / 60)} minutes elapsed`}>{clock(secs)}</div>
       <div className="ring" aria-hidden="true"><i style={{ width: `${Math.min(100, (secs / Math.max(1, target)) * 100)}%` }} /></div>
       <div className="small dim">{secs < target ? `About ${Math.ceil((target - secs) / 60)} min to the estimate` : "Past the estimate. Wrap up when you're ready."}</div>
-      {quest.expected_outcome && <p className="small" style={{ maxWidth: 520, margin: 0 }}><span className="dim">Clear when: </span>{quest.expected_outcome}</p>}
-      {stuck && (
-        <div className="banner" style={{ maxWidth: 520, textAlign: "left" }}>
-          <b>[System] Being stuck is part of the work.</b>
-          <ul className="notes">{STUCK_TIPS.map((t) => <li key={t}>{t}</li>)}</ul>
-          <div className="row" style={{ marginTop: 10 }}><button type="button" className="btn sm" onClick={() => finish(true)}>End here and debrief</button>
-            <button type="button" className="btn ghost sm" onClick={() => setStuck(false)}>Keep going</button></div>
-        </div>
-      )}
+      <details className="quest-instructions">
+        <summary>Adjust support to my time</summary>
+        <label htmlFor="support-budget">Minutes available now</label>
+        <input id="support-budget" type="number" min={0} max={240} value={budget} onChange={(e) => { setBudget(Math.max(0, Math.min(240, Number(e.target.value)))); setBudgetExplicit(true); }} />
+        <button className="btn sm" disabled={helpPending} onClick={() => askSupport("entry")}>Fit support to this time</button>
+      </details>
+      {helpPending && <p role="status">Finding a fitting step…</p>}
+      {support && <section className="quest-instructions banner" aria-label="Quest support" aria-live="polite">
+        <b>{support.action === "none" ? "No extra step right now" : `${support.action === "small_step" ? "A smaller support step" : "Support for this quest"} · ${support.minutes} min`}</b>
+        {!budgetExplicit && <p className="tiny dim">Using the quest's estimated time. Adjust support above if your available time has changed.</p>}
+        {support.action === "none" && <p>{support.reason === "saved_routine_required" ? "Use your existing workout instructions. Support won't invent a new routine or change its intensity." : "No fitting step in this time. You can pause or finish for today."}</p>}
+        <ol className="notes">{support.steps.map((t, i) => <li key={i}>{t}</li>)}</ol>
+        {support.completion_check && <p className="tiny dim">Full quest: {support.completion_check}</p>}
+        <button type="button" className="btn sm" onClick={() => finish(true)}>End here and debrief</button>
+      </section>}
       {err && <p className="err" role="alert">{err}</p>}
-      <div className="row" style={{ justifyContent: "center" }}>
+      <div className="row focus-actions" style={{ justifyContent: "center" }}>
         <button type="button" className="btn primary lg" onClick={() => finish(false)}>Finish</button>
         <button type="button" className="btn" onClick={toggle} disabled={act.isPending}>{running ? "Pause" : "Resume"}</button>
-        {!stuck && <button type="button" className="btn ghost" onClick={() => setStuck(true)}>I'm stuck</button>}
+        <button type="button" className="btn ghost" onClick={() => askSupport("stuck")} disabled={helpPending}>I'm stuck</button>
+        <button type="button" className="btn ghost" onClick={() => askSupport("smaller")} disabled={helpPending}>Make it smaller</button>
         <button type="button" className="btn ghost" onClick={close}>Minimise</button>
       </div>
-      <p className="tiny faint" style={{ margin: 0 }}>The timer lives on the server, so closing this window or switching devices doesn't lose time.</p>
+      <p className="tiny faint" style={{ margin: 0 }}>Finish when the work is done. The timer is an estimate, not a reward requirement.</p>
     </div>
   );
 }
@@ -212,17 +245,23 @@ function Debrief({ q, minutes, stuck, onDone, close }: { q: Quest; minutes: numb
   const [actual, setActual] = useState(minutes);
   const [feel, setFeel] = useState<"too_easy" | "right" | "too_hard">(stuck ? "too_hard" : "right");
   const [engagement, setEngagement] = useState(3);
+  const [feelExplicit, setFeelExplicit] = useState(false);
+  const [engagementExplicit, setEngagementExplicit] = useState(false);
   const [help, setHelp] = useState<"none" | "hint" | "solution">("none");
   const [blockers, setBlockers] = useState<string[]>([]);
   const [learning, setLearning] = useState("");
   const [reflection, setReflection] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const askBlockers = outcome !== "cleared" || feel === "too_hard";
+  const quick = q.estimated_minutes <= 10;   // a micro-quest shouldn't cost more to report than to do
   const submit = async () => {
+    prepareQuestSound();
     try {
       const r = await complete.mutateAsync({ id: q.id, key: key.current, body: {
-        outcome, actual_minutes: actual, feel, engagement, help,
+        outcome, actual_minutes: actual, feel, engagement, help, feel_explicit: feelExplicit, engagement_explicit: engagementExplicit,
         blockers: askBlockers ? blockers : [], learning: learning.trim() || null, reflection: reflection.trim() || null } });
+      trackQuest("quest.outcome_recorded", "quest_debrief", q.id, { lane: q.attribute, outcome: r.quest.outcome ?? "cleared" });
+      if (r.quest.outcome === "cleared" && r.xp.amount > 0) playQuestSound(r.quest.id);
       onDone(r);
     } catch (e) { setErr(issues(e)); }
   };
@@ -231,27 +270,30 @@ function Debrief({ q, minutes, stuck, onDone, close }: { q: Quest; minutes: numb
       <div><div className="h2">{q.title}</div><QuestMeta q={q} /></div>
       <div className="field"><span className="label">How did it go?</span>
         <div className="choice">
-          {([["cleared", "Cleared", "Did what it asked"], ["partial", "Partly", "Real progress, not all"], ["not_cleared", "Not cleared", "Honest attempt still earns a little"]] as const).map(([v, l, s]) =>
+          {([["cleared", "Cleared", "Did what it asked"], ["partial", "Partly", "Real progress, not all"], ["not_cleared", "Not cleared", "Recorded honestly, no XP"]] as const).map(([v, l, s]) =>
             <button key={v} type="button" className="opt" aria-pressed={outcome === v} onClick={() => setOutcome(v)}>{l}<small>{s}</small></button>)}
         </div></div>
-      <div className="grid2">
-        <div className="field"><label htmlFor="dm">Minutes actually spent</label>
-          <input id="dm" type="number" min={0} max={720} value={actual} onChange={(e) => setActual(Math.max(0, Number(e.target.value)))} />
-          <span className="hint">Estimated {q.estimated_minutes}. This teaches the planner your real pace.</span></div>
-        <div className="field"><span className="label">Difficulty felt</span>
-          <Seg label="Difficulty felt" value={feel} onChange={setFeel} options={[{ value: "too_easy", label: "Too easy" }, { value: "right", label: "About right" }, { value: "too_hard", label: "Too hard" }]} /></div>
-        <div className="field"><span className="label">Help used</span>
-          <Seg label="Help used" value={help} onChange={setHelp} options={[{ value: "none", label: "None" }, { value: "hint", label: "A hint" }, { value: "solution", label: "Looked at a solution" }]} /></div>
-        <div className="field"><span className="label">How engaged were you?</span>
-          <Seg label="Engagement" value={engagement} onChange={setEngagement} options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))} /></div>
-      </div>
+      <div className="field"><label htmlFor="dm">Minutes actually spent</label>
+        <input id="dm" type="number" min={0} max={720} value={actual} style={{ maxWidth: 160 }} onChange={(e) => setActual(Math.max(0, Number(e.target.value)))} />
+        <span className="hint">Estimated {q.estimated_minutes}. This teaches the planner your real pace.</span></div>
       {askBlockers && <div className="field"><span className="label">What got in the way?</span>
         <div className="row">{BLOCKERS.map(([v, l]) => <button key={v} type="button" className="chip" aria-pressed={blockers.includes(v)}
           onClick={() => setBlockers((b) => b.includes(v) ? b.filter((x) => x !== v) : [...b, v])}>{l}</button>)}</div></div>}
+      <details className="personal" open={!quick}>
+        <summary>{quick ? "Add more detail (optional)" : "Details"}</summary>
+      <div className="grid2" style={{ marginTop: 10 }}>
+        <div className="field"><span className="label">Difficulty felt</span>
+          <Seg label="Difficulty felt" value={feel} onChange={(v) => { setFeel(v); setFeelExplicit(true); }} options={[{ value: "too_easy", label: "Too easy" }, { value: "right", label: "About right" }, { value: "too_hard", label: "Too hard" }]} /></div>
+        <div className="field"><span className="label">Help used</span>
+          <Seg label="Help used" value={help} onChange={setHelp} options={[{ value: "none", label: "None" }, { value: "hint", label: "A hint" }, { value: "solution", label: "Looked at a solution" }]} /></div>
+        <div className="field"><span className="label">How engaged were you?</span>
+          <Seg label="Engagement" value={engagement} onChange={(v) => { setEngagement(v); setEngagementExplicit(true); }} options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))} /></div>
+      </div>
       <div className="field"><label htmlFor="dl">What did you learn? (optional)</label>
         <textarea id="dl" value={learning} maxLength={2000} style={{ minHeight: 60 }} onChange={(e) => setLearning(e.target.value)} /></div>
       <div className="field"><label htmlFor="dr">Anything else to remember? (optional)</label>
         <textarea id="dr" value={reflection} maxLength={2000} style={{ minHeight: 60 }} onChange={(e) => setReflection(e.target.value)} /></div>
+      </details>
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row"><button type="button" className="btn primary lg" onClick={submit} disabled={complete.isPending}>{complete.isPending ? "Recording…" : "Record result"}</button>
         <button type="button" className="btn ghost" onClick={close}>Not yet</button></div>
@@ -261,12 +303,13 @@ function Debrief({ q, minutes, stuck, onDone, close }: { q: Quest; minutes: numb
 
 /* ------------------------------------------------------------------ reward */
 
-const BONUS_LABEL: Record<string, string> = { daily_clear: "Daily clear", milestone: "Milestone reached", goal: "Main quest complete", skill_advance: "Skill advanced" };
+const BONUS_LABEL: Record<string, string> = { first_clear: "First real mission · Level 2", daily_clear: "Daily clear", milestone: "Milestone reached", goal: "Main quest complete", skill_advance: "Skill advanced" };
 
-function Reward({ r, onNext }: { r: ProgressResult; onNext: () => void }) {
+function Reward({ r, onNext, onQuest }: { r: ProgressResult; onNext: () => void; onQuest: (q: Quest) => void }) {
   const lvl = Object.entries(r.progress.attributes).filter(([, v]) => v.level.after > v.level.before);
   const dev = Object.entries(r.progress.attributes).filter(([, v]) => v.development.after !== v.development.before);
   const total = r.xp.amount + r.bonuses.reduce((a, b) => a + b.amount, 0);
+  useEffect(() => { trackQuest("reward.receipt_viewed", "quest_reward", r.quest.id, { lane: r.quest.attribute }); }, [r.quest.id, r.quest.attribute]);
   return (
     <div className="scrim">
       <div className="sheet win" role="dialog" aria-modal="true" aria-label="Quest result" style={acStyle(r.quest.attribute)}>
@@ -277,6 +320,7 @@ function Reward({ r, onNext }: { r: ProgressResult; onNext: () => void }) {
             {r.xp.lines.map(([k, v], i) => <div className="xpline" key={i}><span>{k}</span><b>{v}</b></div>)}
             {r.bonuses.map((b, i) => <div className="xpline" key={`b${i}`}><span>{BONUS_LABEL[b.kind] ?? cap(b.kind)}</span><b>+{b.amount}</b></div>)}
           </div>
+          {r.quest.outcome === "not_cleared" && <p className="small dim" style={{ margin: 0 }}>Only real progress earns XP. The attempt stays in your record, and the planner learns from it.</p>}
           {r.evidence && <div className="evcard"><b>Evidence logged</b><div className="small dim">{r.evidence.skill}: {cap(r.evidence.kind)} evidence. Skills advance on evidence, not XP.</div></div>}
           {(lvl.length > 0 || r.progress.player.level.after > r.progress.player.level.before || dev.length > 0) && (
             <ul className="notes" style={{ textAlign: "left" }}>
@@ -285,40 +329,17 @@ function Reward({ r, onNext }: { r: ProgressResult; onNext: () => void }) {
               {lvl.map(([k, v]) => <li key={k}>{ATTR[k as AttrKey]?.name ?? k} level {v.level.before} → {v.level.after}</li>)}
               {dev.map(([k, v]) => <li key={`d${k}`}>{ATTR[k as AttrKey]?.name ?? k} development {v.development.before} → {v.development.after}</li>)}
             </ul>)}
+          {r.skill_changes.map((c) => <div key={c.skill_id} className="small dim">◇ {c.skill} {isAwakening(c) ? "awakened" : "advanced"}: {c.from} → {c.to}</div>)}
+          {r.daily_clear && <div className="banner good">Your core quests are cleared. You can finish for today.</div>}
           {r.achievements.map((a) => <div key={a.code} className="banner" style={{ textAlign: "left" }}><b>Achievement: {a.title}</b><div className="small dim">{a.description}</div></div>)}
-          {r.adaptations.map((a) => <div key={a.code} className="banner warn" style={{ textAlign: "left" }}><span className="small">[System] {a.message}</span></div>)}
-          <div><button type="button" className="btn primary lg" onClick={onNext} autoFocus>Continue</button></div>
+          {r.adaptations.length > 0 && <details style={{ textAlign: "left" }}><summary>Planner adjustments ({r.adaptations.length})</summary>
+            {r.adaptations.map((a) => <p key={a.code} className="small dim">{a.message}</p>)}
+          </details>}
+          <div className="row" style={{ justifyContent: "center" }}>
+            {r.next_quest && <button type="button" className="btn" onClick={() => onQuest(r.next_quest!)}>Next: {r.next_quest.title}</button>}
+            <button type="button" className="btn primary lg" onClick={onNext} autoFocus>Done for today</button>
+          </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function SkillCine({ r, i, onNext }: { r: ProgressResult; i: number; onNext: () => void }) {
-  const c = r.skill_changes[i];
-  return (
-    <div className="cine" role="dialog" aria-modal="true" aria-label={`${c.skill} advanced`} style={acStyle(c.attribute)} onClick={onNext}>
-      <div className="rings" aria-hidden="true"><i /><i /><i /></div>
-      <div className="inner">
-        <div className="kicker appear">SKILL ADVANCED</div>
-        <div className="big appear d1">{c.skill}</div>
-        <div className="trans appear d2"><span className="dim">{c.from}</span><span aria-hidden="true">→</span><span className="to">{c.to}</span></div>
-        <p className="small dim appear d3">{c.proof}</p>
-        <button type="button" className="btn primary appear d4" onClick={onNext} autoFocus>Continue</button>
-      </div>
-    </div>
-  );
-}
-
-function ClearCine({ onNext }: { onNext: () => void }) {
-  return (
-    <div className="cine" role="dialog" aria-modal="true" aria-label="Daily quests cleared" onClick={onNext}>
-      <div className="rings" aria-hidden="true"><i /><i /><i /></div>
-      <div className="inner">
-        <div className="kicker appear">DAILY QUESTS</div>
-        <div className="big appear d1">CLEARED</div>
-        <p className="appear d2">Your core quests are done. An exploration quest has been unsealed, if you want it. Rest is also a valid choice.</p>
-        <button type="button" className="btn primary appear d3" onClick={onNext} autoFocus>Continue</button>
       </div>
     </div>
   );

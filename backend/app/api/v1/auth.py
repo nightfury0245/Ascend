@@ -12,8 +12,11 @@ from app.db.session import get_db
 from app.services import auth as svc
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-REFRESH_COOKIE, CSRF_COOKIE = "ps_refresh", "ps_csrf"
 limiter = RateLimiter(get_settings().login_rate_per_minute)
+
+
+def _cookie(settings: Settings, kind: str) -> str:
+    return f"{settings.cookie_name_prefix}_{kind}"
 
 
 def _client(request: Request) -> str:
@@ -26,10 +29,10 @@ def _respond(response: Response, settings: Settings, t: svc.IssuedTokens) -> dic
                        "timezone": t.player.timezone, "onboarded": t.player.onboarding_completed_at is not None},
             "device": {"id": str(t.device.id), "kind": t.device.kind, "scope": t.device.scope}}
     if t.device.kind == "web":
-        response.set_cookie(REFRESH_COOKIE, t.refresh_token, max_age=settings.refresh_token_days * 86400, httponly=True,
-                            secure=settings.cookie_secure, samesite="lax", path="/api/v1/auth", domain=settings.cookie_domain)
-        response.set_cookie(CSRF_COOKIE, new_csrf_token(), max_age=settings.refresh_token_days * 86400, httponly=False,
-                            secure=settings.cookie_secure, samesite="lax", path="/", domain=settings.cookie_domain)
+        response.set_cookie(_cookie(settings, "refresh"), t.refresh_token, max_age=settings.refresh_token_days * 86400, httponly=True,
+                            secure=settings.cookie_secure, samesite="lax", path=settings.cookie_path_prefix + "/api/v1/auth", domain=settings.cookie_domain)
+        response.set_cookie(_cookie(settings, "csrf"), new_csrf_token(), max_age=settings.refresh_token_days * 86400, httponly=False,
+                            secure=settings.cookie_secure, samesite="lax", path=settings.cookie_path_prefix + "/", domain=settings.cookie_domain)
     else:
         body["refresh_token"] = t.refresh_token   # native clients keep it in secure storage
     return body
@@ -66,10 +69,10 @@ def refresh(request: Request, response: Response, body: RefreshIn | None = None,
             settings: Settings = Depends(get_settings), x_csrf_token: str | None = Header(default=None)):
     token = body.refresh_token if body and body.refresh_token else None
     if token is None:
-        token = request.cookies.get(REFRESH_COOKIE)
+        token = request.cookies.get(_cookie(settings, "refresh"))
         if not token:
             raise ApiError(401, "invalid_refresh", "Sign in to continue.")
-        if not tokens_match(x_csrf_token, request.cookies.get(CSRF_COOKIE)):
+        if not tokens_match(x_csrf_token, request.cookies.get(_cookie(settings, "csrf"))):
             raise ApiError(403, "csrf_failed", "Security check failed. Reload the page and sign in again.")
     return _respond(response, settings, svc.refresh(db, settings, token))
 
@@ -78,7 +81,7 @@ def refresh(request: Request, response: Response, body: RefreshIn | None = None,
 def logout(response: Response, auth: Auth = Depends(current_auth), db: Session = Depends(get_db, scope="function"),
            settings: Settings = Depends(get_settings)):
     svc.logout(db, auth.session_id)
-    response.delete_cookie(REFRESH_COOKIE, path="/api/v1/auth", domain=settings.cookie_domain)
-    response.delete_cookie(CSRF_COOKIE, path="/", domain=settings.cookie_domain)
+    response.delete_cookie(_cookie(settings, "refresh"), path=settings.cookie_path_prefix + "/api/v1/auth", domain=settings.cookie_domain)
+    response.delete_cookie(_cookie(settings, "csrf"), path=settings.cookie_path_prefix + "/", domain=settings.cookie_domain)
     response.status_code = 204
     return response

@@ -1,0 +1,3 @@
+FROM ascend-public-base-backend:20261116
+COPY app/core/config.py /app/app/core/config.py
+COPY app/api/v1/auth.py /app/app/api/v1/auth.py

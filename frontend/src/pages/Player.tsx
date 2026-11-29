@@ -6,6 +6,8 @@ import { keys, useAttributes, useBlocks, useCapacity, useRefreshAll } from "../a
 import type { Me, Priority } from "../api/types";
 import { BlockRow, type BlockDraft } from "../components/BlocksEditor";
 import { ATTR, Glyph, Seg, Win, acStyle, fmtDate, useToast } from "../components/ui";
+import { QUEST_SOUND_KEY, questSoundEnabled } from "../components/questSound";
+import { Calling } from "../components/Calling";
 
 const PRIOS: { value: Priority; label: string }[] = [{ value: "focus", label: "Focus" }, { value: "grow", label: "Grow" }, { value: "maintain", label: "Maintain" }, { value: "dormant", label: "Dormant" }];
 
@@ -20,7 +22,7 @@ export default function PlayerPage({ me, onLogout, onChanged, onDeleted }: { me:
   }, [loc.hash]);
   return (
     <>
-      <div className="topbar"><h1 className="h1">Player</h1><span className="spacer" /><button type="button" className="btn ghost" onClick={onLogout}>Sign out</button></div>
+      <div className="topbar"><h1 className="h1">Player</h1><span className="spacer" /><a className="btn" href="#calling">Call Ascend</a><button type="button" className="btn ghost" onClick={onLogout}>Sign out</button></div>
       <div className="grid-player">
         <div className="stack">
           <Profile me={me} onChanged={onChanged} />
@@ -31,12 +33,26 @@ export default function PlayerPage({ me, onLogout, onChanged, onDeleted }: { me:
         <div className="stack">
           <Blocks />
           <Devices />
+          <Planning me={me} onChanged={onChanged} />
+          <FeedbackSound />
+          <Calling />
           <Password />
           <Data onDeleted={onDeleted} />
         </div>
       </div>
     </>
   );
+}
+
+function FeedbackSound() {
+  const [enabled, setEnabled] = useState(questSoundEnabled);
+  return <Section id="feedback-sound" title="Completion feedback">
+    <label><input type="checkbox" checked={enabled} onChange={(e) => {
+      const next = e.target.checked;
+      try { localStorage.setItem(QUEST_SOUND_KEY, next ? "on" : "off"); setEnabled(next); } catch { /* storage blocked */ }
+    }} /> Play a short sound when a quest is cleared</label>
+    <p className="tiny dim">Saved on this device. No sound for setup or an uncleared attempt.</p>
+  </Section>;
 }
 
 function Profile({ me, onChanged }: { me: Me; onChanged: () => Promise<void> }) {
@@ -179,6 +195,25 @@ function Devices() {
   );
 }
 
+/** Settings for planning data (ACTIVATION_CORRECTION_2026-11-10, "Consent and data-use behavior"). */
+function Planning({ me, onChanged }: { me: Me; onChanged: () => Promise<void> }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const set = async (on: boolean) => {
+    setBusy(true);
+    try { await api("/me", { method: "PATCH", body: { planner_uses_profile: on, planning_notice_seen: true } }); await onChanged(); toast(on ? "The AI Director can use your answers." : "Routes will be drafted from your answers without AI."); }
+    catch (e) { toast(issues(e), true); } finally { setBusy(false); }
+  };
+  return (
+    <Section id="planning" title="Planning data">
+      <label className="check small"><input type="checkbox" checked={me.planner_uses_profile} disabled={busy} onChange={(e) => set(e.target.checked)} />
+        <span>Let the AI Director use my profile answers (like my Career outcome, note and the skills from my CV) to draft and revise routes.</span></label>
+      <p className="tiny dim" style={{ margin: 0 }}>Off: routes are drafted by the app's own rules instead. Health details and CV text are never sent to it.
+        A CV can be removed from the Career Scan at any time.</p>
+    </Section>
+  );
+}
+
 function Password() {
   const toast = useToast();
   const [cur, setCur] = useState(""); const [next, setNext] = useState("");
@@ -190,9 +225,9 @@ function Password() {
     <Section id="security" title="Password">
       <div className="grid2">
         <div className="field"><label htmlFor="pwc">Current password</label><input id="pwc" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></div>
-        <div className="field"><label htmlFor="pwn">New password</label><input id="pwn" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /><span className="hint">At least 10 characters.</span></div>
+        <div className="field"><label htmlFor="pwn">New password</label><input id="pwn" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /><span className="hint">At least 8 characters.</span></div>
       </div>
-      <div><button type="button" className="btn" disabled={!cur || next.length < 10} onClick={save}>Change password</button></div>
+      <div><button type="button" className="btn" disabled={!cur || next.length < 8} onClick={save}>Change password</button></div>
     </Section>
   );
 }

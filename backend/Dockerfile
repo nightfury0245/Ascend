@@ -20,3 +20,15 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=4).status == 200 else 1)"
 # Migrations are idempotent; running them on every start keeps updates to a single `docker compose up -d --build`.
 CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*' --no-server-header"]
+
+# Run integration tests on OLE against a dedicated database; the final runtime stays small.
+FROM base AS test
+USER root
+RUN pip install pytest pytest-cov
+COPY tests ./tests
+COPY tools ./tools
+USER player
+ENV ENVIRONMENT=test
+CMD ["python", "-m", "pytest", "-q"]
+
+FROM base AS runtime

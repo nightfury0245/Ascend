@@ -162,7 +162,8 @@ def recompute(db: Session, player: m.Player, day: date, attributes: set[str] | N
             m.Skill.archived_at.is_(None), m.Skill.is_private.is_(False)))
         dev = pg.development_score([SkillState(s) for s in states], len(ATTRIBUTES[AttributeKey(key)].skills))
         last = db.scalar(select(func.max(m.Evidence.local_date)).join(m.Skill, m.Skill.id == m.Evidence.skill_id).where(
-            m.Evidence.player_id == player.id, m.Skill.attribute == key, m.Skill.is_private.is_(False)))
+            m.Evidence.player_id == player.id, m.Evidence.verified.is_(True), m.Skill.attribute == key,
+            m.Skill.is_private.is_(False)))
         lvl = pg.attribute_level(xp, cfg)
         ap = db.get(m.AttributeProgress, (player.id, key)) or m.AttributeProgress(player_id=player.id, attribute=key)
         before = {"level": ap.level or 1, "development": ap.development_score or 0}

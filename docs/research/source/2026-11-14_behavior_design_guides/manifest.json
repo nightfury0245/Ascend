@@ -1,0 +1,25 @@
+{
+  "import_date": "2026-11-14",
+  "timezone": "Asia/Kolkata",
+  "archive_sha256": "c0fea340aee8177902b06094543c4b7378f7c2a2df3fdc6682d5020464dbf8e9",
+  "sources": [
+    {
+      "filename": "01_BCT_Taxonomy_93_Techniques_Ascend_Study_Guide.pdf",
+      "sha256": "47af904b5c2f41c0391e83cc725caa172e6264b924442291b9b855fd239c218f",
+      "pages": 14,
+      "markdown": "01_BCT_Taxonomy_93_Techniques_Ascend_Study_Guide.md"
+    },
+    {
+      "filename": "Ascend_Octalysis_Study_Guide.pdf",
+      "sha256": "31a26bc1923d49de4d2cd828cef1609485d0e6362a31a6935c203b3d00a11786",
+      "pages": 9,
+      "markdown": "Ascend_Octalysis_Study_Guide.md"
+    },
+    {
+      "filename": "Ascend_Implementation_Intentions_Study_Guide.pdf",
+      "sha256": "bbd1c4b05f883a589ffc5e33e230f93642eb03d754cc892621772164bd5b4f46",
+      "pages": 10,
+      "markdown": "Ascend_Implementation_Intentions_Study_Guide.md"
+    }
+  ]
+}

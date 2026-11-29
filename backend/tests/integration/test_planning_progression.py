@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import func, select
 
+from app.core.timeutil import local_date
 from app.db import models as m
 from app.services import planning, progression, quests
 
@@ -77,7 +78,7 @@ def test_checkin_modes(client):
     assert {"plan_minimum", "plan_rest"} <= {e["code"] for e in log}
 
 
-def test_replanning_keeps_done_quests_and_daily_clear(client, db_factory):
+def test_replanning_keeps_done_quests_and_daily_clear(client, db_factory, planning_morning):
     h = _ready(client)
     q1 = make_quest(client, h, title="One", estimated_minutes=30, minimum_minutes=15)
     q2 = make_quest(client, h, title="Two", estimated_minutes=30, minimum_minutes=15)
@@ -247,7 +248,7 @@ def test_history_reflection_insights(client, db_factory):
     with db_factory() as db:
         p = _player(db)
         ap = db.get(m.AttributeProgress, (p.id, "relationships"))
-        ap.last_evidence_date = date.today() - timedelta(days=20)
+        ap.last_evidence_date = local_date(p.timezone) - timedelta(days=20)   # the player's day, not the server's
         db.commit()
     found = client.get(f"{API}/insights", headers=h).json()
     neglect = [i for i in found if i["code"] == "neglected_attribute"]

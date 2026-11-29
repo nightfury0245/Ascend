@@ -1,7 +1,7 @@
 # Interaction telemetry contract
 
 **Data ID:** `DATA-UX-001`
-**Status:** draft; not implemented; 2026-11-10
+**Status:** contract remains a privacy/release draft; named event storage, state validation, owner-scoped observed rollups and adaptive-support audit are implemented locally as of 2026-11-14. See [current implementation](../implementation/ADAPTIVE_SUPPORT_2026-11-14.md). Gaze, emotional state and total attention are not inferred.
 **Purpose:** create a privacy-bounded, deterministic record of what a player was shown, chose, started, completed or abandoned during the first-session activation journey.
 
 ## Why this is a separate contract
@@ -60,6 +60,20 @@ The server appends the event and records its resulting activation state in the s
 | `reward.receipt_viewed` | reward/quest ref | Reward receipt was presented. | The player understood it. |
 | `activation.exited` | stage, structured exit reason | The tutorial was exited. | Dissatisfaction unless the player selected that reason. |
 | `ui.error_presented` | error code, screen | A known product error was shown. | The root cause without system diagnostics. |
+
+## Setup is not engagement (implemented 2026-11-11)
+
+Per [ACTIVATION_CORRECTION_2026-11-10](../vision/ACTIVATION_CORRECTION_2026-11-10.md), every stored event carries an `event_class`:
+
+| Class | Events | May count as engagement? |
+|---|---|---|
+| `journey` | `activation.*` | No. Delivery and choices only. |
+| `setup` | `setup.scan_opened`, `setup.scan_skipped`, `setup.cv_added`, `setup.cv_removed`, `setup.route_drafted`, `setup.route_accepted`, `setup.notice_dismissed` | **Never.** Preparation, not a real-world action. |
+| `attempt` | `quest.opened`, `quest.started`, `quest.outcome_recorded` | Only `quest.outcome_recorded` with an accepted outcome. A start is not evidence. |
+| `reward` | `reward.receipt_viewed` | No. |
+| `ui` | `ui.error_presented` | No. |
+
+Setup events other than `setup.scan_opened` are recorded by the server (a per-player server session), so their inputs are facts, not client claims. `setup.route_drafted` stores only `lane`, `route_source` (`ai`/`rules`), `outcome`, `has_cv` and `has_note`, never the note, CV or route text. Setup events never move the activation stage.
 
 ## Deterministic activation state machine
 

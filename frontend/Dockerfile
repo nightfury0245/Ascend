@@ -4,7 +4,10 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+ARG APP_BASE=/
+ARG CSRF_COOKIE_NAME=ps_csrf
+ENV VITE_CSRF_COOKIE_NAME=${CSRF_COOKIE_NAME}
+RUN npm run build -- --base=${APP_BASE}
 
 FROM nginx:1.27-alpine
 COPY --from=build /src/dist /usr/share/nginx/html

@@ -17,7 +17,8 @@ router = APIRouter(tags=["player"])
 
 def _me(p: Player) -> dict:
     return {"id": str(p.id), "email": p.email, "display_name": p.display_name, "timezone": p.timezone, "title": p.title,
-            "onboarded": p.onboarding_completed_at is not None}
+            "onboarded": p.onboarding_completed_at is not None, "planner_uses_profile": p.planner_uses_profile,
+            "planning_notice_pending": p.planning_notice_seen_at is None}
 
 
 @router.get("/me")
@@ -27,7 +28,8 @@ def me(player: Player = Depends(full_player)):
 
 @router.patch("/me")
 def patch_me(body: ProfilePatch, player: Player = Depends(full_player), db: Session = Depends(get_db, scope="function")):
-    svc.update_profile(db, player, body.display_name, body.timezone, body.title)
+    svc.update_profile(db, player, body.display_name, body.timezone, body.title,
+                       planner_uses_profile=body.planner_uses_profile, notice_seen=bool(body.planning_notice_seen))
     return _me(player)
 
 

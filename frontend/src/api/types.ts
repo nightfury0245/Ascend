@@ -3,6 +3,8 @@ export type Priority = "focus" | "grow" | "maintain" | "dormant";
 export const ATTR_ORDER: AttrKey[] = ["money", "career", "relationships", "workout", "health"];
 
 export interface Quest {
+  actual_minutes?: number | null;   // logged in the debrief, once done
+  xp_correction?: { amount: number; reason: string } | null;   // an auditable reversal of an award given in error
   id: string; kind: "main" | "daily" | "side" | "challenge" | "exploration"; is_trial: boolean;
   title: string; description: string | null; expected_outcome: string | null; completion_criteria: string[];
   attribute: AttrKey; skill_id: string | null; skill_name: string | null; goal_id: string | null; goal_title: string | null;
@@ -68,9 +70,29 @@ export interface Status {
   system_messages: { tone: string; title: string; text: string; code: string; attribute: AttrKey | null; key: string; recommendation: string }[];
   next_unlock: (NextRule & { skill: string; skill_id: string; attribute: AttrKey }) | null;
   recent_changes: LogEntry[];
+  activation: Activation | null;
+  scans: ScanCta[];
+  planning_notice: boolean;   // the one-time planning-data notice is still to be shown
+}
+
+/** A Status card that opens a scan ("Scan your Career", "Scan your Body"). */
+export interface ScanCta { lane: "career" | "workout"; status: "new" | "draft" | "completed" | "skipped"; focus?: boolean; title: string; promise: string }
+
+export interface Mission {
+  lane: AttrKey; lane_name: string; title: string; description: string; why: string; minutes: number; minimum_minutes: number;
+  completion: string; criteria: string[]; fallback: string;
+}
+
+/** Act I first-session rail (null once Act I is finished or exited). */
+export interface Activation {
+  stage: string; journey_version: string; lane_note: string; focus_lanes: AttrKey[];
+  scan: ScanCta | null;   // the lead Focus lane is unscanned: its scan is the first step, not a setup quest
+  mission: Mission | null; alternatives: Mission[]; quest: Quest | null; next_mission: Mission | null; next_note: string;
 }
 
 export interface ProgressResult {
+  activation_mission?: boolean;
+  next_quest?: Quest | null;
   quest: Quest; xp: { amount: number; lines: [string, string][] }; bonuses: { kind: string; amount: number }[];
   evidence: { skill: string; skill_id: string; kind: string } | null;
   skill_changes: { skill_id: string; skill: string; attribute: AttrKey; from: string; to: string; proof: string }[];
@@ -80,7 +102,16 @@ export interface ProgressResult {
   adaptations: { code: string; message: string }[]; daily_clear: boolean;
 }
 
-export interface Me { id: string; email: string; display_name: string; timezone: string; title: string; onboarded: boolean }
+export interface QuestSupport {
+  occurrence_id: string; observed_at: string; version: string; context_hash: string;
+  action: string; reason: string; minutes: number; steps: string[]; completion_check: string;
+  explicit_history_used: number; awards_xp: false;
+}
+
+export interface Me {
+  id: string; email: string; display_name: string; timezone: string; title: string; onboarded: boolean;
+  planner_uses_profile: boolean; planning_notice_pending: boolean;
+}
 
 export interface Catalogue {
   attributes: { key: AttrKey; name: string; epithet: string; color: string; glyph: string; hostable_in: string[];

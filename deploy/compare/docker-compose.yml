@@ -1,0 +1,87 @@
+name: ascend-compare
+
+x-backend: &backend
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 384m
+  extra_hosts: ["host.docker.internal:host-gateway"]
+
+x-app-env: &app-env
+  ENVIRONMENT: production
+  COOKIE_SECURE: "false"
+  ALLOW_REGISTRATION: "false"
+  DEFAULT_TIMEZONE: Asia/Kolkata
+  AI_ENABLED: "true"
+  AI_BASE_URL: http://host.docker.internal:18090/v1
+  AI_MODEL: qwen3.8-flash-next-iq3_s
+  AI_DISABLE_THINKING: "true"
+  AI_REASONING_BUDGET_TOKENS: "0"
+  VOICE_LIVE_ENABLED: "false"
+  VOICE_NUMBER_VERIFIED: "false"
+  COMPARE_DEMO_PASSWORD: ${COMPARE_DEMO_PASSWORD:?Private demo configuration required}
+
+services:
+  db_a:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: {POSTGRES_USER: player, POSTGRES_DB: player, POSTGRES_PASSWORD: "${DB_A_PASSWORD}"}
+    volumes: ["a_pgdata:/var/lib/postgresql/data"]
+    networks: [a]
+    mem_limit: 256m
+    healthcheck: {test: [CMD-SHELL, "pg_isready -U player -d player"], interval: 5s, timeout: 3s, retries: 12}
+  db_b:
+    profiles: [archived-b]
+    image: postgres:16-alpine
+    restart: "no"
+    environment: {POSTGRES_USER: player, POSTGRES_DB: player, POSTGRES_PASSWORD: "${DB_B_PASSWORD}"}
+    volumes: ["b_pgdata:/var/lib/postgresql/data"]
+    networks: [b]
+    mem_limit: 256m
+    healthcheck: {test: [CMD-SHELL, "pg_isready -U player -d player"], interval: 5s, timeout: 3s, retries: 12}
+  backend_a:
+    <<: *backend
+    image: ascend-a-backend:20261115
+    depends_on: {db_a: {condition: service_healthy}}
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgresql+psycopg://player@db_a:5432/player
+      DATABASE_PASSWORD: ${DB_A_PASSWORD}
+      JWT_SECRET: ${JWT_A_SECRET}
+      ALLOW_REGISTRATION: "true"
+      AUDIO_WORKER_URL: http://host.docker.internal:18091
+      AUDIO_WORKER_KEY: ${AUDIO_WORKER_KEY:-}
+    networks: {a: {aliases: [backend]}}
+  backend_b:
+    profiles: [archived-b]
+    restart: "no"
+    <<: *backend
+    image: ascend-compare-new-backend:20261114
+    depends_on: {db_b: {condition: service_healthy}}
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgresql+psycopg://player@db_b:5432/player
+      DATABASE_PASSWORD: ${DB_B_PASSWORD}
+      JWT_SECRET: ${JWT_B_SECRET}
+    networks: {b: {aliases: [backend]}}
+  web_a:
+    image: ascend-a-web:20261115
+    restart: unless-stopped
+    depends_on: {backend_a: {condition: service_healthy}}
+    ports: ["127.0.0.1:8082:80", "127.0.0.1:8083:81"] # old B URL redirects to A, without a B runtime
+    volumes: ["./nginx-a.conf:/etc/nginx/conf.d/default.conf:ro", "./preview/a:/preview:ro"]
+    networks: [a]
+    mem_limit: 64m
+  web_b:
+    profiles: [archived-b]
+    image: ascend-compare-new-web:20261114
+    restart: "no"
+    depends_on: {backend_b: {condition: service_healthy}}
+    ports: ["127.0.0.1:8083:80"]
+    volumes: ["./nginx-b.conf:/etc/nginx/conf.d/default.conf:ro", "./preview/b:/preview:ro"]
+    networks: [b]
+    mem_limit: 64m
+
+volumes: {a_pgdata: {}, b_pgdata: {}}
+networks: {a: {}, b: {}}

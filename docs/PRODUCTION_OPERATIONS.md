@@ -1,5 +1,9 @@
 # Production Host Record — Alpha
 
+**Public deployment,2026-11-16:** [new /play alongside preserved root](operations/PUBLIC_SIDE_BY_SIDE.md), [host map](operations/INFRASTRUCTURE.md). Alpha's old nginx now forwards only `/play/` through a new frontend to OLE's mTLS API18443. Original root/API/backend/DB stay in place; nginx was gracefully reloaded, original container IDs/start times and root HTML preserved. Old Compose only gained the frontend-edge network attachment. Cloudflare/Caddy/tunnel/DNS are unchanged; no legacy DB cutover or retirement is authorized by this additive release.
+
+**Access/network update, 2026-11-16:** operator explicitly authorized cable internet and sudo SSH. [Current direct-access runbook](operations/LINUX_LAN_TESTER_HOST.md) records the dedicated ascendops key, desktop source restrictions, wired192.168.137.2 address, DNS/HTTPS/reconnect checks and revocation. The older no-key boundary below is historical. Existing Alpha app/DB were not redeployed; current Ascend web binds loopback8083 and its readiness returned HTTP200 JSON;8080 is File Browser. Public tester hosting still needs its audit/backup/release work.
+
 This document separates the live production host from OLE. OLE is the private Docker/test host; **Alpha** is the currently identified production machine.
 
 ## Observed from the operator login transcript

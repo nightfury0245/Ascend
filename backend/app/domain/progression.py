@@ -73,7 +73,6 @@ class QuestAwardInput:
     difficulty: int                    # 1..5
     estimated_minutes: int
     outcome: QuestOutcome
-    was_started: bool                  # honest-attempt XP needs a started quest
     help: HelpLevel | None = None      # None when "help" doesn't apply to the quest
     skill_verified_state: SkillState = SkillState.UNDISCOVERED
     same_skill_completions_today: int = 0   # completions of this skill earlier the same local day
@@ -100,9 +99,8 @@ def quest_xp(inp: QuestAwardInput, cfg: ProgressionConfig) -> XPAward:
     lines: list[tuple[str, str]] = []
 
     if inp.outcome == QuestOutcome.NOT_CLEARED:
-        amount = cfg.honest_attempt_xp if inp.was_started else 0
-        lines.append(("Recorded honestly" if amount else "Not started, not cleared", str(amount)))
-        return XPAward(amount, key, tuple(lines + [("Total", f"+{amount} XP")]))
+        # A started timer is not evidence: only real progress earns XP (ACTIVATION_CORRECTION_2026-11-10, rule 3)
+        return XPAward(0, key, (("Not cleared: recorded honestly, no XP", "0"), ("Total", "+0 XP")))
 
     if inp.estimated_minutes < cfg.min_estimate_for_formula:
         amount = round(cfg.tiny_quest_xp * cfg.outcome_multiplier[inp.outcome.value])

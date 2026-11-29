@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, issues } from "../api/client";
 import { useRefreshAll, useStatus } from "../api/hooks";
-import type { Plan, PlanItem, Status } from "../api/types";
+import type { Plan, PlanItem, ScanCta, Status } from "../api/types";
+import { ActivationRail, ScanCard } from "../components/ActivationRail";
 import { QuestRow } from "../components/QuestRow";
+import { DailyPracticeCard } from "./Practice";
 import { useQuestFlow } from "../flows/QuestFlow";
 import { ATTR, Bar, Glyph, Radar, Seg, Typewriter, Win, acStyle, fmtDate, fmtTime, todayLocal, useToast } from "../components/ui";
 
@@ -11,6 +13,7 @@ export const MODE_LABEL: Record<string, string> = { normal: "Normal day", low_en
 const ROLE_LABEL: Record<string, string> = { core: "Core", optional: "If you have time", minimum_option: "Minimum options", exploration: "Exploration" };
 
 function greeting(s: Status): string {
+  if (s.activation) return s.activation.quest?.status === "done" ? "[System] Act I cleared. What comes next is your call." : `[System] Welcome, ${s.player.name}. One small real step to begin.`;
   const p = s.today;
   const core = p.items.filter((i) => i.role === "core");
   const left = core.filter((i) => !["done", "skipped", "cancelled"].includes(i.quest.status)).length;
@@ -26,29 +29,33 @@ export default function StatusPage() {
   if (status.isLoading) return <div className="loading">[System] Loading status…</div>;
   if (status.error || !status.data) return <div className="banner warn" role="alert">{issues(status.error)} <button className="btn sm" onClick={() => status.refetch()}>Retry</button></div>;
   const s = status.data;
+  // one scan card at a time: the first unscanned Focus lane (a second lane appears once the first route exists)
+  const nextScan = (s.scans ?? []).find((x) => x.focus && (x.status === "new" || x.status === "draft")) ?? null;
   return (
     <>
       <div className="topbar">
         <span className="daystamp">{new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }).toUpperCase()}</span>
         <Typewriter text={greeting(s)} />
       </div>
-      <div className="mstrip" aria-label="Player summary">
+      {!s.activation && <div className="mstrip" aria-label="Player summary">
         <div className="lvl" style={{ width: 48, height: 48 }}><small>LV</small><b style={{ fontSize: 20 }}>{s.player.level}</b></div>
         <div style={{ flex: 1 }}><div className="row" style={{ justifyContent: "space-between" }}><b>{s.player.name}</b><span className="rank" style={{ fontSize: 15 }}>{s.player.rank}</span></div>
           <Bar fraction={s.player.xp.into_level / Math.max(1, s.player.xp.for_next)} /></div>
-      </div>
-      {s.north_star && (
+      </div>}
+      {s.north_star && !s.activation?.scan && (
         <Link className="northstar" to="/player#north-star" aria-label="North Star. Edit in Player">
           <span className="l">North Star</span><span className="t">{s.north_star.statement}</span>
           <span className="v">{s.north_star.values.map((v) => <span key={v}>{v}</span>)}</span>
         </Link>
       )}
-      <div className="grid-status">
+      <div className={s.activation?.scan ? "activation-scan-home" : `grid-status${s.activation ? " activation-home" : ""}`}>
+        {s.activation && <PlayerWindow s={s} nextScan={s.activation.scan ?? nextScan} />}
         <div className="stack">
-          <ActiveBanner s={s} />
-          <Notices s={s} />
-          <Today plan={s.today} />
-          {s.recent_changes.length > 0 && (
+          {s.planning_notice && <PlanningNotice />}
+          {s.activation ? <ActivationRail a={s.activation} nextScan={nextScan} scanOnHome /> : <><ActiveBanner s={s} /><Notices s={s} /></>}
+          {!s.activation?.scan && <Today plan={s.today} />}
+          <DailyPracticeCard />
+          {!s.activation && s.recent_changes.length > 0 && (
             <Win title="What changed" aside={<Link to="/chronicle/log">System log</Link>}>
               <div className="winbody tight log">
                 {s.recent_changes.map((l) => (
@@ -61,8 +68,8 @@ export default function StatusPage() {
             </Win>
           )}
         </div>
-        <div className="stack">
-          <PlayerWindow s={s} />
+        {!s.activation && <div className="stack">
+          <PlayerWindow s={s} nextScan={nextScan} />
           {s.recent_achievements.length > 0 && (
             <Win title="Achievements" aside={<Link to="/chronicle/achievements">All</Link>}>
               <div className="winbody tight stack" style={{ gap: 8 }}>
@@ -70,7 +77,7 @@ export default function StatusPage() {
               </div>
             </Win>
           )}
-        </div>
+        </div>}
       </div>
     </>
   );
@@ -84,6 +91,26 @@ function ActiveBanner({ s }: { s: Status }) {
     <div className="banner row" style={acStyle(q.attribute)}>
       <span><b>{q.status === "paused" ? "Paused" : "In progress"}:</b> {q.title}</span><span className="spacer" />
       <button type="button" className="btn primary sm" onClick={() => flow.focus(q)}>{q.status === "paused" ? "Resume" : "Open"}</button>
+    </div>
+  );
+}
+
+/** One account-level notice about planning data; sensitive sources (CV, health) get their own notice where supplied. */
+function PlanningNotice() {
+  const refresh = useRefreshAll();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const dismiss = async () => {
+    setBusy(true);
+    try { await api("/me", { method: "PATCH", body: { planning_notice_seen: true } }); refresh(); }
+    catch (e) { toast(issues(e), true); } finally { setBusy(false); }
+  };
+  return (
+    <div className="banner" role="region" aria-label="How your answers are used">
+      <b>How your answers are used.</b> The answers you give here (like what you want from your career) build and revise
+      your routes, with help from the AI Director. Structured Workout answers are not sent to it; keep health details out of Career notes. You can turn AI use off in
+      <Link to="/player#planning"> Settings</Link>.
+      <div className="row" style={{ marginTop: 8 }}><button type="button" className="btn sm" disabled={busy} onClick={dismiss}>Got it</button></div>
     </div>
   );
 }
@@ -132,7 +159,7 @@ function Today({ plan }: { plan: Plan }) {
   };
   const groups: Record<string, PlanItem[]> = {};
   plan.items.forEach((i) => { (groups[i.role] ??= []).push(i); });
-  const doneMin = plan.items.filter((i) => i.quest.status === "done").reduce((a, i) => a + i.minutes, 0);
+  const doneMin = plan.items.filter((i) => i.quest.status === "done").reduce((a, i) => a + (i.quest.actual_minutes ?? i.minutes), 0);
   const coreMin = (groups.core ?? []).filter((i) => i.quest.status !== "done").reduce((a, i) => a + i.minutes, 0);
   const optMin = (groups.optional ?? []).filter((i) => i.quest.status !== "done").reduce((a, i) => a + i.minutes, 0);
   const budget = Math.max(1, plan.budget_minutes, doneMin + coreMin + optMin);
@@ -190,9 +217,10 @@ function Today({ plan }: { plan: Plan }) {
   );
 }
 
-function PlayerWindow({ s }: { s: Status }) {
+function PlayerWindow({ s, nextScan }: { s: Status; nextScan: ScanCta | null }) {
   const nav = useNavigate();
   const p = s.player;
+  const focusLane = s.activation ? (s.activation.quest?.attribute ?? s.activation.scan?.lane ?? s.activation.mission?.lane ?? null) : null;
   return (
     <Win title="Player" aside={<Link to="/attributes">Attributes</Link>}>
       <div className="winbody stack">
@@ -205,7 +233,10 @@ function PlayerWindow({ s }: { s: Status }) {
             <div className="tiny faint num" style={{ marginTop: 4 }}>{p.xp.into_level} / {p.xp.for_next} XP to level {p.level + 1}</div>
           </div>
         </div>
-        <Radar data={s.radar} onSelect={(k) => nav(`/attributes/${k}`)} />
+        <Radar data={s.radar} onSelect={(k) => nav(`/attributes/${k}`)} highlight={focusLane} />
+        {s.activation && focusLane && <p className="tiny dim" style={{ margin: 0 }}>
+          {s.activation.quest || s.activation.mission && !s.activation.scan ? "Your first mission builds" : "Your first step opens"} <b>{ATTR[focusLane].name}</b>. {s.activation.lane_note}</p>}
+        {nextScan && <ScanCard s={nextScan} screen="status" />}
         <div className="alist">
           {s.attributes.map((a) => (
             <Link key={a.key} className="arow" to={`/attributes/${a.key}`} style={acStyle(a.key)}>

@@ -38,9 +38,16 @@ def test_goal_proposal_respects_the_configured_output_cap(monkeypatch):
     )
 
     assert result["source"] == "ai"
-    assert seen["max_tokens"] == 256
+    # the answer keeps its 256 after a capped thinking budget, so thinking can't eat the whole reply
+    assert seen["reasoning_budget_tokens"] == 384
+    assert seen["max_tokens"] == 256 + 384
     assert seen["temperature"] == 0
     assert "milestones[<=3]" in seen["messages"][0]["content"]
     assert "first_quests[<=2]" in seen["messages"][0]["content"]
     assert "communication is career" in seen["messages"][0]["content"]
     assert db.rows[0].tokens_out == 2
+
+
+def test_no_thinking_budget_sends_only_max_tokens():
+    s = Settings(ai_max_tokens=256, ai_reasoning_budget_tokens=0)
+    assert gateway._limits(s, 256) == {"max_tokens": 256}

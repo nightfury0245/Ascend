@@ -13,6 +13,8 @@ from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Date, DateTime, Fo
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from app.domain.activation import ALL_STAGES, CTAS, EVENT_CLASSES, EVENTS, REASONS, RESULTS, SCREENS, SUBJECTS
+
 
 class Base(DeclarativeBase):
     pass
@@ -48,8 +50,16 @@ class Player(Base):
     last_rollover_date: Mapped[date | None] = mapped_column(Date)
     capacity_delta_date: Mapped[date | None] = mapped_column(Date)
     capacity_delta_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    # Act I first-session journey (app/domain/activation.py)
+    activation_stage: Mapped[str] = mapped_column(String(24), nullable=False, server_default="initialized")
+    activation_quest_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("quests.id", ondelete="SET NULL", use_alter=True))
+    # Planning data: approved profile answers feed the AI Director unless the player turns it off in Settings.
+    # The one-time notice is account-level; sensitive sources (CV, health) still get their own notice where supplied.
+    planner_uses_profile: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    planning_notice_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = CREATED()
     updated_at: Mapped[datetime] = UPDATED()
+    __table_args__ = (_enum("activation_stage", list(ALL_STAGES)),)
 
 
 class Device(Base):
@@ -312,6 +322,8 @@ class QuestFeedback(Base):
     actual_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     feel: Mapped[str] = mapped_column(String(10), nullable=False)
     engagement: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    feel_explicit: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    engagement_explicit: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     help: Mapped[str | None] = mapped_column(String(8))
     blockers: Mapped[list[str]] = mapped_column(ARRAY(String(24)), nullable=False, server_default="{}")
     learning: Mapped[str | None] = mapped_column(Text)
@@ -381,7 +393,8 @@ class DailyReflection(Base):
 class XpLedger(Base):
     __tablename__ = "xp_ledger"
     __table_args__ = (UniqueConstraint("player_id", "idempotency_key", name="uq_xp_idempotency"),
-                      CheckConstraint("amount >= 0", name="ck_amount"),
+                      # negative only for an auditable reversal of an earlier award (services/corrections.py)
+                      CheckConstraint("amount >= 0 OR idempotency_key LIKE 'reversal:%'", name="ck_amount"),
                       Index("ix_xp_player_date", "player_id", "local_date"))
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     player_id: Mapped[uuid.UUID] = player_fk()
@@ -486,3 +499,197 @@ class AiRequest(Base):
     tokens_in: Mapped[int | None] = mapped_column(Integer)
     tokens_out: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = CREATED()
+
+
+class InteractionEvent(Base):
+    """Append-only first-session interaction ledger (docs/data/INTERACTION_TELEMETRY_CONTRACT.md).
+    Named product interactions only: no input values, free text, coordinates or replays."""
+    __tablename__ = "interaction_events"
+    __table_args__ = (_enum("event_name", list(EVENTS)), _enum("screen_id", list(SCREENS)), _enum("result", list(RESULTS)),
+                      _enum("event_class", list(EVENT_CLASSES)),
+                      CheckConstraint("cta_id IS NULL OR cta_id IN (%s)" % ",".join(f"'{c}'" for c in CTAS), name="ck_cta_id"),
+                      CheckConstraint("reason_code IS NULL OR reason_code IN (%s)" % ",".join(f"'{r}'" for r in REASONS), name="ck_reason_code"),
+                      CheckConstraint("subject_type IS NULL OR subject_type IN (%s)" % ",".join(f"'{t}'" for t in SUBJECTS), name="ck_subject_type"),
+                      UniqueConstraint("player_id", "session_id", "sequence", name="uq_interaction_sequence"),
+                      Index("ix_interactions_player_time", "player_id", "received_at"))
+    event_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    player_id: Mapped[uuid.UUID] = player_fk()
+    session_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    received_at: Mapped[datetime] = CREATED()
+    event_name: Mapped[str] = mapped_column(String(40), nullable=False)
+    event_class: Mapped[str] = mapped_column(String(10), nullable=False)   # setup is never counted as a quest attempt
+    screen_id: Mapped[str] = mapped_column(String(20), nullable=False)
+    journey_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    stage_before: Mapped[str] = mapped_column(String(24), nullable=False)
+    stage_after: Mapped[str] = mapped_column(String(24), nullable=False)
+    subject_type: Mapped[str | None] = mapped_column(String(12))
+    subject_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    cta_id: Mapped[str | None] = mapped_column(String(24))
+    result: Mapped[str] = mapped_column(String(12), nullable=False)
+    reason_code: Mapped[str | None] = mapped_column(String(24))
+    context: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    schema_version: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+
+
+class VoicePreference(Base):
+    __tablename__ = "voice_preferences"
+    player_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("players.id", ondelete="CASCADE"), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    destination_hash: Mapped[str | None] = mapped_column(String(64))
+    destination_last4: Mapped[str | None] = mapped_column(String(4))
+    updated_at: Mapped[datetime] = UPDATED()
+
+
+class PracticeSession(Base):
+    __tablename__ = "practice_sessions"
+    __table_args__ = (UniqueConstraint("player_id", "local_date", name="uq_practice_player_day"),
+                     CheckConstraint("xp_awarded >= 0 AND xp_awarded <= 10", name="ck_practice_xp"))
+    id: Mapped[uuid.UUID] = PK()
+    player_id: Mapped[uuid.UUID] = player_fk()
+    local_date: Mapped[date] = mapped_column(Date, nullable=False)
+    topic_key: Mapped[str] = mapped_column(String(24), nullable=False)
+    attribute: Mapped[str] = mapped_column(String(16), nullable=False)
+    goal_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("goals.id", ondelete="SET NULL"))
+    quest_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("quests.id", ondelete="SET NULL"))
+    context_title: Mapped[str] = mapped_column(String(160), nullable=False)
+    source: Mapped[str] = mapped_column(String(24), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    questions: Mapped[list] = mapped_column(JSONB, nullable=False)
+    answers: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    xp_awarded: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    created_at: Mapped[datetime] = CREATED()
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class QuestBuild(Base):
+    """A quest Strata builds for one player from their lane, style and answers. `content` keeps answer keys server-side."""
+    __tablename__ = "quest_builds"
+    __table_args__ = (_enum("lane", ATTRS), _enum("style", ["mission", "battle", "match", "flashcards"]),
+                      _enum("status", ["building", "ready", "failed", "accepted", "dismissed"]),
+                      CheckConstraint("feedback IS NULL OR feedback IN ('spot_on','too_easy','too_hard','not_for_me')", name="ck_feedback"),
+                      CheckConstraint("xp_awarded >= 0 AND xp_awarded <= 10", name="ck_build_xp"))
+    id: Mapped[uuid.UUID] = PK()
+    player_id: Mapped[uuid.UUID] = player_fk()
+    lane: Mapped[str] = mapped_column(String(16), nullable=False)
+    style: Mapped[str] = mapped_column(String(16), nullable=False)
+    answers: Mapped[list] = mapped_column(JSONB, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="building")
+    eta_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
+    content: Mapped[dict | None] = mapped_column(JSONB)
+    plays: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    xp_awarded: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    quest_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("quests.id", ondelete="SET NULL"))
+    feedback: Mapped[str | None] = mapped_column(String(16))
+    error: Mapped[str | None] = mapped_column(String(160))
+    created_at: Mapped[datetime] = CREATED()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+class InternetCall(Base):
+    __tablename__ = "internet_calls"
+    __table_args__ = (
+        _enum("status", ["ringing", "active", "ended", "declined", "missed"]),
+        Index("uq_internet_active_player", "player_id", unique=True,
+              postgresql_where=text("status IN ('ringing','active')")),
+    )
+    id: Mapped[uuid.UUID] = PK()
+    player_id: Mapped[uuid.UUID] = player_fk()
+    device_session: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    status: Mapped[str] = mapped_column(String(12), nullable=False)
+    turns: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    busy_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    events: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    created_at: Mapped[datetime] = CREATED()
+    updated_at: Mapped[datetime] = UPDATED()
+
+
+class VoiceCall(Base):
+    __tablename__ = "voice_calls"
+    __table_args__ = (
+        _enum("mode", ["preview", "live"]),
+        _enum("status", ["previewed", "prepared", "submitting", "queued", "ringing", "in_progress", "completed", "busy", "no_answer", "failed", "canceled", "unknown"]),
+        Index("ix_voice_player_time", "player_id", "created_at"),
+        Index("uq_voice_active_player", "player_id", unique=True, postgresql_where=text(
+            "mode='live' AND status IN ('prepared','submitting','queued','ringing','in_progress','unknown')")),
+    )
+    id: Mapped[uuid.UUID] = PK()
+    player_id: Mapped[uuid.UUID] = player_fk()
+    mode: Mapped[str] = mapped_column(String(10), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    destination_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    destination_last4: Mapped[str] = mapped_column(String(4), nullable=False)
+    script_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    script: Mapped[str] = mapped_column(Text, nullable=False)
+    provider_sid: Mapped[str | None] = mapped_column(String(34), unique=True)
+    events: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    created_at: Mapped[datetime] = CREATED()
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = UPDATED()
+
+
+class QuestActionPlan(Base):
+    """Private cue/first-step plan, separate from evidence and notification consent."""
+    __tablename__ = "quest_action_plans"
+    __table_args__ = (_enum("cue_key", ["open_quest", "after_breakfast", "after_work", "custom"]),)
+    quest_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("quests.id", ondelete="CASCADE"), primary_key=True)
+    player_id: Mapped[uuid.UUID] = player_fk()
+    revision: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, default=uuid.uuid4)
+    cue_key: Mapped[str] = mapped_column(String(24), nullable=False)
+    cue_text: Mapped[str] = mapped_column(String(120), nullable=False)
+    first_step: Mapped[str] = mapped_column(String(500), nullable=False)
+    quest_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    rehearsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = CREATED()
+    updated_at: Mapped[datetime] = UPDATED()
+
+
+class SupportDecision(Base):
+    """Replayable in-app support decisions; no private notes or raw model text."""
+    __tablename__ = "support_decisions"
+    __table_args__ = (Index("ix_support_player_time", "player_id", "created_at"),)
+    id: Mapped[uuid.UUID] = PK()
+    player_id: Mapped[uuid.UUID] = player_fk()
+    quest_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("quests.id", ondelete="CASCADE"), nullable=False)
+    created_at: Mapped[datetime] = CREATED()
+    policy_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    context_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    context: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    decision: Mapped[dict] = mapped_column(JSONB, nullable=False)
+
+
+class ScanDraft(Base):
+    """One Career/Workout scan per player: the tap-first draft, its revision and the accepted route's ids
+    (docs/data/DOMAIN_SCAN_CONTRACT.md). Only allow-listed catalogue keys are stored; the optional note stays private."""
+    __tablename__ = "scan_drafts"
+    __table_args__ = (_enum("lane", ["career", "workout"]), _enum("status", ["draft", "completed", "skipped"]),)
+    player_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("players.id", ondelete="CASCADE"), primary_key=True)
+    lane: Mapped[str] = mapped_column(String(12), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    catalogue_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    data: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    status: Mapped[str] = mapped_column(String(10), nullable=False, server_default="draft")
+    proposal: Mapped[dict | None] = mapped_column(JSONB)   # last candidate route shown; acceptance is checked against it
+    accepted: Mapped[dict | None] = mapped_column(JSONB)   # {goal_id, quest_ids, candidates}: what approval created
+    updated_at: Mapped[datetime] = UPDATED()
+
+
+class CareerSource(Base):
+    """A CV the player uploaded for their Career route (DATA-DOMAIN-SCANS-001, source ingest contract).
+    The file and its text are discarded after reading; only the derived skill list, its hash and provenance are kept."""
+    __tablename__ = "career_sources"
+    __table_args__ = (_enum("kind", ["resume_upload"]), _enum("purpose", ["career_route_draft"]))
+    id: Mapped[uuid.UUID] = PK()
+    player_id: Mapped[uuid.UUID] = player_fk()
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, server_default="resume_upload")
+    purpose: Mapped[str] = mapped_column(String(24), nullable=False, server_default="career_route_draft")
+    filename: Mapped[str] = mapped_column(String(120), nullable=False)
+    source_hash: Mapped[str] = mapped_column(String(64), nullable=False)       # sha256 of the uploaded bytes
+    skills: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    summary_version: Mapped[str] = mapped_column(String(24), nullable=False)
+    created_at: Mapped[datetime] = CREATED()
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))   # removal blocks further use

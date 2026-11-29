@@ -1,6 +1,8 @@
 # Architecture: Player System MVP
 
-Status: **Confirmed for MVP** (8 Nov 2026). Website-only client; backend designed for the future wall dashboard and iPhone app.
+**Current physical deployment:** [infrastructure map](operations/INFRASTRUCTURE.md) and [public /play release](operations/PUBLIC_SIDE_BY_SIDE.md),2026-11-16. New `/play/` uses Alpha→mTLS→OLE backend/data/speech→desktop Strata; original root site retains its Alpha stack/data. Existing Cloudflare tunnel/hostname unchanged. The one-laptop diagram and MVP assumptions below are the historical8Nov baseline; later topology/product/schema records supersede changed behavior.
+
+Historical status: **Confirmed for MVP** (8 Nov 2026). Website-only client; backend designed for the future wall dashboard and iPhone app.
 
 ## 1. Shape
 

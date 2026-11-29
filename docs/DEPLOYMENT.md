@@ -1,5 +1,7 @@
 # Deployment runbook
 
+**Current release boundary, 2026-11-14:** Alpha remains frozen. Adaptive support and migration `0006` were tested only locally; see [implementation/recovery notes](implementation/ADAPTIVE_SUPPORT_2026-11-14.md). `AI_DISABLE_THINKING=true` with `AI_REASONING_BUDGET_TOKENS=0` is the tested optional Strata/Qwen preset, not an automatically applied production setting. Review existing migration `0005` history and back up before any later release. No command below was executed against Alpha or OLE for this integration pass.
+
 Target: your **Linux server laptop**, running Docker, reached through the **Cloudflare Tunnel that already runs on the host** (`cloudflared`).
 
 ## Topology
@@ -89,6 +91,7 @@ AI_MODEL=qwen3.8-flash-next-iq3_s
 AI_API_KEY=<the Strata API key>
 AI_TIMEOUT_SECONDS=30
 AI_MAX_TOKENS=600
+AI_REASONING_BUDGET_TOKENS=384
 ```
 
 `host.docker.internal` is mapped only inside the backend container; it does not publish Strata or open a network port. Keep Strata bound to localhost with an API key. If Strata and the Player System are on different machines, do not expose port 8080 publicly: use an authenticated outbound bridge before enabling this integration.

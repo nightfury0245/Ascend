@@ -62,7 +62,6 @@ class ProgressionConfig:
     kind_multiplier: dict[str, float] = field(default_factory=lambda: {
         QuestKind.MAIN.value: 1.2, QuestKind.DAILY.value: 1.0, QuestKind.SIDE.value: 0.8,
         QuestKind.CHALLENGE.value: 1.3, QuestKind.EXPLORATION.value: 1.0})
-    honest_attempt_xp: int = 10          # recorded but not cleared (only if the quest was started)
     min_estimate_for_formula: int = 5    # quests estimated under this earn a flat tiny_quest_xp
     tiny_quest_xp: int = 5
     # Anti-farming
