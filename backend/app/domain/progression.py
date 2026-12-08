@@ -358,7 +358,7 @@ def compute_rank(trials_by_attribute: dict[AttributeKey, int], proofs: int, cfg:
 class PlayerStats:
     quests_cleared: int = 0
     daily_clears: int = 0
-    active_days_last_7: int = 0
+    longest_streak: int = 0
     skills_capable_or_above: int = 0
     attributes_with_evidence_last_7: int = 0
     trials_cleared: int = 0
@@ -378,8 +378,8 @@ class AchievementDef:
 ACHIEVEMENTS: tuple[AchievementDef, ...] = (
     AchievementDef("first_quest", "First Step", "Clear your first quest", None, lambda s: s.quests_cleared >= 1),
     AchievementDef("first_daily_clear", "First Light", "Clear every core quest in a day", None, lambda s: s.daily_clears >= 1),
-    AchievementDef("week_active", "Seven Suns", "Be active on 7 of the last 7 days", None,
-                   lambda s: s.active_days_last_7 >= 7),
+    AchievementDef("week_active", "Seven Suns", "Show up 7 days in a row", None,
+                   lambda s: s.longest_streak >= 7),
     AchievementDef("first_capable", "Proof of Skill", "Reach Capable in any skill", None, lambda s: s.skills_capable_or_above >= 1),
     AchievementDef("complete_human_week", "Complete Human", "Record evidence in all five lanes within a week", None,
                    lambda s: s.attributes_with_evidence_last_7 >= len(ATTRIBUTE_ORDER)),

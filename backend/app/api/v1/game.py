@@ -10,16 +10,16 @@ from sqlalchemy.orm import Session
 
 from app.ai.gateway import propose_goal
 from app.api.deps import Auth, current_auth, full_player, onboarded_player
-from app.api.schemas import (ActionPlanIn, AiGoalIn, CancelIn, CheckinIn, CompleteIn, EvidenceIn, GoalIn, GoalPatch, GoalStatusIn,
+from app.api.schemas import (ActionPlanIn, AiGoalIn, BreakIn, CancelIn, CheckinIn, CompleteIn, EvidenceIn, GoalIn, GoalPatch, GoalStatusIn,
                              InteractionIn, MilestoneIn, MissionIn, MilestonePatch, OrderIn, PriorityIn, QuestIn, QuestPatch, ReflectionIn,
-                             RescheduleIn, ScanAcceptIn, ScanCvIn, ScanDraftIn, SkillIn, SkillPatch, SkipIn, SupportIn)
+                             RescheduleIn, ScanAcceptIn, ScanCvIn, ScanDraftIn, SkillIn, SkillPatch, SkipIn, SupportIn, TomorrowIn)
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.core.timeutil import local_date, utcnow
 from app.db.models import Player
 from app.db.session import get_db
 from app.domain.enums import AttributeKey
-from app.services import action_plans, activation, goals, interaction_summary, planning, scans, players, progression, quests, skills, support, views
+from app.services import action_plans, activation, goals, interaction_summary, planning, scans, players, progression, quests, returning, skills, support, views
 from app.services.common import idempotent
 
 router = APIRouter(tags=["game"])
@@ -104,6 +104,11 @@ def order_goals(body: OrderIn, player: Player = Depends(onboarded_player), db: S
 @router.get("/goals/{goal_id}")
 def get_goal(goal_id: str, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
     return goals.get_goal(db, player, goal_id)
+
+
+@router.get("/goals/{goal_id}/recap")
+def goal_recap(goal_id: str, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return views.goal_recap(db, player, goal_id)
 
 
 @router.patch("/goals/{goal_id}")
@@ -354,6 +359,29 @@ def replan(player: Player = Depends(onboarded_player), db: Session = Depends(get
     return planning.plan_view(db, player, planning.generate(db, player, replan=True))
 
 
+@router.get("/plan/tomorrow")
+def plan_tomorrow(player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return planning.tomorrow(db, player)
+
+
+@router.put("/plan/tomorrow")
+def keep_tomorrow(body: TomorrowIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return planning.keep_for_tomorrow(db, player, body.ref)
+
+
+@router.put("/break", status_code=204)
+def start_break(body: BreakIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    returning.start_break(db, player, body.days)
+    planning.generate(db, player, replan=True)
+
+
+@router.delete("/break", status_code=204)
+def end_break(player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    if returning.on_break(db, player):
+        returning.end_break(db, player)
+        planning.generate(db, player, replan=True)
+
+
 @router.get("/plan/{day}")
 def plan_for(day: date, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
     plan = planning.plan_for(db, player, day)
@@ -379,6 +407,11 @@ def put_reflection(day: date, body: ReflectionIn, player: Player = Depends(onboa
     if day > local_date(player.timezone):
         raise ApiError(400, "invalid_date", "You can't reflect on a day that hasn't happened yet.")
     return views.save_reflection(db, player, day, body.wins, body.challenges, body.insight)
+
+
+@router.get("/reviews/week/{day}")
+def week_review(day: date, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return views.week_review(db, player, day)
 
 
 @router.get("/progress/history")

@@ -158,6 +158,9 @@ Stages move forward only and only on facts: `quest.started`/`quest.outcome_recor
 |---|---|---|
 | POST | `/checkin` | `{energy, focus_minutes?, mode?: "minimum" \| "rest"}` → regenerates today's plan |
 | GET | `/plan/today` · `/plan/{date}` | Plan with items, roles, times, reasons, notes, deferrals |
+| GET / PUT | `/plan/tomorrow` | Up to three options for tomorrow's first step (saves nothing) / keep one by `ref`; 409 if the options changed |
+| PUT / DELETE | `/break` | Take a break (`days`: 3, 7, 14, 28 or null) / come back |
+| GET | `/reviews/week/{date}` · `/goals/{id}/recap` | Weekly review / goal recap, from records only |
 | POST | `/plan/today/generate` | Re-plan now. Started and finished items stay where they are |
 | GET / PUT | `/capacity` | Weekday and weekend minutes, wake and sleep, preferred window |
 | GET / POST / PATCH / DELETE | `/protected-blocks` | Sleep, work, exercise, relationships, leisure… |

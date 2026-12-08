@@ -4,6 +4,7 @@ import { api, issues } from "../api/client";
 import { useRefreshAll, useStatus } from "../api/hooks";
 import type { Plan, PlanItem, ScanCta, Status } from "../api/types";
 import { ActivationRail, ScanCard } from "../components/ActivationRail";
+import { BreakBanner, StreakLine, TomorrowCard, WelcomeBack } from "../components/Returning";
 import { QuestRow } from "../components/QuestRow";
 import { DailyPracticeCard } from "./Practice";
 import { useQuestFlow } from "../flows/QuestFlow";
@@ -14,6 +15,8 @@ const ROLE_LABEL: Record<string, string> = { core: "Core", optional: "If you hav
 
 function greeting(s: Status): string {
   if (s.activation) return s.activation.quest?.status === "done" ? "[System] Act I cleared. What comes next is your call." : `[System] Welcome, ${s.player.name}. One small real step to begin.`;
+  if (s.break) return `[System] Enjoy your break, ${s.player.name}.`;
+  if (s.welcome_back) return `[System] Good to see you, ${s.player.name}.`;
   const p = s.today;
   const core = p.items.filter((i) => i.role === "core");
   const left = core.filter((i) => !["done", "skipped", "cancelled"].includes(i.quest.status)).length;
@@ -52,8 +55,9 @@ export default function StatusPage() {
         {s.activation && <PlayerWindow s={s} nextScan={s.activation.scan ?? nextScan} />}
         <div className="stack">
           {s.planning_notice && <PlanningNotice />}
-          {s.activation ? <ActivationRail a={s.activation} nextScan={nextScan} scanOnHome /> : <><ActiveBanner s={s} /><Notices s={s} /></>}
-          {!s.activation?.scan && <Today plan={s.today} />}
+          {s.activation ? <ActivationRail a={s.activation} nextScan={nextScan} scanOnHome /> : <>{s.break && <BreakBanner b={s.break} />}<StreakLine s={s.streak} /><ActiveBanner s={s} /><Notices s={s} /></>}
+          {s.welcome_back ? <WelcomeBack w={s.welcome_back} /> : !s.activation?.scan && !s.break && <Today plan={s.today} />}
+          {s.tomorrow_ready && <TomorrowCard />}
           <DailyPracticeCard />
           {!s.activation && s.recent_changes.length > 0 && (
             <Win title="What changed" aside={<Link to="/chronicle/log">System log</Link>}>
@@ -187,7 +191,7 @@ function Today({ plan }: { plan: Plan }) {
         )}
       </div>
       {plan.items.length === 0 && (
-        <div className="winbody"><p className="empty" style={{ margin: 0 }}>{plan.mode === "rest" ? "Nothing scheduled. Rest well; your streak of honesty matters more than a streak of days." : "Nothing planned yet."}</p></div>
+        <div className="winbody"><p className="empty" style={{ margin: 0 }}>{plan.mode === "rest" ? "Nothing scheduled. Rest well; rest days never break your streak." : "Nothing planned yet."}</p></div>
       )}
       {(["core", "minimum_option", "optional", "exploration"] as const).filter((r) => groups[r]?.length).map((r) => (
         <div key={r}>

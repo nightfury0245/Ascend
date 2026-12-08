@@ -119,6 +119,7 @@ class PlanRequest:
     north_star_values: frozenset[str] = frozenset()
     requested_mode: PlanMode | None = None     # Player chose MINIMUM or REST
     recovery_until: date | None = None         # an ongoing recovery protocol
+    break_days: frozenset[date] = frozenset()  # time off the Player chose: never counts as being away
 
 
 # ---------------------------------------------------------------- time windows
@@ -200,13 +201,15 @@ def _hosting_blocks(p: DayProfile, attribute: AttributeKey, cfg: PlanningConfig)
 
 # ---------------------------------------------------------------- recovery & capacity
 
-def detect_recovery(history: tuple[DayActivity, ...], today: date, cfg: PlanningConfig) -> tuple[bool, str]:
+def detect_recovery(history: tuple[DayActivity, ...], today: date, cfg: PlanningConfig,
+                    break_days: frozenset[date] = frozenset()) -> tuple[bool, str]:
     past = sorted((d for d in history if d.local_date < today), key=lambda d: d.local_date)
     active = [d for d in past if d.active]
     if active:
-        gap = (today - active[-1].local_date).days - 1
+        last = active[-1].local_date
+        gap = (today - last).days - 1 - sum(last < d < today for d in break_days)
         if gap >= cfg.recovery_gap_days:
-            return True, f"You've been away for {gap} days. Welcome back. Nothing piled up while you were gone."
+            return True, "Welcome back. Nothing piled up while you were gone."
     recent = [d for d in past if d.core_planned > 0][-cfg.low_completion_days:]
     if len(recent) == cfg.low_completion_days and all(
             d.core_cleared / d.core_planned < cfg.low_completion_threshold for d in recent):
@@ -309,7 +312,7 @@ def plan_day(req: PlanRequest, cfg: PlanningConfig | None = None) -> DailyPlan:
     if req.requested_mode == PlanMode.REST:
         return DailyPlan(today, PlanMode.REST, 0, 0, (), ("Rest day. Continuity is intact and nothing carries over.",), ())
 
-    recovering, why = detect_recovery(req.history, today, cfg)
+    recovering, why = detect_recovery(req.history, today, cfg, req.break_days)
     ongoing = req.recovery_until is not None and today <= req.recovery_until
     mode = PlanMode.NORMAL
     if recovering or ongoing:

@@ -11,6 +11,7 @@ from app.db import models as m
 from app.domain import jitai
 from app.domain.behavior_design import support_trace
 from app.services.common import owned
+from app.services.returning import on_break
 
 
 def task_card(q: m.Quest) -> jitai.TaskCard:
@@ -80,6 +81,7 @@ def request(db: Session, player: m.Player, quest_id: str, body: dict) -> dict:
     context = jitai.Context(task_id="current_quest", trigger=body["trigger"],
         available_minutes=min(body["available_minutes"], card.default_minutes) if body.get("budget_source") == "quest_estimate" else body["available_minutes"],
         energy="unknown",
+        snoozed=body["trigger"] not in ("stuck", "smaller", "completed") and on_break(db, player),  # asking for help still works
         prompts_today=sum(s.created_at.astimezone(ZoneInfo(player.timezone)).date() == today for s in prompts),
         minutes_since_prompt=max(0, int((now - latest_prompt.created_at).total_seconds() // 60)) if latest_prompt else None,
         missing_prerequisite=bool(rows and "missing_prerequisite" in rows[0].blockers),

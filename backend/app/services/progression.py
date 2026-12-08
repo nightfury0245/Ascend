@@ -23,6 +23,7 @@ from app.domain.catalogue import ATTRIBUTES
 from app.domain.config import PlanningConfig, ProgressionConfig
 from app.domain.enums import ATTRIBUTE_ORDER, AttributeKey, EvidenceKind, HelpLevel, QuestOutcome, SkillState
 from app.domain.errors import DuplicateAward
+from app.services import returning
 from app.services.common import emit, log_decision
 
 STATE_NAMES = [s.name.capitalize() for s in SkillState]
@@ -214,7 +215,7 @@ def player_stats(db: Session, player_id: uuid.UUID, day: date) -> pg.PlayerStats
     return pg.PlayerStats(
         quests_cleared=db.scalar(select(func.count()).select_from(Q).where(Q.player_id == player_id, Q.status == "done", Q.outcome == "cleared")) or 0,
         daily_clears=db.scalar(select(func.count()).select_from(m.XpLedger).where(m.XpLedger.player_id == player_id, m.XpLedger.idempotency_key.like("daily_clear:%"))) or 0,
-        active_days_last_7=db.scalar(select(func.count(distinct(F.local_date))).where(F.player_id == player_id, F.local_date >= week, F.local_date <= day)) or 0,
+        longest_streak=returning.streak(db, player_id, day)["longest"],
         skills_capable_or_above=db.scalar(select(func.count()).select_from(S).where(S.player_id == player_id, S.verified_state >= 4)) or 0,
         attributes_with_evidence_last_7=db.scalar(select(func.count(distinct(S.attribute))).select_from(E).join(S, S.id == E.skill_id).where(
             E.player_id == player_id, E.local_date >= week, E.local_date <= day, E.kind != "pattern")) or 0,

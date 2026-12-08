@@ -376,6 +376,27 @@ class DaySummary(Base):
     honest_not_cleared: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     planned_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     xp: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    rest: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))   # a planned rest day
+
+
+class Break(Base):
+    """Time off the Player chose. Both dates are inclusive; no end date means "until I'm back"."""
+    __tablename__ = "breaks"
+    __table_args__ = (CheckConstraint("ends_on IS NULL OR ends_on >= starts_on", name="ck_break_dates"),)
+    id: Mapped[uuid.UUID] = PK()
+    player_id: Mapped[uuid.UUID] = player_fk()
+    starts_on: Mapped[date] = mapped_column(Date, nullable=False)
+    ends_on: Mapped[date | None] = mapped_column(Date)
+    created_at: Mapped[datetime] = CREATED()
+
+
+class TomorrowPin(Base):
+    """The quest the Player kept for this day, the evening before."""
+    __tablename__ = "tomorrow_pins"
+    player_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("players.id", ondelete="CASCADE"), primary_key=True)
+    local_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    quest_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("quests.id", ondelete="CASCADE"), nullable=False)
+    created_at: Mapped[datetime] = CREATED()
 
 
 class DailyReflection(Base):

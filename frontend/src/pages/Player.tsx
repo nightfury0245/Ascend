@@ -2,11 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { api, issues } from "../api/client";
-import { keys, useAttributes, useBlocks, useCapacity, useRefreshAll } from "../api/hooks";
+import { keys, useAttributes, useBlocks, useCapacity, useRefreshAll, useStatus } from "../api/hooks";
 import type { Me, Priority } from "../api/types";
 import { BlockRow, type BlockDraft } from "../components/BlocksEditor";
 import { ATTR, Glyph, Seg, Win, acStyle, fmtDate, useToast } from "../components/ui";
 import { QUEST_SOUND_KEY, questSoundEnabled } from "../components/questSound";
+import { TakeBreak } from "../components/Returning";
 import { Calling } from "../components/Calling";
 
 const PRIOS: { value: Priority; label: string }[] = [{ value: "focus", label: "Focus" }, { value: "grow", label: "Grow" }, { value: "maintain", label: "Maintain" }, { value: "dormant", label: "Dormant" }];
@@ -29,6 +30,7 @@ export default function PlayerPage({ me, onLogout, onChanged, onDeleted }: { me:
           <NorthStar />
           <Priorities />
           <Capacity />
+          <BreakSettings />
         </div>
         <div className="stack">
           <Blocks />
@@ -42,6 +44,11 @@ export default function PlayerPage({ me, onLogout, onChanged, onDeleted }: { me:
       </div>
     </>
   );
+}
+
+function BreakSettings() {
+  const s = useStatus();
+  return <Section id="break" title="Take a break">{s.data ? <TakeBreak current={s.data.break} /> : <p className="dim">{s.error ? issues(s.error) : "Loading…"}</p>}</Section>;
 }
 
 function FeedbackSound() {

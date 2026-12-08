@@ -12,6 +12,7 @@ from app.core.errors import ApiError
 from app.core.timeutil import utcnow
 from app.db import models as m
 from app.domain import voice as policy
+from app.services.returning import on_break
 
 
 def target_hash(settings: Settings) -> str:
@@ -39,6 +40,8 @@ def provider_ready(s: Settings) -> bool:
 
 
 def reason(db: Session, player: m.Player, s: Settings, *, exclude=None) -> str | None:
+    if on_break(db, player):
+        return "on_break"
     pref = db.get(m.VoicePreference, player.id)
     now = utcnow()
     local = now.astimezone(ZoneInfo(player.timezone))

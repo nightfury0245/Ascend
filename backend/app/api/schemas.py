@@ -265,6 +265,14 @@ class CheckinIn(Strict):
     note: str | None = Field(None, max_length=1000)
 
 
+class BreakIn(Strict):
+    days: Literal[3, 7, 14, 28] | None      # null: until I'm back
+
+
+class TomorrowIn(Strict):
+    ref: str = Field(min_length=1, max_length=80)
+
+
 class ReflectionIn(Strict):
     wins: str | None = Field(None, max_length=2000)
     challenges: str | None = Field(None, max_length=2000)

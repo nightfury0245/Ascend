@@ -1,6 +1,7 @@
 """Read models: Player Status, attribute detail, insights, reflection, history, System Log, sync."""
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date, timedelta
 
 from sqlalchemy import func, select
@@ -15,7 +16,8 @@ from app.domain.enums import ATTRIBUTE_ORDER, AttributeKey, Blocker, Feel, GoalS
 from app.domain.feedback import Adaptation
 from app.domain.reflection import CompletedQuest, build_daily_summary
 from app.services import goals as goals_svc
-from app.services import planning, progression as prog, skills as skills_svc
+from app.services import planning, progression as prog, returning, skills as skills_svc
+from app.services.common import owned
 from app.services.players import get_north_star, priorities
 
 
@@ -59,6 +61,14 @@ def status(db: Session, player: m.Player, display: bool = False) -> dict:
     out["next_unlock"] = next_unlock(db, player)
     from app.services.activation import view as activation_view
     out["activation"] = activation_view(db, player)
+    today = local_date(player.timezone)
+    paused = returning.current_break(db, player.id, today)
+    out["break"] = {"ends_on": paused.ends_on.isoformat() if paused.ends_on else None} if paused else None
+    out["streak"] = returning.streak(db, player.id, today)
+    out["welcome_back"] = None if paused or out["activation"] else returning.welcome_back(db, player, plan)
+    if paused or out["welcome_back"]:
+        out["system_messages"] = []          # no warnings about quiet lanes during or right after time off
+    out["tomorrow_ready"] = not (paused or out["activation"] or out["welcome_back"]) and planning.tomorrow_ready(player, plan)
     from app.domain.scans import SCAN_CTA
     done = {r.lane: r.status for r in db.scalars(select(m.ScanDraft).where(m.ScanDraft.player_id == player.id))}
     prio = priorities(db, player.id)
@@ -184,6 +194,44 @@ def save_reflection(db: Session, player: m.Player, day: date, wins: str | None, 
     db.add(row)
     db.flush()
     return reflection(db, player, day)
+
+
+def _recorded(db: Session, player: m.Player, *where) -> list[tuple[m.Quest, m.QuestFeedback]]:
+    return db.execute(select(m.Quest, m.QuestFeedback).join(m.QuestFeedback, m.QuestFeedback.quest_id == m.Quest.id)
+                      .where(m.QuestFeedback.player_id == player.id, *where).order_by(m.QuestFeedback.created_at)).all()
+
+
+def _tally(rows) -> dict:
+    outcomes, blockers = Counter(f.outcome for _, f in rows), Counter(b for _, f in rows for b in f.blockers)
+    return {"cleared": outcomes["cleared"], "partial": outcomes["partial"], "not_cleared": outcomes["not_cleared"],
+            "minutes": sum(f.actual_minutes for _, f in rows), "blockers": [{"key": k, "count": n} for k, n in blockers.most_common(3)]}
+
+
+def week_review(db: Session, player: m.Player, day: date) -> dict:
+    """The Monday-Sunday week holding `day`, from records only. Minutes are what the Player logged."""
+    start = day - timedelta(days=day.weekday())
+    end, F = start + timedelta(days=6), m.QuestFeedback
+    rows = _recorded(db, player, F.local_date >= start, F.local_date <= end)
+    before = _recorded(db, player, F.local_date >= start - timedelta(days=7), F.local_date < start)
+    per_lane = lambda rs, lane: sum(f.actual_minutes for q, f in rs if q.attribute == lane)  # noqa: E731
+    lo, hi = local_day_bounds_utc(player.timezone, start)[0], local_day_bounds_utc(player.timezone, end)[1]
+    milestones = db.scalars(select(m.Milestone.title).where(m.Milestone.player_id == player.id, m.Milestone.done_at >= lo, m.Milestone.done_at < hi))
+    R = m.DailyReflection
+    notes = db.scalars(select(R.insight).where(R.player_id == player.id, R.local_date >= start, R.local_date <= end,
+                                               R.insight.is_not(None)).order_by(R.local_date))
+    return _tally(rows) | {
+        "start": start.isoformat(), "end": end.isoformat(),
+        "days_shown_up": sum(start <= d <= end for d in returning.counted_days(db, player.id)),
+        "lanes": [{"attribute": a.value, "minutes": per_lane(rows, a.value), "previous": per_lane(before, a.value)} for a in ATTRIBUTE_ORDER],
+        "moved": [q.title for q, f in rows if f.outcome == "cleared"], "milestones": list(milestones), "carry_forward": list(notes)}
+
+
+def goal_recap(db: Session, player: m.Player, goal_id: str) -> dict:
+    g = owned(db, m.Goal, goal_id, player.id, "Main quest")
+    nxt = db.scalars(select(m.Quest).where(m.Quest.goal_id == g.id, m.Quest.status.in_(["in_progress", "paused", "planned"]))
+                     .order_by(m.Quest.status == "planned", m.Quest.scheduled_date.nullslast(), m.Quest.created_at).limit(1)).first()
+    ms = next((x.title for x in g.milestones if not x.done_at), None)
+    return _tally(_recorded(db, player, m.Quest.goal_id == g.id)) | {"next_quest": nxt.title if nxt else None, "next_milestone": ms}
 
 
 def history_view(db: Session, player: m.Player, start: date, end: date) -> dict:

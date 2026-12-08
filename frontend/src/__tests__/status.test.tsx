@@ -14,6 +14,7 @@ const status: Status = {
   player: { name: "New Player", title: "Newly awakened", level: 1, rank: "E", xp: { level: 1, total: 0, into_level: 0, for_next: 100 }, next_rank: { rank: null, requirements: [] } },
   north_star: null, radar: [], attributes: [], active_quests: [], recent_achievements: [], system_messages: [],
   next_unlock: null, recent_changes: [], scans: [scan], planning_notice: false,
+  streak: { current: 0, longest: 0, today: false, repair: null }, break: null, welcome_back: null, tomorrow_ready: false,
   today: { id: "today", date: "2026-11-13", mode: "normal", budget_minutes: 30, focus_minutes_planned: 0, notes: [], deferred: [], items: [], daily_clear: false, version: 1, generated_at: "", recovery_until: null },
   activation: { stage: "initialized", journey_version: "act1-v1", lane_note: "Zero means no evidence yet.", focus_lanes: ["career"], scan,
     mission: null, alternatives: [], quest: null, next_mission: null, next_note: "Your first mission unlocks Level 2." },

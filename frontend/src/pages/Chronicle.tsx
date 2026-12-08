@@ -6,10 +6,10 @@ import { keys, useAchievements, useInsights, useLog, useRefreshAll } from "../ap
 import type { AttrKey } from "../api/types";
 import { ATTR_ORDER } from "../api/types";
 import { useQuestFlow } from "../flows/QuestFlow";
-import { ATTR, Glyph, LineChart, Seg, Win, acStyle, cap, fmtDate, todayLocal, useToast } from "../components/ui";
+import { ATTR, Bar, Glyph, LineChart, Seg, Win, acStyle, cap, fmtDate, todayLocal, useToast } from "../components/ui";
 import { LogList } from "./Attributes";
 
-const TABS = [["reflection", "Today's reflection"], ["history", "History"], ["log", "System log"], ["insights", "Insights"], ["achievements", "Achievements"]] as const;
+const TABS = [["reflection", "Today's reflection"], ["week", "Week"], ["history", "History"], ["log", "System log"], ["insights", "Insights"], ["achievements", "Achievements"]] as const;
 
 interface Reflection {
   date: string; headline: string; xp: number; evidence_count: number; attributes_touched: AttrKey[];
@@ -27,6 +27,7 @@ export default function ChroniclePage() {
       <div className="topbar"><h1 className="h1">Chronicle</h1></div>
       <nav className="tabs" aria-label="Chronicle views">{TABS.map(([t, l]) => <Link key={t} to={t === "reflection" ? "/chronicle" : `/chronicle/${t}`} className={tab === t ? "active" : ""} aria-current={tab === t ? "page" : undefined}>{l}</Link>)}</nav>
       {tab === "reflection" && <ReflectionView />}
+      {tab === "week" && <WeekView />}
       {tab === "history" && <HistoryView />}
       {tab === "log" && <LogView />}
       {tab === "insights" && <InsightsView />}
@@ -76,6 +77,45 @@ function ReflectionView() {
               <textarea id={`rf-${k}`} value={notes[k]} maxLength={2000} style={{ minHeight: 64 }} onChange={(e) => setNotes({ ...notes, [k]: e.target.value })} /></div>))}
           <div><button type="button" className="btn primary" onClick={save}>Save reflection</button></div>
           <p className="tiny faint" style={{ margin: 0 }}>Notes are private and never shown on other devices' summary views.</p>
+        </div>
+      </Win>
+    </div>
+  );
+}
+
+interface Week {
+  start: string; end: string; cleared: number; partial: number; not_cleared: number; minutes: number; days_shown_up: number;
+  lanes: { attribute: AttrKey; minutes: number; previous: number }[]; blockers: { key: string; count: number }[];
+  moved: string[]; milestones: string[]; carry_forward: string[];
+}
+
+function WeekView() {
+  const today = todayLocal();
+  const [day, setDay] = useState(today);
+  const r = useQuery({ queryKey: ["week", day], queryFn: () => api<Week>(`/reviews/week/${day}`) });
+  const w = r.data;
+  if (!w) return r.error ? <div className="banner warn" role="alert">{issues(r.error)}</div> : <div className="loading">Loading…</div>;
+  const max = Math.max(1, ...w.lanes.map((l) => l.minutes));
+  const list = (title: string, items: string[]) => items.length > 0 && <div><div className="tiny dim">{title}</div><ul className="notes">{items.map((x, i) => <li key={i}>{x}</li>)}</ul></div>;
+  return (
+    <div className="grid-side">
+      <Win title={`${fmtDate(w.start)} – ${fmtDate(w.end)}`} aside={
+        <span className="row" style={{ gap: 4 }}><button type="button" className="btn ghost sm" onClick={() => setDay(shift(w.start, -7))} aria-label="Previous week">‹</button>
+          <button type="button" className="btn ghost sm" disabled={w.end >= today} onClick={() => setDay(shift(w.start, 7))} aria-label="Next week">›</button></span>}>
+        <div className="winbody stack">
+          <div className="h2">{w.cleared} quest{w.cleared === 1 ? "" : "s"} cleared</div>
+          <div className="meta"><span>Showed up {w.days_shown_up} day{w.days_shown_up === 1 ? "" : "s"}</span>{w.partial > 0 && <span>{w.partial} partly done</span>}{w.not_cleared > 0 && <span>{w.not_cleared} not cleared</span>}</div>
+          {list("What moved", [...w.milestones.map((x) => `Milestone: ${x}`), ...w.moved])}
+          {list("What got in the way", w.blockers.map((b) => `${cap(b.key.replace(/_/g, " "))} (${b.count})`))}
+          {list("What you wanted to carry forward", w.carry_forward)}
+        </div>
+      </Win>
+      <Win title="Where your time went" aside={`${w.minutes} min`}>
+        <div className="winbody stack">
+          {w.lanes.map((l) => <div key={l.attribute} style={acStyle(l.attribute)}>
+            <div className="xpline"><span>{ATTR[l.attribute].name}</span><span><b>{l.minutes} min</b> <span className="faint">· {l.previous} the week before</span></span></div>
+            <Bar fraction={l.minutes / max} attr={l.attribute} /></div>)}
+          <p className="tiny faint" style={{ margin: 0 }}>Minutes you logged when finishing quests, not time in the app.</p>
         </div>
       </Win>
     </div>

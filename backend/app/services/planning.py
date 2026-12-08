@@ -1,13 +1,14 @@
 """Planning service: lazy day rollover, daily plan generation, check-in."""
 from __future__ import annotations
 
+import uuid
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
-from app.core.timeutil import local_date, local_now, utcnow
+from app.core.timeutil import local_date, local_day_bounds_utc, local_now, utcnow
 from app.db import models as m
 from app.domain import planning as pl
 from app.domain.catalogue import ATTRIBUTES, STARTER_TEMPLATES
@@ -15,6 +16,7 @@ from app.domain.enums import AttributeKey, BlockCategory, Energy, PlanMode, Prio
 from app.domain.progression import DayActivity
 from app.services import progression as prog
 from app.services.common import emit, log_decision
+from app.services.returning import break_days, on_break
 
 MAX_ROLLOVER_DAYS = 14
 
@@ -32,7 +34,9 @@ def day_activity(db: Session, player_id, day: date) -> m.DaySummary:
     recorded = db.scalar(select(func.count()).select_from(F).where(F.player_id == player_id, F.local_date == day)) or 0
     honest = db.scalar(select(func.count()).select_from(F).where(F.player_id == player_id, F.local_date == day,
                                                                  F.outcome == "not_cleared")) or 0
-    return m.DaySummary(player_id=player_id, local_date=day, core_planned=len(core_ids), core_cleared=core_cleared,
+    cap = db.get(m.Capacity, player_id)   # no visit that day: a day with no focus time set was rest anyway
+    rest = plan.mode == "rest" if plan else bool(cap) and (cap.weekend_minutes if day.weekday() >= 5 else cap.weekday_minutes) == 0
+    return m.DaySummary(player_id=player_id, local_date=day, rest=rest, core_planned=len(core_ids), core_cleared=core_cleared,
                         quests_recorded=recorded, honest_not_cleared=honest,
                         planned_minutes=plan.focus_minutes_planned if plan else 0, xp=prog.xp_earned_on(db, player_id, day))
 
@@ -47,6 +51,12 @@ def history(db: Session, player_id, before: date, days: int = 21) -> list[DayAct
 def _accepted(db: Session, player: m.Player) -> set:
     """Missions the Player accepted in the Quest Builder: written by the AI, but chosen by the Player like their own quests."""
     return set(db.scalars(select(m.QuestBuild.quest_id).where(m.QuestBuild.player_id == player.id, m.QuestBuild.quest_id.is_not(None))))
+
+
+def _pinned(db: Session, player: m.Player, day: date) -> m.Quest | None:
+    """The quest the Player kept for this day the evening before, while it is still open."""
+    return db.scalars(select(m.Quest).join(m.TomorrowPin, m.TomorrowPin.quest_id == m.Quest.id).where(
+        m.TomorrowPin.player_id == player.id, m.TomorrowPin.local_date == day, m.Quest.status == "planned")).first()
 
 
 def ensure_rollover(db: Session, player: m.Player, now: datetime | None = None) -> None:
@@ -68,6 +78,10 @@ def ensure_rollover(db: Session, player: m.Player, now: datetime | None = None) 
             db.flush()
         prog.recompute(db, player, d)
         d += timedelta(days=1)
+    pinned = _pinned(db, player, today)
+    if pinned and (pinned.scheduled_date is None or pinned.scheduled_date < today):
+        pinned.scheduled_date = today        # kept last night: it stays for today instead of lapsing
+        db.flush()
     released = expired = 0
     accepted = _accepted(db, player)
     for q in db.scalars(select(m.Quest).where(m.Quest.player_id == player.id, m.Quest.status == "planned",
@@ -117,6 +131,20 @@ def _profile(db: Session, player: m.Player, day: date, now: datetime, not_before
                          preferred_window=cap.preferred_window, blocks=blocks, not_before=nb), checkin
 
 
+def _from_template(db: Session, player: m.Player, t, day: date) -> m.Quest:
+    sk = db.scalars(select(m.Skill).where(m.Skill.player_id == player.id, m.Skill.attribute == t.attribute.value,
+                                          m.Skill.key == t.skill).limit(1)).first()
+    q = m.Quest(player_id=player.id, kind=t.kind.value, title=t.title, description=t.description,
+                expected_outcome=t.expected_outcome, completion_criteria=list(t.completion_criteria),
+                attribute=t.attribute.value, skill_id=sk.id if sk else None, difficulty=t.difficulty,
+                estimated_minutes=t.estimated_minutes, minimum_minutes=t.minimum_minutes, priority="low",
+                scheduled_date=day, host_category=t.host_category.value if t.host_category else None,
+                source="template", template_key=t.key)
+    db.add(q)
+    db.flush()
+    return q
+
+
 def generate(db: Session, player: m.Player, now: datetime | None = None, *, replan: bool = False) -> m.DailyPlan:
     now = now or utcnow()
     day = local_date(player.timezone, now)
@@ -152,11 +180,13 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
     goals = {g.id: g for g in db.scalars(select(m.Goal).where(m.Goal.player_id == player.id))}
     skills = {s.id: s for s in db.scalars(select(m.Skill).where(m.Skill.player_id == player.id))}
     candidates = []
+    kept = _pinned(db, player, day)
+    chosen = accepted | ({kept.id} if kept else set())
     first_mission = player.activation_quest_id if player.activation_stage in ("mission_selected", "quest_opened", "quest_started") else None
     for q in quests:
         if q.id in locked_ids:
             continue
-        if first_mission and q.id != first_mission and q.source != "user" and q.id not in accepted:
+        if first_mission and q.id != first_mission and q.source != "user" and q.id not in chosen:
             continue  # one system mission to begin; user-added work remains available
         g = goals.get(q.goal_id) if q.goal_id else None
         if g is not None and g.status != "active":
@@ -170,7 +200,7 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
             host_category=BlockCategory(q.host_category) if q.host_category else None,
             north_star_values=frozenset({g.serves_value}) if g and g.serves_value else frozenset(),
             estimate_ratio=float(sk.estimate_ratio) if sk and sk.estimate_ratio else 1.0,
-            pinned=q.scheduled_date == day and (q.source == "user" or q.id in accepted)))
+            pinned=q.scheduled_date == day and (q.source == "user" or q.id in chosen)))
     covered = {c.attribute for c in candidates}
     awakened = {(AttributeKey(s.attribute), s.key) for s in skills.values() if s.awakened_at and s.parent_id is None}
     private = {(AttributeKey(s.attribute), s.key) for s in skills.values() if s.is_private}
@@ -180,9 +210,12 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
         candidates.extend(templates)
 
     requested = PlanMode(checkin.requested_mode) if checkin and checkin.requested_mode else None
+    if on_break(db, player, day):
+        requested = PlanMode.REST
     result = pl.plan_day(pl.PlanRequest(profile=profile, attributes=contexts, candidates=tuple(candidates),
                                         history=tuple(history(db, player.id, day)), north_star_values=values,
-                                        requested_mode=requested, recovery_until=player.recovery_until), pcfg)
+                                        requested_mode=requested, recovery_until=player.recovery_until,
+                                        break_days=frozenset(break_days(db, player.id, day))), pcfg)
     if result.recovery_triggered and (player.recovery_until is None or player.recovery_until < day):
         player.recovery_until = day + timedelta(days=pcfg.recovery_days - 1)
         log_decision(db, player.id, code="recovery_started", source="planner", title="Recovery protocol started",
@@ -194,17 +227,7 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
     id_map: dict[str, m.Quest] = {str(q.id): q for q in quests}
     for item in result.items:
         if item.candidate_id in tmpl_by_key:
-            t = tmpl_by_key[item.candidate_id]
-            sk = next((s for s in skills.values() if s.attribute == t.attribute.value and s.key == t.skill), None)
-            q = m.Quest(player_id=player.id, kind=t.kind.value, title=t.title, description=t.description,
-                        expected_outcome=t.expected_outcome, completion_criteria=list(t.completion_criteria),
-                        attribute=t.attribute.value, skill_id=sk.id if sk else None, difficulty=t.difficulty,
-                        estimated_minutes=t.estimated_minutes, minimum_minutes=t.minimum_minutes, priority="low",
-                        scheduled_date=day, host_category=t.host_category.value if t.host_category else None,
-                        source="template", template_key=t.key)
-            db.add(q)
-            db.flush()
-            id_map[item.candidate_id] = q
+            id_map[item.candidate_id] = _from_template(db, player, tmpl_by_key[item.candidate_id], day)
     for item in result.items:
         q = id_map.get(item.candidate_id)
         if q is not None and q.scheduled_date is None:
@@ -259,6 +282,54 @@ def add_to_today(db: Session, player: m.Player, quest_id, minutes: int) -> None:
     plan.focus_minutes_planned += minutes
     plan.version += 1
     db.flush()
+
+
+def tomorrow_ready(player: m.Player, plan: dict) -> bool:
+    """Offer tomorrow's first step once today's plan is finished, or from 7 pm."""
+    items = [i["quest"] for i in plan["items"] if i["role"] != "exploration"]
+    finished = any(q["status"] == "done" for q in items) and not any(q["status"] in ("planned", "in_progress", "paused") for q in items)
+    return finished or local_now(player.timezone).hour >= 19
+
+
+def tomorrow(db: Session, player: m.Player) -> dict:
+    """What tomorrow's plan would hold if nothing changes: the real rollover and planner, run in a savepoint and undone."""
+    day = local_date(player.timezone) + timedelta(days=1)
+    kept = _pinned(db, player, day)
+    if kept:
+        return {"date": day.isoformat(), "kept": True, "options": [_option(str(kept.id), kept.title, kept.attribute, kept.estimated_minutes, None)]}
+    known = {str(i) for i in db.scalars(select(m.Quest.id).where(m.Quest.player_id == player.id))}
+    start = local_day_bounds_utc(player.timezone, day)[0]
+    savepoint = db.begin_nested()
+    try:
+        ensure_rollover(db, player, start)
+        items = plan_view(db, player, generate(db, player, start))["items"]
+        keys = {str(i): k for i, k in db.execute(select(m.Quest.id, m.Quest.template_key).where(m.Quest.player_id == player.id))}
+    finally:
+        savepoint.rollback()
+    items = sorted((i for i in items if i["role"] != "exploration"), key=lambda i: i["role"] != "core")[:3]
+    return {"date": day.isoformat(), "kept": False, "options": [
+        _option(i["quest"]["id"] if i["quest"]["id"] in known else f"template:{keys[i['quest']['id']]}",
+                i["quest"]["title"], i["quest"]["attribute"], i["minutes"], i["start_at"]) for i in items]}
+
+
+def _option(ref: str, title: str, attribute: str, minutes: int, start_at: str | None) -> dict:
+    return {"ref": ref, "title": title, "attribute": attribute, "minutes": minutes, "start_at": start_at}
+
+
+def keep_for_tomorrow(db: Session, player: m.Player, ref: str) -> dict:
+    db.refresh(player, with_for_update=True)
+    offer = tomorrow(db, player)
+    if offer["kept"]:
+        return offer                          # a retry changes nothing
+    if ref not in [o["ref"] for o in offer["options"]]:
+        raise ApiError(409, "stale_option", "Tomorrow's options changed. Pick again.")
+    day = date.fromisoformat(offer["date"])
+    template = next((t for t in STARTER_TEMPLATES if f"template:{t.key}" == ref), None)
+    quest_id = _from_template(db, player, template, day).id if template else uuid.UUID(ref)
+    db.merge(m.TomorrowPin(player_id=player.id, local_date=day, quest_id=quest_id))
+    db.flush()
+    emit(db, player.id, "tomorrow.kept", "quest", quest_id)
+    return tomorrow(db, player)
 
 
 def plan_view(db: Session, player: m.Player, plan: m.DailyPlan | None) -> dict | None:

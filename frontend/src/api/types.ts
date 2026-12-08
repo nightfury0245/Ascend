@@ -72,6 +72,10 @@ export interface Status {
   recent_changes: LogEntry[];
   activation: Activation | null;
   scans: ScanCta[];
+  streak: { current: number; longest: number; today: boolean; repair: number | null };
+  break: { ends_on: string | null } | null;
+  welcome_back: { quest: Quest | null } | null;
+  tomorrow_ready: boolean;
   planning_notice: boolean;   // the one-time planning-data notice is still to be shown
 }
 

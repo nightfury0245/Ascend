@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, api, issues } from "../api/client";
@@ -117,6 +118,20 @@ const NEXT_STATUS: Record<string, [string, string][]> = {
   completed: [["archived", "Archive"]], abandoned: [["archived", "Archive"], ["active", "Reactivate"]],
 };
 
+interface Recap { cleared: number; partial: number; not_cleared: number; minutes: number; blockers: { key: string; count: number }[]; next_quest: string | null; next_milestone: string | null }
+
+function GoalRecap({ id }: { id: string }) {
+  const r = useQuery({ queryKey: ["goal-recap", id], queryFn: () => api<Recap>(`/goals/${id}/recap`) }).data;
+  const next = r?.next_quest ?? r?.next_milestone;
+  if (!r || !(r.cleared + r.partial + r.not_cleared || next)) return null;
+  return <div className="field"><span className="label">So far</span>
+    <ul className="notes">
+      {r.cleared + r.partial + r.not_cleared > 0 && <li>{r.cleared} cleared{r.partial > 0 && `, ${r.partial} partly`}{r.not_cleared > 0 && `, ${r.not_cleared} not cleared`} · {r.minutes} min logged</li>}
+      {r.blockers.length > 0 && <li>In the way: {r.blockers.map((b) => `${b.key.replace(/_/g, " ")} (${b.count})`).join(", ")}</li>}
+      {next && <li>Next: {next}</li>}
+    </ul></div>;
+}
+
 function GoalDetail({ g }: { g: Goal }) {
   const refresh = useRefreshAll();
   const toast = useToast();
@@ -137,6 +152,7 @@ function GoalDetail({ g }: { g: Goal }) {
           <div className="meta"><span>{ATTR[g.attribute].name}</span><span>{cap(g.priority)} priority</span>{g.target_date && <span>Due {fmtDate(g.target_date)}</span>}
             {g.serves_value && <span>Serves {g.serves_value}</span>}{g.last_progress && <span>Last progress {fmtDate(g.last_progress)}</span>}</div>
         </div>
+        <GoalRecap id={g.id} />
         {g.why && <p className="small" style={{ margin: 0 }}><span className="dim">Why: </span>{g.why}</p>}
         {g.description && <p className="small dim" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{g.description}</p>}
         <div className="field"><span className="label">Milestones (+100 XP each)</span>
