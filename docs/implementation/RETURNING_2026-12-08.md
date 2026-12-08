@@ -1,6 +1,6 @@
 # Coming back to Ascend (schema 0013)
 
-**ID:** `IMPL-RETURN-001` · **Date:** 2026-12-08, Asia/Kolkata · **Status:** built and tested; **not deployed to any stack, not committed**.
+**ID:** `IMPL-RETURN-001` · **Date:** 2026-12-08, Asia/Kolkata · **Status:** deployed 2026-12-08 to the OLE **main/personal** stack (`player-system`, schema 0013). A, public and `player-demo` are **not** updated.
 
 Operator request: get the open action items done. This covers the parts of "Activity feedback, reports, and returning to Ascend" in [CURRENT.md](../todo/CURRENT.md) that need no outside account or owner decision.
 
@@ -22,10 +22,16 @@ Code: `domain/streak.py`, `services/returning.py`, `services/planning.py`, `serv
 
 - Backend on OLE `player_test`: 332 passed, none skipped. Frontend: 56 passed; production build passes.
 - Browser, with made-up data on a throwaway OLE backend (removed afterwards): streak, Swap/Keep, week view, goal recap, starting a break, welcome back (the last three at 375 px).
-- Migration 0013 ran on an empty database only. It has not been rehearsed on a copy of real data.
+
+## Deployment (main/personal, 2026-12-08)
+
+- **Backup:** `player_2026-12-08_2205.dump`. **Source snapshot:** `C:\Users\Oleve\Ascend.pre-returning-20261208` (no `.env`).
+- **Rehearsal:** that dump was restored to a throwaway `player_ret_rc`, upgraded 0012→0013 and dropped. Row counts were unchanged, and Status and Tomorrow loaded for all three players.
+- **Live check:** schema 0013; players, quests, XP rows and day summaries unchanged (3/7/1/30); `/ready` ready; new screens in the served bundle. With the Quest Builder Test player: Status, tomorrow options, week review, and starting and ending a break. No quest was cleared on main.
 
 ## Limits
 
+- The streak, Tomorrow card, break banner and welcome back appear on Status only after Act I. On 2026-12-08 no player on main had recorded a quest result yet.
 - The 2-minute minimum is the same for everyone until CP-07 exists.
 - Keep guarantees a planner boost, not first place in the day.
 - Once kept, tomorrow's quest can't be swapped from the card.
