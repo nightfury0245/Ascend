@@ -4,6 +4,7 @@ Strata output is untrusted: every field is checked here before a player sees it.
 (server-side) and pay capped practice XP; Match and Flashcards are practice rounds; a Mission becomes a normal quest.
 """
 import json
+import random
 
 from app.domain.scans import SETUP_ACTION
 
@@ -100,6 +101,10 @@ def check_content(style: str, out) -> dict | None:
             opts = [_s(o, 160) for o in opts]
             if None in opts or len({o.lower() for o in opts}) != len(opts) or type(ci) is not int or not 0 <= ci < len(opts):
                 return None
+            if len(opts) == 4:  # Strata favours one position (5 of 5 were "C" in a live run)
+                right = opts[ci]
+                random.shuffle(opts)
+                ci = opts.index(right)
             clean.append({"prompt": prompt, "options": opts, "correct_index": ci, "explanation": ex,
                           "template": "true_false_v1" if len(opts) == 2 else "mcq_v1"})
         return {**base, "boss": boss, "questions": clean}
@@ -129,7 +134,11 @@ SHAPES = {
                "choosing, listing or reflecting step.",
     "battle": "{title, persona, why, boss (a short playful boss name tied to their struggle), questions[exactly 5 of "
               "{prompt, options[4] or ['True','False'], correct_index, explanation}]}. Questions get harder one by one, "
-              "use their exact situation, and each has exactly one clearly correct answer.",
+              "use their exact situation, and each has exactly one clearly correct answer. Skip basics everyone has "
+              "heard. Each prompt is a concrete scene with a detail (a number, a message, a constraint) that decides the answer. "
+              "All options are moves a competent person would seriously defend; a wrong one fails only because of that detail. "
+              "Never use silly, rude, lazy or extreme options, and keep the right option as short as the others (max 15 words each). "
+              "The explanation names the detail that decides it.",
     "match": "{title, persona, why, pairs[exactly 6 of {term (<=40 chars), match (<=100 chars)}]}. Pairs teach ideas "
              "that matter to their exact situation; all 12 texts distinct.",
     "flashcards": "{title, persona, why, cards[6-8 of {front (a question or cue), back (the answer, <=250 chars)}]}. "

@@ -14,7 +14,7 @@ function shuffle<T>(a: T[]): T[] {
   return out;
 }
 
-export function MatchPairs({ pairs, onDone }: { pairs: { term: string; match: string }[]; onDone: (seconds: number, misses: number) => void }) {
+export function MatchPairs({ pairs, onDone, onAgain }: { pairs: { term: string; match: string }[]; onDone: (seconds: number, misses: number) => void; onAgain?: () => void }) {
   const tiles = useMemo(() => shuffle(pairs.flatMap((p, i) => [{ key: `t${i}`, pair: i, text: p.term }, { key: `m${i}`, pair: i, text: p.match }] as TileT[])), [pairs]);
   const [picked, setPicked] = useState<TileT | null>(null);
   const [gone, setGone] = useState<Set<number>>(new Set());
@@ -49,7 +49,8 @@ export function MatchPairs({ pairs, onDone }: { pairs: { term: string; match: st
       {finished ? <div className="battle-end" role="status"><Confetti />
         <div className="practice-score">{secs.toFixed(1)}<span>s</span></div>
         <h2>Board cleared{misses ? ` with ${misses} miss${misses > 1 ? "es" : ""}` : " without a miss"}!</h2>
-        <p className="small">Practice round, no XP. Play it again to beat your time.</p></div>
+        <p className="small">Practice round, no XP.</p>
+        {onAgain && <button type="button" className="btn" onClick={onAgain}>Beat your time</button>}</div>
         : <div className="match-board" role="group" aria-label="Match each idea with its pair">
           {tiles.map((t) => (
             <button type="button" key={t.key} onClick={() => tap(t)} disabled={gone.has(t.pair)} aria-pressed={picked?.key === t.key}

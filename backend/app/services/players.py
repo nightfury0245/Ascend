@@ -298,6 +298,10 @@ def _row(obj: Any) -> dict:
     return out
 
 
+def _no_keys(questions: list[dict]) -> list[dict]:
+    return [{k: v for k, v in q.items() if k not in ("correct_index", "explanation")} for q in questions]
+
+
 def export(db: Session, player: m.Player) -> dict:
     data: dict[str, Any] = {"format": "player-system-export", "version": 1, "exported_at": utcnow().isoformat(),
                             "player": _row(player)}
@@ -310,7 +314,11 @@ def export(db: Session, player: m.Player) -> dict:
         data[table] = [_row(r) for r in rows]
         if cls is m.PracticeSession:
             for item in data[table]:
-                item["questions"] = [{k: v for k, v in q.items() if k not in ("correct_index", "explanation")} for q in item["questions"]]
+                item["questions"] = _no_keys(item["questions"])
+        if cls is m.QuestBuild:
+            for item in data[table]:
+                if item["style"] == "battle" and item["content"]:
+                    item["content"] = {**item["content"], "questions": _no_keys(item["content"]["questions"])}
     return data
 
 

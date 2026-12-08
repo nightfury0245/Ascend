@@ -59,6 +59,14 @@ def record_award(db: Session, player_id: uuid.UUID, award: pg.XPAward, *, attrib
     return award.amount
 
 
+def practice_xp_left(db: Session, player_id: uuid.UUID, day: date) -> int:
+    """Daily five and Boss battles share 10 practice XP a local day. Callers hold the player row lock."""
+    paid = db.scalar(select(func.coalesce(func.sum(m.XpLedger.amount), 0)).where(
+        m.XpLedger.player_id == player_id, m.XpLedger.local_date == day,
+        m.XpLedger.idempotency_key.like("practice:%") | m.XpLedger.idempotency_key.like("battle:%")))
+    return max(0, 10 - paid)
+
+
 def try_bonus(db: Session, player_id: uuid.UUID, kind: str, ref: str, *, attribute: str | None, at: datetime,
               day: date, quest_id=None, skill_id=None) -> int:
     award = pg.bonus_award(kind, ref, prog_cfg())

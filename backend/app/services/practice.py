@@ -138,9 +138,10 @@ def answer(db: Session, player: m.Player, session_id: UUID, index: int, selected
         row.completed_at = now
         score = sum(a["correct"] for a in row.answers)
         day = local_date(player.timezone)
+        xp = min(score * 2, progression.practice_xp_left(db, player.id, day))
         try:
             row.xp_awarded = progression.record_award(db, player.id,
-                XPAward(score * 2, f"practice:{day.isoformat()}", (("Correct practice answers", str(score * 2)),) if score else ()),
+                XPAward(xp, f"practice:{day.isoformat()}", (("Correct practice answers", str(xp)),) if xp else ()),
                 attribute=row.attribute, reason=f"Daily five practice: {score}/5 correct", at=now, day=day)
         except DuplicateAward: row.xp_awarded = 0
         log_decision(db, player.id, code="practice_completed", source="progression", attribute=row.attribute,

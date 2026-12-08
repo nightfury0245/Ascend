@@ -44,7 +44,8 @@ DB = Depends(get_db, scope="function")
 
 
 @router.get("")
-def intro(player: m.Player = Depends(onboarded_player), db: Session = DB, settings: Settings = Depends(get_settings)):
+def intro(tasks: BackgroundTasks, player: m.Player = Depends(onboarded_player), db: Session = DB, settings: Settings = Depends(get_settings)):
+    tasks.add_task(svc.warm, settings)
     return svc.intro(db, player, settings)
 
 

@@ -44,6 +44,11 @@ def history(db: Session, player_id, before: date, days: int = 21) -> list[DayAct
     return [DayActivity(r.local_date, r.core_planned, r.core_cleared, r.quests_recorded, r.honest_not_cleared) for r in rows]
 
 
+def _accepted(db: Session, player: m.Player) -> set:
+    """Missions the Player accepted in the Quest Builder: written by the AI, but chosen by the Player like their own quests."""
+    return set(db.scalars(select(m.QuestBuild.quest_id).where(m.QuestBuild.player_id == player.id, m.QuestBuild.quest_id.is_not(None))))
+
+
 def ensure_rollover(db: Session, player: m.Player, now: datetime | None = None) -> None:
     """Close every past local day once: summaries, snapshots; release stale quests."""
     if player.onboarding_completed_at is None:
@@ -64,9 +69,10 @@ def ensure_rollover(db: Session, player: m.Player, now: datetime | None = None) 
         prog.recompute(db, player, d)
         d += timedelta(days=1)
     released = expired = 0
+    accepted = _accepted(db, player)
     for q in db.scalars(select(m.Quest).where(m.Quest.player_id == player.id, m.Quest.status == "planned",
                                               m.Quest.scheduled_date < today)):
-        if q.source == "user":
+        if q.source == "user" or q.id in accepted:
             q.scheduled_date = None          # back to your pool, no penalty
             released += 1
         else:
@@ -119,10 +125,12 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
 
     existing = db.scalars(select(m.DailyPlan).where(m.DailyPlan.player_id == player.id, m.DailyPlan.local_date == day)
                           .with_for_update()).first()
+    accepted = _accepted(db, player)
     locked: list[m.PlanItem] = []
     if existing is not None:
-        statuses = {q.id: q.status for q in db.scalars(select(m.Quest).where(m.Quest.id.in_([i.quest_id for i in existing.items])))}
-        locked = [i for i in existing.items if statuses.get(i.quest_id) not in (None, "planned")]
+        planned = {q.id: q for q in db.scalars(select(m.Quest).where(m.Quest.id.in_([i.quest_id for i in existing.items])))}
+        locked = [i for i in existing.items if i.quest_id in planned and (
+            planned[i.quest_id].status != "planned" or (i.quest_id in accepted and planned[i.quest_id].scheduled_date == day))]
     locked_ids = {i.quest_id for i in locked}
     # finished quests use up the minutes the player logged, not the plan's estimate
     logged = dict(db.execute(select(m.QuestFeedback.quest_id, m.QuestFeedback.actual_minutes)
@@ -148,7 +156,7 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
     for q in quests:
         if q.id in locked_ids:
             continue
-        if first_mission and q.id != first_mission and q.source != "user":
+        if first_mission and q.id != first_mission and q.source != "user" and q.id not in accepted:
             continue  # one system mission to begin; user-added work remains available
         g = goals.get(q.goal_id) if q.goal_id else None
         if g is not None and g.status != "active":
@@ -162,7 +170,7 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
             host_category=BlockCategory(q.host_category) if q.host_category else None,
             north_star_values=frozenset({g.serves_value}) if g and g.serves_value else frozenset(),
             estimate_ratio=float(sk.estimate_ratio) if sk and sk.estimate_ratio else 1.0,
-            pinned=q.scheduled_date == day and q.source == "user"))
+            pinned=q.scheduled_date == day and (q.source == "user" or q.id in accepted)))
     covered = {c.attribute for c in candidates}
     awakened = {(AttributeKey(s.attribute), s.key) for s in skills.values() if s.awakened_at and s.parent_id is None}
     private = {(AttributeKey(s.attribute), s.key) for s in skills.values() if s.is_private}
@@ -237,6 +245,20 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
                      reasons=list(result.notes[:2]), expected="Continuity kept without strain", at=now)
     emit(db, player.id, "plan.generated", "plan", plan.id, {"date": day.isoformat(), "mode": plan.mode})
     return plan
+
+
+def add_to_today(db: Session, player: m.Player, quest_id, minutes: int) -> None:
+    """Put a mission the Player just accepted into today's plan, whatever the lane priority or remaining budget."""
+    now = utcnow()
+    plan = db.scalars(select(m.DailyPlan).where(m.DailyPlan.player_id == player.id,
+                      m.DailyPlan.local_date == local_date(player.timezone, now)).with_for_update()).first() or generate(db, player, now)
+    if any(i.quest_id == quest_id for i in plan.items):
+        return
+    plan.items.append(m.PlanItem(quest_id=quest_id, role="optional", start_at=now, end_at=now + timedelta(minutes=minutes), minutes=minutes,
+                                 reason="You accepted this mission for today.", position=len(plan.items)))
+    plan.focus_minutes_planned += minutes
+    plan.version += 1
+    db.flush()
 
 
 def plan_view(db: Session, player: m.Player, plan: m.DailyPlan | None) -> dict | None:

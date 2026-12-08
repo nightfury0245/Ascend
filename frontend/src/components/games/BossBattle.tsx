@@ -2,7 +2,7 @@
  * Every correct answer lands a hit on the boss; there are no player lives, timers or penalties.
  * Answers and XP are decided by the backend; this component only shows what the server returned.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MultipleChoice } from "./MultipleChoice";
 import { Confetti } from "./Confetti";
 import { playQuestSound, prepareQuestSound } from "../questSound";
@@ -17,6 +17,7 @@ export function BossBattle({ id, boss, questions, plays, xp, onAnswer }: {
   const [at, setAt] = useState(Math.min(plays.length, questions.length));
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
   const [err, setErr] = useState("");
   const hits = plays.filter((p) => p.correct).length;
   const hp = questions.length - hits;
@@ -33,7 +34,7 @@ export function BossBattle({ id, boss, questions, plays, xp, onAnswer }: {
   useEffect(() => { if (play?.correct) playQuestSound(`battle:${id}:${at}`); }, [play?.correct, id, at]);
 
   return (
-    <div className="battle">
+    <div className="battle" ref={top}>
       <div className={`boss ${play && !done ? (lastHit ? "hit" : "miss") : ""} ${hp === 0 ? "down" : ""}`} aria-live="polite">
         <div className="boss-sprite" aria-hidden="true"><span className="boss-eye" /><span className="boss-eye" /></div>
         <div className="boss-info">
@@ -54,7 +55,7 @@ export function BossBattle({ id, boss, questions, plays, xp, onAnswer }: {
         {play ? <div className={`banner ${play.correct ? "good" : ""}`} role="status"><b>{play.correct ? "Direct hit!" : "The boss blocked that one."}</b>
           <p className="small">{play.explanation}</p></div>
           : <p className="tiny dim">Pick an answer, then strike. No timer.</p>}
-        {play ? <button type="button" className="btn primary lg" onClick={() => { setAt(at + 1); setSelected(null); }}>
+        {play ? <button type="button" className="btn primary lg" onClick={() => { setAt(at + 1); setSelected(null); top.current?.scrollIntoView?.({ block: "start" }); }}>
           {at === questions.length - 1 ? "See the result" : "Next round"}</button>
           : <button type="button" className="btn primary lg" disabled={busy || selected === null} onClick={() => void check()}>{busy ? "Striking…" : "Strike"}</button>}
         {err && <p className="err" role="alert">{err}</p>}

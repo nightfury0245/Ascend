@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 from uuid import UUID
 
 import httpx
@@ -22,7 +23,8 @@ MISSION = {"title": "Rewrite one CV bullet with a number", "persona": PERSONA, "
 
 
 @pytest.fixture(autouse=True)
-def _clear():
+def _clear(monkeypatch):
+    monkeypatch.setattr("random.shuffle", lambda x: None)  # keep the fixture's answer positions
     yield
     app.dependency_overrides.clear()
 
@@ -50,8 +52,8 @@ def ready(client):
     return h
 
 
-def build(client, h, style="battle", answers=ANSWERS):
-    return client.post(API + "/builds", headers=h, json={"lane": "career", "style": style, "answers": answers})
+def build(client, h, style="battle", answers=ANSWERS, lane="career"):
+    return client.post(API + "/builds", headers=h, json={"lane": lane, "style": style, "answers": answers})
 
 
 def test_intro_lists_five_lanes_four_styles_and_two_fixed_questions_each(client, monkeypatch):
@@ -84,6 +86,8 @@ def test_battle_builds_in_background_hides_keys_grades_once_and_shares_the_daily
     assert got["status"] == "ready" and got["quest"]["boss"] == "The Cartesian Golem" and got["quest"]["persona"] == PERSONA
     assert "correct_index" not in json.dumps(got["quest"]) and "explanation" not in json.dumps(got["quest"])
     assert seen[0]["reasoning_budget_tokens"] >= 1024 and "Land a job" in seen[0]["messages"][1]["content"]
+    assert "correct_index" not in json.dumps(client.get("/api/v1/me/export", headers=h).json()["quest_builds"])
+    assert [b["id"] for b in client.get(API, headers=h).json()["builds"]] == [bid]
     with db_factory() as db:  # Daily five already paid 6 today
         p = db.scalar(select(m.Player))
         from app.core.timeutil import local_date, utcnow
@@ -100,6 +104,7 @@ def test_battle_builds_in_background_hides_keys_grades_once_and_shares_the_daily
     assert done["plays"][0]["correct_index"] == 1 and not done["plays"][0]["correct"]
     again = client.post(f"{API}/builds/{bid}/answers", headers=h, json={"question_index": 4, "selected_index": 1})
     assert again.status_code == 200 and again.json()["xp_awarded"] == 4
+    assert client.get(API, headers=h).json()["builds"] == []  # a finished battle is no longer "ready"
     with db_factory() as db:
         assert db.scalar(select(m.XpLedger.amount).where(m.XpLedger.idempotency_key.like("battle:%"))) == 4
         assert db.query(m.Evidence).count() == 0
@@ -120,6 +125,29 @@ def test_mission_becomes_a_real_quest_for_today_and_feedback_reaches_the_next_bu
     assert build(client, h, "mission").json()["eta_seconds"] == 5  # ETA now follows the last real (instant, faked) build
     assert '"their_last_quest_in_this_lane_was": "too easy"' in seen[0]["messages"][1]["content"]
     assert client.get(API, headers=h).json()["saved_answers"]["career"] == ANSWERS
+
+
+def test_accepted_mission_stays_in_today_even_in_a_dormant_lane_and_is_not_lost_overnight(client, db_factory, monkeypatch):
+    h = ready(client); strata(monkeypatch, MISSION)  # onboard() makes Money dormant
+    client.get("/api/v1/plan/today", headers=h)
+    qid = client.post(f"{API}/builds/{build(client, h, 'mission', lane='money').json()['id']}/accept", headers=h).json()["quest"]["id"]
+    today = lambda r: [i["quest"]["id"] for i in r.json()["items"]].count(qid)
+    assert today(client.get("/api/v1/plan/today", headers=h)) == 1
+    assert today(client.post("/api/v1/plan/today/generate", headers=h)) == 1  # survives a replan
+    with db_factory() as db:
+        from app.services import planning
+        from app.core.timeutil import utcnow
+        planning.ensure_rollover(db, db.scalar(select(m.Player)), utcnow() + timedelta(days=1))
+        q = db.get(m.Quest, UUID(qid))
+        assert q.status == "planned" and q.scheduled_date is None  # back in the pool, not expired
+
+
+def test_opening_the_builder_wakes_an_idle_strata_once(client, monkeypatch):
+    from app.services import quest_builder as svc
+    h = ready(client); seen = strata(monkeypatch, {})
+    monkeypatch.setattr(svc, "_last_ask", float("-inf"))
+    client.get(API, headers=h); client.get(API, headers=h)
+    assert len(seen) == 1 and seen[0]["max_tokens"] == 1
 
 
 def test_rejected_or_dropped_replies_retry_once_then_fail_honestly(client, monkeypatch):

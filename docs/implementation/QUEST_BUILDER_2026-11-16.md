@@ -74,9 +74,25 @@ Every build shows the persona Strata inferred ("Built for you…") and why the q
 - **Tests after the change:** the quest builder, AI gateway and practice tests on `player_test` all pass (22).
 - **Not tested:** no player account was used for testing, and no browser play-through was done.
 
+## Browser play-test (2026-12-08, OLE main, real Strata)
+
+Owner asked for it. A separate player, **Quest Builder Test**, was signed up on main; its login is in the git-ignored `e2e/questbuilder-test.local.env`. All four styles were built and played to the end (desktop width, flashcards at 375 px). The fixes below were deployed to OLE main the same day on the owner's go-ahead (no migration; backup `player_2026-12-08_2120.dump`, source snapshot `C:\Users\Oleve\Ascend.pre-playtest-fixes-20261208`). Re-checked live: a Health (Dormant) mission, built from saved answers plus a follow-up, was accepted by the test player and appeared in Today. A, public and demo are unchanged.
+
+| Found | Fix |
+| --- | --- |
+| Accepted mission never appeared in Today (planner skips `source=ai` and Dormant lanes) and would expire at midnight | `planning.add_to_today`; accepted missions are treated like the player's own quests in replans and rollover |
+| First request after a long idle: Strata needed over 37 s, the 25 s limit dropped the follow-ups, and the quest came out generic | Opening Quests/New quest wakes Strata in the background (at most once per 10 idle minutes per process); follow-up limit 60 s |
+| Daily five after a battle ignored the shared 10 XP cap; a second battle the same day paid nothing even under the cap | One helper, `progression.practice_xp_left`, used by both; battle ledger key is now `battle:<build id>` |
+| `/me/export` contained unanswered battle keys | Stripped, as for Daily five |
+| Finished or rated builds still showed as "Ready" | Left out of the strip |
+| "Use last answers" skipped the follow-ups | Continues to the follow-ups when fewer than five answers are saved |
+| Battle questions too easy; correct option often in the same position | Stricter prompt; options shuffled on the server |
+| Boss scrolled off screen, footer covered the game on phones, no replay button for Match, next card's answer visible during the flip | CSS and small component changes |
+
+**Known limit:** harder questions raise the risk of a wrong key. In two live samples (10 questions), one keyed answer contradicted its own prompt.
+
 ## Not done
 
 - A, public and demo stacks still run 0011 or older; each needs its own backup/migration path before getting this.
-- No browser check against a real backend yet.
 - Further Gist step types (drag-sort, fill-blank, type-answer) and H5P activities are not wired.
 - Whether personas and quests feel niche to real players is unmeasured.

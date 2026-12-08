@@ -4,6 +4,7 @@ import httpx
 import pytest
 from sqlalchemy import select
 from app.core.config import get_settings
+from app.core.timeutil import local_date, utcnow
 from app.db import models as m
 from app.services import practice
 from .conftest import setup_player, onboard
@@ -63,6 +64,18 @@ def test_server_grades_once_locks_answers_and_caps_xp_without_clearing_quest(cli
     with db_factory() as db:
         assert db.query(m.XpLedger).count() == 1 and db.query(m.Evidence).count() == 0
         assert [(str(q.id), q.status) for q in db.scalars(select(m.Quest))] == quest_states
+
+
+def test_daily_five_after_a_battle_only_pays_what_is_left_of_the_cap(client, db_factory):
+    h = ready(client); sid = start(client, h).json()["id"]
+    with db_factory() as db:
+        keys, p = db.get(m.PracticeSession, UUID(sid)).questions, db.scalar(select(m.Player))
+        db.add(m.XpLedger(player_id=p.id, idempotency_key="battle:x", amount=8, attribute="career", reason="Boss battle", breakdown=[],
+                          occurred_at=utcnow(), local_date=local_date(p.timezone)))
+        db.commit()
+    for i, q in enumerate(keys):
+        done = answer(client, h, sid, i, q["correct_index"]).json()
+    assert done["correct"] == 5 and done["xp_awarded"] == 2
 
 
 def test_all_wrong_has_no_xp_and_client_cannot_supply_grade(client, db_factory):

@@ -35,7 +35,7 @@ export function Flashcards({ cards, onDone }: { cards: { front: string; back: st
     <div className="fc">
       <p className="small" style={{ margin: 0 }}>{cards.length - queue.length} / {cards.length} done · tap the card to flip</p>
       <div className="fc-stage">
-        <button type="button" className={`fc-card ${flipped ? "is-flipped" : ""}`} onClick={() => setFlipped(!flipped)}
+        <button type="button" key={card} className={`fc-card ${flipped ? "is-flipped" : ""}`} onClick={() => setFlipped(!flipped)}
           aria-label={flipped ? `Answer: ${cards[card].back}. Tap to see the question.` : `Question: ${cards[card].front}. Tap to see the answer.`}>
           <span className="fc-face fc-face-front"><span className="fc-face-label">Question</span><span className="fc-face-text">{cards[card].front}</span>
             <span className="fc-flip-hint">Tap to flip ↻</span></span>

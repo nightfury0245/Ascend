@@ -432,6 +432,7 @@ button.prow[aria-pressed="true"] { background: var(--panel2); border-color: var(
 .tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 761px) { .tiles.lanes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 96px; padding: 14px; text-align: left; cursor: pointer;
   color: var(--ink); background: linear-gradient(180deg, rgba(20, 44, 78, .55), rgba(10, 24, 44, .55)); border: 1px solid var(--line2); border-radius: var(--r);
   transition: border-color .15s, box-shadow .15s, transform .15s, background .15s; }

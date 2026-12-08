@@ -65,7 +65,9 @@ function Wizard({ intro, onBuilt, leave }: { intro: Intro; onBuilt: (id: string)
   };
   const answer = async (a: string) => {
     if (!current || !a.trim()) return;
-    const list = [...answers, { q: current.question, a: a.trim().slice(0, 200) }];
+    await proceed([...answers, { q: current.question, a: a.trim().slice(0, 200) }]);
+  };
+  const proceed = async (list: Answer[]) => {
     setAnswers(list); setTyped(""); setAsked(null);
     if (list.length < 2) return;
     if (list.length >= intro.max_answers || !intro.ai_enabled) { void build(list); return; }
@@ -96,7 +98,7 @@ function Wizard({ intro, onBuilt, leave }: { intro: Intro; onBuilt: (id: string)
 
         {at === 0 && <>
           <Ask q="Which part of your life is this quest for?" hint="Pick one lane. The questions that follow are about that lane only." />
-          <div className="tiles">
+          <div className="tiles lanes">
             {intro.lanes.map((k) => <Tile key={k} k={k} label={ATTR[k].name} on={lane === k} plain icon={<Glyph k={k} size={28} />}
               onClick={() => setLane(k)} />)}
           </div>
@@ -111,10 +113,10 @@ function Wizard({ intro, onBuilt, leave }: { intro: Intro; onBuilt: (id: string)
           </div>
         </>}
 
-        {at === 2 && saved && useSaved === null && <>
+        {at === 2 && saved && useSaved === null && !thinking && <>
           <Ask q="Use what you told me last time?" hint="Your last answers for this lane:" />
           <ul className="checks">{saved.map((s) => <li key={s.q}><ScanIcon k="check" size={16} /><span><span className="dim">{s.q}</span> {s.a}</span></li>)}</ul>
-          <div className="row"><button type="button" className="btn primary lg" disabled={thinking} onClick={() => { setUseSaved(true); setAnswers(saved); void build(saved); }}>Yes, build from these</button>
+          <div className="row"><button type="button" className="btn primary lg" disabled={thinking} onClick={() => { setUseSaved(false); void proceed(saved); }}>Yes, use these</button>
             <button type="button" className="btn lg" onClick={() => setUseSaved(false)}>Answer fresh</button></div>
         </>}
 
@@ -132,7 +134,7 @@ function Wizard({ intro, onBuilt, leave }: { intro: Intro; onBuilt: (id: string)
 
         {thinking && <div className="scanning" role="status"><span className="scanning-line" aria-hidden="true" />
           <b>[System] {answers.length >= 2 && !asked ? "Reading your answers…" : "Starting the build…"}</b>
-          <span className="small dim">{answers.length < intro.max_answers ? "Strata is deciding what to ask next, or whether it knows enough." : "Handing your answers to Strata."}</span></div>}
+          <span className="small dim">{answers.length < intro.max_answers ? "Strata is deciding what to ask next. The first question can take up to a minute if it was asleep." : "Handing your answers to Strata."}</span></div>}
         {err && <p className="err" role="alert">{err}</p>}
       </Frame>
     </div>
@@ -155,6 +157,7 @@ function BuildView({ id, onNew }: { id: string; onNew: () => void }) {
     refetchInterval: (query) => (query.state.data?.status === "building" ? 2000 : false) });
   const [loadedAt] = useState(() => Date.now());
   const [played, setPlayed] = useState(false);
+  const [round, setRound] = useState(0);
   const [busy, setBusy] = useState(false);
   const b = q.data;
   useTick(b?.status === "building");
@@ -205,7 +208,7 @@ function BuildView({ id, onNew }: { id: string; onNew: () => void }) {
             <BossBattle id={b.id} boss={b.quest.boss} questions={b.quest.questions} plays={b.plays ?? []} xp={b.xp_awarded}
               onAnswer={async (i, sel) => { set(await api<Build>(`/quest-builder/builds/${id}/answers`, { method: "POST", body: { question_index: i, selected_index: sel } })); if (i === (b.quest?.questions?.length ?? 5) - 1) refresh(); }} />}
 
-          {b.style === "match" && b.quest.pairs && <MatchPairs pairs={b.quest.pairs} onDone={() => setPlayed(true)} />}
+          {b.style === "match" && b.quest.pairs && <MatchPairs key={round} pairs={b.quest.pairs} onDone={() => setPlayed(true)} onAgain={() => setRound(round + 1)} />}
           {b.style === "flashcards" && b.quest.cards && <Flashcards cards={b.quest.cards} onDone={() => setPlayed(true)} />}
 
           {finished && <Feedback b={b} onSaved={set} onNew={onNew} />}

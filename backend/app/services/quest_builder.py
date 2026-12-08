@@ -10,7 +10,7 @@ from datetime import timedelta
 from uuid import UUID
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.gateway import _limits
@@ -20,13 +20,12 @@ from app.core.timeutil import local_date, utcnow
 from app.db import models as m
 from app.db import session as dbs
 from app.domain import quest_builder as qb
-from app.domain.errors import DuplicateAward
 from app.domain.progression import XPAward
-from app.services import progression, quests
+from app.services import planning, progression, quests
 from app.services.common import log_decision, owned
 
 log = logging.getLogger(__name__)
-DAILY_PRACTICE_XP = 10
+_last_ask = float("-inf")  # when this process last asked Strata anything; see warm()
 
 
 def _ai_on(s: Settings) -> bool:
@@ -36,6 +35,8 @@ def _ai_on(s: Settings) -> bool:
 def _ask(db: Session, s: Settings, player_id: UUID, feature: str, messages: list[dict], answer_tokens: int,
          budget: int, timeout: float):
     """One Strata call; returns parsed JSON or None. Logs an AiRequest row either way."""
+    global _last_ask
+    _last_ask = time.monotonic()
     started, status, usage = time.perf_counter(), "error", {}
     try:
         r = httpx.post(s.ai_base_url.rstrip("/") + "/chat/completions", timeout=timeout,
@@ -56,6 +57,20 @@ def _ask(db: Session, s: Settings, player_id: UUID, feature: str, messages: list
         db.add(m.AiRequest(player_id=player_id, feature=feature, provider=(s.ai_base_url or "")[:80], model=(s.ai_model or "")[:80],
                            status=status, latency_ms=int((time.perf_counter() - started) * 1000),
                            tokens_in=usage.get("prompt_tokens"), tokens_out=usage.get("completion_tokens")))
+
+
+def warm(s: Settings) -> None:
+    """Background: after a long idle Strata needs ~40 s for its first reply. Wake it while the player is still tapping."""
+    global _last_ask
+    if not _ai_on(s) or time.monotonic() - _last_ask < 600:
+        return
+    _last_ask = time.monotonic()
+    try:
+        httpx.post(s.ai_base_url.rstrip("/") + "/chat/completions", timeout=90,
+                   headers={"Authorization": f"Bearer {s.ai_api_key}"} if s.ai_api_key else {},
+                   json={"model": s.ai_model, "messages": [{"role": "user", "content": "hi"}], "max_tokens": 1})
+    except httpx.HTTPError:
+        pass  # the real request reports any problem
 
 
 def _budgets(s: Settings) -> tuple[int, int]:
@@ -110,7 +125,8 @@ def view(row: m.QuestBuild) -> dict:
 
 def intro(db: Session, player: m.Player, settings: Settings) -> dict:
     recent = db.scalars(select(m.QuestBuild).where(m.QuestBuild.player_id == player.id,
-                        m.QuestBuild.status.in_(("building", "ready"))).order_by(m.QuestBuild.created_at.desc()).limit(5)).all()
+                        m.QuestBuild.status.in_(("building", "ready")), m.QuestBuild.completed_at.is_(None),
+                        m.QuestBuild.feedback.is_(None)).order_by(m.QuestBuild.created_at.desc()).limit(5)).all()
     saved = {}
     if player.planner_uses_profile:  # reuse last answers only when the player lets the planner use their profile
         for lane in qb.LANES:
@@ -134,7 +150,7 @@ def next_question(db: Session, player: m.Player, settings: Settings, lane: str, 
     if len(answers) >= qb.MAX_ANSWERS or not _ai_on(settings):
         return {"done": True}
     out = _ask(db, settings, player.id, "quest_followup", qb.followup_messages(lane, style, answers), 160,
-               _budgets(settings)[0], min(settings.ai_timeout_seconds, 25))
+               _budgets(settings)[0], 60)  # room for a cold Strata; the proxy allows 75
     asked = {a["q"].lower() for a in answers}
     q = qb.check_followup(out)
     if not q or (not q["done"] and q["question"].lower() in asked):
@@ -230,17 +246,10 @@ def answer(db: Session, player: m.Player, build_id: UUID, index: int, selected: 
         row.completed_at = now
         score = sum(p["correct"] for p in row.plays)
         day = local_date(player.timezone)
-        # shared cap with Daily five: whatever practice XP today already paid comes off the 10
-        paid = db.scalar(select(func.coalesce(func.sum(m.XpLedger.amount), 0)).where(
-            m.XpLedger.player_id == player.id, m.XpLedger.local_date == day,
-            m.XpLedger.idempotency_key.in_((f"practice:{day.isoformat()}", f"battle:{day.isoformat()}")))) or 0
-        amount = max(0, min(score * 2, DAILY_PRACTICE_XP - paid))
-        try:
-            row.xp_awarded = progression.record_award(db, player.id, XPAward(amount, f"battle:{day.isoformat()}",
-                (("Boss battle answers", str(amount)),) if amount else ()), attribute=row.lane,
-                reason=f"Boss battle: {score}/{len(qs)} correct", at=now, day=day) if amount else 0
-        except DuplicateAward:
-            row.xp_awarded = 0
+        amount = min(score * 2, progression.practice_xp_left(db, player.id, day))
+        row.xp_awarded = progression.record_award(db, player.id, XPAward(amount, f"battle:{row.id}",
+            (("Boss battle answers", str(amount)),) if amount else ()), attribute=row.lane,
+            reason=f"Boss battle: {score}/{len(qs)} correct", at=now, day=day)
         log_decision(db, player.id, code="battle_completed", source="progression", attribute=row.lane,
                      title=f"Boss battle: {score}/{len(qs)} correct", change=f"+{row.xp_awarded} practice XP; no quest cleared",
                      reasons=[qb.VERSION, "Practice shares the 10 XP daily cap and is not proof of real-world mastery"],
@@ -264,6 +273,7 @@ def accept(db: Session, player: m.Player, build_id: UUID) -> dict:
                                    "scheduled_date": local_date(player.timezone), "source": "ai"})
     row.status, row.quest_id = "accepted", UUID(q["id"])
     db.flush()
+    planning.add_to_today(db, player, row.quest_id, c["minutes"])
     return {"build": view(row), "quest": q}
 
 
