@@ -55,6 +55,10 @@ Final metadata: `/opt/ascend-public/smoke-origin.json`; earlier failures retaine
 
 Private OLE release snapshot: `C:\Users\Oleve\AscendPublic\releases\public-play-20261116`, including protected config/TLS copies, image IDs and source-archive SHA256. Final read-back found API/backend/DB healthy and the backup process running (that worker has no Docker healthcheck; its dump/restore was validated separately). Temporary desktop TLS staging copies were removed after verification. This release's backend overlay copies only the cookie-scope files over a verified base: future backend feature changes require a full reviewed build, not blindly rerunning that two-file overlay.
 
+## Install prompt (2026-12-09; on main since 2026-12-15, not on public)
+
+`InstallPrompt.tsx`, `public/manifest.json` and icons offer visitors the site as an installable web app; the Android APK is not used because it only reaches `127.0.0.1:18080`. Chrome/Edge show an Install button, iPhone/iPad show the Share steps, and "Not now" is remembered per browser. 59 frontend tests passed; headless Chrome reported no installability errors for a `/play/` build. Not tried on a physical phone. Current frontend source also needs schema 0013 APIs, so it must not be put on the 0011 public backend alone.
+
 ## Operations and rollback
 
 Use documented [Alpha SSH/sudo](LINUX_LAN_TESTER_HOST.md) and [OLE access](../OLE_OPERATIONS.md). Alpha checks: `sudo docker compose -f /opt/ascend-public/compose.alpha.yml ps`; old readiness `http://127.0.0.1:8083/api/v1/ready`; new readiness `http://127.0.0.1:8083/play/api/v1/ready`. OLE: from `C:\Users\Oleve\AscendPublic`, use `docker compose --env-file .env -f compose.ole.yml ps` and `exec backup /backup.sh`. Do not run an old project or host-wide command by accident.

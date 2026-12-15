@@ -89,3 +89,17 @@ OLE's calling worker is up, operator destination remains privately configured, a
 Remaining external dependency: a usable calling-provider account/caller ID and destination verification. The implemented first adapter is Twilio. A real manual carrier test must follow provider setup and the account's explicit calling opt-in. Continuous conversation, STT/DTMF and automatic coaching calls are still future stages. **No actual phone call was placed during standby recovery.**
 
 References: [Microsoft feature/boot disable procedure](https://learn.microsoft.com/en-us/troubleshoot/windows-server/virtualization/block-users-from-running-virtualization-features-on-specific-computers), [dependent security features](https://learn.microsoft.com/en-us/troubleshoot/windows-client/application-management/virtualization-apps-not-work-with-hyper-v), [calling pilot](../implementation/CALLING_PILOT_2026-11-14.md).
+
+## Pausing Strata (2026-12-09)
+
+While `output/runtime/desktop/pause-model` exists, `standby.ps1` does not start Strata but keeps the SSH forwarding up. The file does not stop a running model; end its `server.py` process tree too. Delete the file to resume (needs 48 GiB free RAM).
+
+## Wi-Fi guest access to Strata (2026-12-14)
+
+Operator asked for Strata to be usable from a friend's laptop on the home Wi-Fi.
+
+- **Before:** `strata-iq3_s.json` had `"host": "0.0.0.0"` and no API key, and the system Python's Private-profile firewall rule let any Wi-Fi device use Strata, its settings and its tools. It now says `127.0.0.1` (backup `J:/model/Strata/strata-iq3_s.20261214-193056.pre-lan-gate.json`); Ascend is unaffected because its SSH bridge lands on loopback.
+- **Gate:** `deploy/desktop/strata_gate.py`, started and restarted by `standby.ps1`, listens on `0.0.0.0:8091` with the system Python (the existing Private-profile rule; no firewall change; Public-profile cable is not covered). Keys: one per line in git-ignored `output/runtime/desktop/friend-keys.txt`, re-read on every request (delete a line to revoke; delete the file and the gate stops at the next restart).
+- **Rules:** the chat page, its files and `/health` are open; everything else needs a key. Settings, config, workspace, MCP, load/unload/VRAM, slots and monitor routes return 403 even with a key. `strata_mcp` is removed from request bodies, so guests never run Strata's tools on this PC. `/metrics` is returned without the request list.
+- **Checks:** `deploy/desktop/test_strata_gate.py` passes. From OLE (192.168.1.7), against a GPU-free mock Strata: page and health 200, chat without key 401, OpenAI and Anthropic calls with key 200, `/unload` 403, port 8080 no longer reachable. The chat page streamed a reply through the gate in a browser. Not yet tried with the real model or from the friend's laptop.
+- **Friend handout:** git-ignored `output/runtime/desktop/strata-for-friend.html` (contains the key).

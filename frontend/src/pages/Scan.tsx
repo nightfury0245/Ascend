@@ -236,7 +236,7 @@ function Workout({ cat, d, exits, leave, onDone }: { cat: Catalogue; d: DraftApi
 
 /* ------------------------------------------------------------------ career: one screen */
 
-const MAX_CV = 2_000_000;
+const MAX_CV = 10_000_000;
 
 function readBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -289,7 +289,7 @@ function Career({ cat, d, exits, leave, onDone }: { cat: Catalogue; d: DraftApi;
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > MAX_CV) { toast("Upload a file under 2 MB.", true); return; }
+    if (file.size > MAX_CV) { toast("Upload a file under 10 MB.", true); return; }
     setCvBusy(true);
     try {
       d.setView(await api<ScanView>("/scans/career/cv", { method: "POST", body: { filename: file.name, content_base64: await readBase64(file) } }));

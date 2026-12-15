@@ -128,7 +128,7 @@ def propose(db: Session, player: m.Player, settings: Settings, lane: str) -> dic
 
 # ---------------------------------------------------------------- CV (DATA-DOMAIN-SCANS-001 source ingest)
 
-MAX_CV_BYTES = 2_000_000
+MAX_CV_BYTES = 10_000_000   # designed CVs with photos run past 2 MB
 CV_SUMMARY_VERSION = "cv-skills-v1"
 
 
@@ -140,7 +140,7 @@ def _cv_text(filename: str, raw: bytes) -> str:
     if ext == "docx":
         try:
             with zipfile.ZipFile(io.BytesIO(raw)) as z:
-                if z.getinfo("word/document.xml").file_size > 10 * MAX_CV_BYTES:   # zip bomb guard
+                if z.getinfo("word/document.xml").file_size > 20_000_000:   # zip bomb guard: the text part of a real CV is far smaller
                     raise ApiError(400, "invalid_cv", "That document is too large to read.")
                 xml = z.read("word/document.xml").decode("utf-8", errors="replace")
         except (zipfile.BadZipFile, KeyError) as exc:
@@ -166,7 +166,7 @@ def add_cv(db: Session, player: m.Player, filename: str, content_base64: str) ->
     except (binascii.Error, ValueError) as exc:
         raise ApiError(400, "invalid_cv", "The file didn't arrive intact. Try again.") from exc
     if not raw or len(raw) > MAX_CV_BYTES:
-        raise ApiError(400, "invalid_cv", "Upload a file under 2 MB.")
+        raise ApiError(400, "invalid_cv", "Upload a file under 10 MB.")
     skills = sc.cv_skills(_cv_text(filename, raw))
     old = _cv(db, player)
     if old is not None:

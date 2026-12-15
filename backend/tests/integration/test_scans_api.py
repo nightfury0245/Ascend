@@ -139,3 +139,15 @@ def test_two_minute_route_accepts_the_same_edits_the_ui_sends(client):
     q = client.get(f"{API}/quests/{accepted.json()['accepted']['quest_ids'][0]}", headers=h).json()
     assert q["minimum_minutes"] <= q["estimated_minutes"] == 2
     assert q["expected_outcome"] and q["completion_criteria"]
+
+
+def test_cv_up_to_10_mb_is_read_and_a_bigger_one_gets_a_clear_message(client):
+    import base64
+    h = _ready(client)
+    big = b"Data analyst. Skills: Python, SQL, Excel.\n" + b" " * 8_000_000   # a designed CV: mostly non-text bytes
+    r = client.post(f"{API}/scans/career/cv", headers=h, json={"filename": "cv.txt", "content_base64": base64.b64encode(big).decode()})
+    assert r.status_code == 200, r.text
+    assert r.json()["cv"] is not None
+    too_big = base64.b64encode(b"x" * 10_000_001).decode()
+    r = client.post(f"{API}/scans/career/cv", headers=h, json={"filename": "cv.txt", "content_base64": too_big})
+    assert r.status_code == 400 and "10 MB" in r.text

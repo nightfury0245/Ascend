@@ -1,5 +1,7 @@
 # Couch Life documentation bible
 
+**Start here (owner):** [Ascend MVP owner's guide](MVP.md): what is live, how to use it, how to run it.
+
 **Current chat scope —2026-11-16:** operator requested **documentation only for now**. This conversation maintains records, research and plans; implementation/deployment/runtime work is not being continued. Completed release evidence below remains historical fact, and backlog items remain proposals until implementation is explicitly resumed. See [agent instructions](../AGENTS.md).
 
 **Deployed public site —2026-11-16:** [New Ascend /play](https://ascend.tdklab.online/play/) uses Alpha frontend → OLE private backend/data/speech → desktop Strata, through the **same existing Cloudflare tunnel/hostname**. Original root site/data remain separate on Alpha. [Deployment/access/rollback](operations/PUBLIC_SIDE_BY_SIDE.md), [canonical infrastructure map](operations/INFRASTRUCTURE.md). Public signup/CSRF/CV/Strata/speech-readiness smoke passed; no quest redesign or native background calling is implied. Earlier dated pending-cutover/hostname proposals below are historical.

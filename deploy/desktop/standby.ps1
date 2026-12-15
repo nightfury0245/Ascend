@@ -12,6 +12,10 @@ $server='J:\model\Strata\serve\server.py'
 $config='J:\model\Strata\strata-iq3_s.json'
 $key='E:\Local_LLM\infrastructure\ssh\laptop_worker_ed25519'
 $knownHosts='E:\Local_LLM\infrastructure\ssh\known_hosts'
+# guests on the home Wi-Fi reach Strata only through this key-checked gate (system Python: its Private-profile firewall rule)
+$gatePython='C:\Program Files\Python312\python.exe'
+$gateKeys=Join-Path $stateRoot 'friend-keys.txt'
+$phoneLink=Join-Path $repoRoot 'mobile/android/phone_link.py'
 foreach($file in @($ssh,$python,$server,$config,$key,$knownHosts)) {if(-not (Test-Path -LiteralPath $file)) {throw ('Required runtime file missing: '+$file)}}
 function Read-ModelHealth {
     try { $health=Invoke-RestMethod 'http://127.0.0.1:8080/health' -TimeoutSec 3; if($health.service -eq 'strata') {return @{available=$true;loaded=[bool]$health.loaded;model=$health.model}} } catch {}
@@ -26,6 +30,10 @@ $created=$false
 $mutex=New-Object System.Threading.Mutex($true,'Local\AscendDesktopStandby',[ref]$created)
 if(-not $created) {$mutex.Dispose();exit 0}
 $tunnel=$null
+$gate=$null
+$phones=$null
+$lastPhonesStart=[datetime]::MinValue
+$lastGateStart=[datetime]::MinValue
 $model=$null
 $lastModelStart=[datetime]::MinValue
 $lastTunnelStart=[datetime]::MinValue
@@ -40,6 +48,7 @@ try {
             $portBusy=[bool](Get-NetTCPConnection -State Listen -LocalPort 8080 -ErrorAction SilentlyContinue)
             if($model -and -not $model.HasExited) {$modelState='starting_or_busy'}
             elseif($portBusy) {$modelState='port_8080_occupied_not_replaced'}
+            elseif(Test-Path -LiteralPath (Join-Path $stateRoot 'pause-model')) {$modelState='paused'}  # delete the file to resume
             elseif($free -lt 48) {$modelState='waiting_for_48_gib_free_ram'}
             elseif(($now-$lastModelStart).TotalSeconds -ge 300) {
                 $lastModelStart=$now
@@ -56,9 +65,17 @@ try {
                 '-L','127.0.0.1:18083:127.0.0.1:8083','-R','127.0.0.1:18090:127.0.0.1:8080','Oleve@192.168.1.7')
             $tunnel=Start-Process -FilePath $ssh -ArgumentList $arguments -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $stateRoot 'ssh-stderr.log')
         }
+        if((Test-Path -LiteralPath $gateKeys) -and ((-not $gate) -or $gate.HasExited) -and ($now-$lastGateStart).TotalSeconds -ge 30) {
+            $lastGateStart=$now
+            $gate=Start-Process -FilePath $gatePython -ArgumentList @((Join-Path $PSScriptRoot 'strata_gate.py'),$gateKeys,'--port','8091') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stateRoot 'gate.log') -RedirectStandardError (Join-Path $stateRoot 'gate-stderr.log')
+        }
+        if(((-not $phones) -or $phones.HasExited) -and ($now-$lastPhonesStart).TotalSeconds -ge 60) {  # keeps the paired phones linked to Ascend
+            $lastPhonesStart=$now
+            $phones=Start-Process -FilePath $gatePython -ArgumentList @($phoneLink) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stateRoot 'phone-link.log') -RedirectStandardError (Join-Path $stateRoot 'phone-link-stderr.log')
+        }
         $tunnelUp=[bool]($tunnel -and -not $tunnel.HasExited)
         $status=@{observed_at=$now.ToString('o');model_state=$modelState;model_loaded=$health.loaded;model=$health.model;
-            free_ram_gib=$free;tunnel_process_running=$tunnelUp;supervisor_pid=$PID;model_launcher_pid=if($model){$model.Id}else{$null};
+            free_ram_gib=$free;tunnel_process_running=$tunnelUp;gate_running=[bool]($gate -and -not $gate.HasExited);phone_link_running=[bool]($phones -and -not $phones.HasExited);supervisor_pid=$PID;model_launcher_pid=if($model){$model.Id}else{$null};
             hypervisor_present=(Get-CimInstance Win32_ComputerSystem).HypervisorPresent;restart_backoff_seconds=300;
             note='Process liveness is not endpoint readiness; use the OLE/backend probes to verify the full path.'}
         $status | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $stateFile -Encoding UTF8

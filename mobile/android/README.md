@@ -29,7 +29,7 @@ Phone WebView http://127.0.0.1:18080
   -> OLE loopback :8080 -> existing web/API/PostgreSQL
 ```
 
-The desktop and OLE must be running, the desktop standby supervisor must have restored its SSH tunnel, and wireless debugging must remain connected. Phone Wi-Fi/ADB disconnection or desktop reboot can drop the phone reverse mapping. No unattended phone reconnect task was added. This is not yet usable independently over mobile data/away from this setup.
+The desktop and OLE must be running, the desktop standby supervisor must have restored its SSH tunnel, and wireless debugging must remain connected. Phone Wi-Fi/ADB disconnection or desktop reboot can drop the phone reverse mapping. Since 2026-12-15 `phone_link.py` (run by the desktop standby supervisor) reconnects and restores the forwarding automatically; see below. This is not yet usable independently over mobile data/away from this setup.
 
 From desktop PowerShell, with the paired phones unlocked and wireless debugging enabled on the same Wi-Fi:
 
@@ -86,3 +86,11 @@ APK SHA256: `FEF0DDC2A689932B5CB15FEDBC950F4E8E6298C06CE3AA12DD54317ABEB285F3`. 
 
 See [current voice implementation](../../docs/implementation/INTERNET_CALLING_2026-11-15.md). The older shell/version1 records below describe the original INTERNET-only package. `build.ps1` now explicitly loads both .NET compression assemblies for Windows PowerShell5.
 
+
+## Automatic reconnect (2026-12-15)
+
+`phone_link.py` runs under `deploy/desktop/standby.ps1` (log: `output/runtime/desktop/phone-link.log`). Every 30 s it checks both phones on adb server port 5038; a missing phone is probed at most every 2 minutes on its own address (TCP 30000-49999), because adb's mDNS discovery finds nothing on this PC. It connects, then restores only `tcp:18080`. It never pairs or changes phone settings.
+
+- Test: Redmi disconnected and its forwarding removed; the script reconnected it and the phone got `ready` from Ascend. Pixel linked after re-pairing. A real Wi-Fi leave/return was not tested.
+- Pixel had silently stopped trusting the PC: Android revokes wireless-debugging trust after 7 days unused (`adb_allowed_connection_time` = 604800000). Re-paired 2026-12-15 with the owner's code. Turning on **Developer options > Disable adb authorization timeout** on each phone avoids this; left to the owner.
+- Still needs wireless debugging switched on. If a phone turns it off (some do after a reboot or leaving Wi-Fi), switch it back on; the script then reconnects within about 2 minutes.

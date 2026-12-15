@@ -314,7 +314,7 @@ class ScanDraftIn(Strict):
 class ScanCvIn(Strict):
     """A CV for the Career route, read once on the server. Only its derived skill list is kept."""
     filename: str = Field(min_length=1, max_length=200)
-    content_base64: str = Field(min_length=4, max_length=2_700_000)   # 2 MB of file
+    content_base64: str = Field(min_length=4, max_length=13_400_000)   # 10 MB of file as base64
 
 
 class ScanEdit(Strict):
