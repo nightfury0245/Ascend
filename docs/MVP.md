@@ -15,7 +15,7 @@ It is not a medical, financial or therapy product. The AI suggests and builds; t
 | Piece | Where | Notes |
 |---|---|---|
 | **Main app (the MVP)** | OLE `192.168.1.7`, Docker project `player-system` | Website, API and PostgreSQL. Not on the internet. |
-| **Strata (the AI model)** | This desktop, `127.0.0.1:8080` | Used for quest building, follow-up questions and coaching. Ascend still works when it is off. |
+| **Strata (the AI model)** | This desktop, `127.0.0.1:8080` | Used for quest building, follow-up questions and coaching. **Loads only when asked** and unloads after 15 idle minutes. Ascend still works when it is off. |
 | **Speech for calls** | OLE (`player-system-audio`) | Speech-to-text and text-to-speech for in-app calls. |
 | **Bridge** | Desktop supervisor (`Ascend Desktop Standby` task) | SSH tunnel: desktop `127.0.0.1:18080` → OLE app; OLE → desktop Strata. Also runs the phone reconnect and the Strata gate. |
 | Public site `ascend.tdklab.online/play/` | Alpha frontend → OLE `ascend-public` | **Older** release (schema 0011), separate accounts. Not the MVP. |
@@ -88,7 +88,9 @@ It does not work over mobile data or away from home yet.
 - **Call Ascend:** a turn-based voice call inside the app (microphone only after you allow it). Calls never give XP or change quests.
 - Devices, password, **export your data** and delete your account.
 
-## When Strata is off
+## When Strata is off or asleep
+
+Strata runs **on demand**: the first request after a quiet spell loads the model (about 1 to 1½ minutes), and 15 minutes without requests unload it again, freeing the graphics card and about 35 GB of RAM. Opening **Quests** or **New quest** wakes it in the background. While a game holds the graphics card, a load is refused instead of fighting the game.
 
 Ascend keeps working. Quests, plans, streaks and Daily five (from the checked question bank) still run. Quest Builder, Strata follow-ups and AI coaching wait until Strata is back.
 
@@ -96,8 +98,8 @@ Ascend keeps working. Quests, plans, streaks and Daily five (from the checked qu
 
 | Task | How |
 |---|---|
-| **Free the PC for gaming** | Run `New-Item -ItemType File -Force 'E:\Gigs\Couch\Ascend\output\runtime\desktop\pause-model'; Get-CimInstance Win32_Process \| Where-Object { $_.CommandLine -like '*Strata\serve\server.py*' } \| ForEach-Object { taskkill /PID $_.ProcessId /T /F }`. The file keeps the supervisor from restarting it. |
-| **Start Strata again** | Close the game, then run `Remove-Item 'E:\Gigs\Couch\Ascend\output\runtime\desktop\pause-model'`. It needs 48 GB of free RAM and starts within a minute or so. |
+| **Free the PC for gaming** | Usually nothing: the model unloads after 15 idle minutes and won't load while a game holds the graphics card. To switch it off completely, run `New-Item -ItemType File -Force 'E:\Gigs\Couch\Ascend\output\runtime\desktop\pause-model'; Get-CimInstance Win32_Process \| Where-Object { $_.CommandLine -like '*Strata\serve\server.py*' } \| ForEach-Object { taskkill /PID $_.ProcessId /T /F }`. The file keeps the supervisor from restarting it. |
+| **Start Strata again** | Run `Remove-Item 'E:\Gigs\Couch\Ascend\output\runtime\desktop\pause-model'`. The server is back within a minute; the model loads on the next request. |
 | **Check status** | `output/runtime/desktop/status.json` shows model, tunnel, gate and phone-link state. |
 | **Phones** | Reconnected automatically every 30 s to 2 min (`mobile/android/phone_link.py`, log `output/runtime/desktop/phone-link.log`). Keep **Wireless debugging** on. Turn on **Developer options → Disable adb authorization timeout**, or the phone stops trusting the PC after 7 days and needs a new pairing code. |
 | **Friend's access to Strata** | `http://192.168.1.171:8091` with a key from `output/runtime/desktop/friend-keys.txt` (one key per line; delete a line to revoke). Guests can chat and use the API only; no settings, files or tools. Handout: `output/runtime/desktop/strata-for-friend.html`. |

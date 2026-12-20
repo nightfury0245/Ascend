@@ -43,16 +43,17 @@ try {
         $now=Get-Date
         $free=[Math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB,2)
         $health=Read-ModelHealth
-        $modelState=if($health.loaded){'ready'}elseif($health.available){'server_up_model_not_loaded'}else{'offline'}
+        $modelState=if($health.loaded){'ready'}elseif($health.available){'idle_unloaded'}else{'offline'}
         if(-not $health.available) {
             $portBusy=[bool](Get-NetTCPConnection -State Listen -LocalPort 8080 -ErrorAction SilentlyContinue)
             if($model -and -not $model.HasExited) {$modelState='starting_or_busy'}
             elseif($portBusy) {$modelState='port_8080_occupied_not_replaced'}
             elseif(Test-Path -LiteralPath (Join-Path $stateRoot 'pause-model')) {$modelState='paused'}  # delete the file to resume
-            elseif($free -lt 48) {$modelState='waiting_for_48_gib_free_ram'}
             elseif(($now-$lastModelStart).TotalSeconds -ge 300) {
                 $lastModelStart=$now
-                $model=Start-Process -FilePath $python -ArgumentList @($server,'--engine','strata','--config',$config,'--port','8080') -WorkingDirectory 'J:\model\Strata' -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stateRoot 'strata-stdout.log') -RedirectStandardError (Join-Path $stateRoot 'strata-stderr.log')
+                # on demand: the server starts empty, the first request loads the model (~1 min), 15 idle minutes unload it,
+                # and a load is refused (503) while another program holds the GPU, e.g. a game
+                $model=Start-Process -FilePath $python -ArgumentList @($server,'--engine','strata','--config',$config,'--port','8080','--lazy','--idle-unload','900','--min-free-vram-mib','9000') -WorkingDirectory 'J:\model\Strata' -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stateRoot 'strata-stdout.log') -RedirectStandardError (Join-Path $stateRoot 'strata-stderr.log')
                 $modelState='starting'
             }
         }

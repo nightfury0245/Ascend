@@ -36,7 +36,7 @@ The supervisor:
 
 1. Uses a single-instance mutex and checks Strata's `/health`; it does not start duplicate model servers or kill an unrelated process occupying port 8080.
 2. Starts the existing `J:\model\Strata\.venv\Scripts\python.exe` and saved IQ3_S config, without opening a browser. No new GPU models were installed.
-3. Requires at least 48 GiB free RAM before a new model launch and backs off for five minutes between launches. An alive/busy server is not killed because one health request failed; a hung process can still need manual diagnosis. Strata owns its internal engine reload behavior.
+3. Starts the model server empty, with no free-RAM check (see "Strata on demand"), and backs off for five minutes between launches. An alive/busy server is not killed because one health request failed; a hung process can still need manual diagnosis. Strata owns its internal engine reload behavior.
 4. Opens/reconnects key-only SSH with pinned host verification and loopback-only forwards:
    - desktop 18080 → OLE main web 8080;
    - desktop 18082/18083 → OLE comparison 8082/8083;
@@ -92,7 +92,7 @@ References: [Microsoft feature/boot disable procedure](https://learn.microsoft.c
 
 ## Pausing Strata (2026-12-09)
 
-While `output/runtime/desktop/pause-model` exists, `standby.ps1` does not start Strata but keeps the SSH forwarding up. The file does not stop a running model; end its `server.py` process tree too. Delete the file to resume (needs 48 GiB free RAM).
+While `output/runtime/desktop/pause-model` exists, `standby.ps1` does not start Strata but keeps the SSH forwarding up. The file does not stop a running model; end its `server.py` process tree too. Delete the file to resume (since 2026-12-15 the server starts empty; see "Strata on demand").
 
 ## Wi-Fi guest access to Strata (2026-12-14)
 
@@ -103,3 +103,13 @@ Operator asked for Strata to be usable from a friend's laptop on the home Wi-Fi.
 - **Rules:** the chat page, its files and `/health` are open; everything else needs a key. Settings, config, workspace, MCP, load/unload/VRAM, slots and monitor routes return 403 even with a key. `strata_mcp` is removed from request bodies, so guests never run Strata's tools on this PC. `/metrics` is returned without the request list.
 - **Checks:** `deploy/desktop/test_strata_gate.py` passes. From OLE (192.168.1.7), against a GPU-free mock Strata: page and health 200, chat without key 401, OpenAI and Anthropic calls with key 200, `/unload` 403, port 8080 no longer reachable. The chat page streamed a reply through the gate in a browser. Not yet tried with the real model or from the friend's laptop.
 - **Friend handout:** git-ignored `output/runtime/desktop/strata-for-friend.html` (contains the key).
+
+## Strata on demand (2026-12-15)
+
+Operator asked for the model to load only when someone asks. `standby.ps1` now starts Strata with `--lazy --idle-unload 900 --min-free-vram-mib 9000` and no longer waits for 48 GiB of free RAM (the server starts empty).
+
+- Measured: server up in 5 s with 0 MiB VRAM. A cold request from OLE through the friend gate answered in 76 s; after `POST /unload` (VRAM 0 MiB, 42.6 GiB RAM free) a reload answered in 65 s.
+- Ascend: the Quest Builder's wake call (90 s) and build limit (150 s) cover a load. Calls under the general 30 s limit, the 60 s follow-ups and the 10 s practice generation fall back to their non-AI path on a cold load.
+- A load while another program holds more than ~3 GB of VRAM gets 503. The `pause-model` file still keeps the server off entirely.
+- The idle unload fired on its own on 2026-12-15 at 16:58 (`model unloaded after 900 s idle`).
+- Not yet observed: a load refused during a real game.
