@@ -1,20 +1,16 @@
 import type { Quest } from "../api/types";
 import { kindLabel, useQuestFlow } from "../flows/QuestFlow";
-import { ATTR, Glyph, acStyle, fmtDate, fmtTime } from "./ui";
+import { ATTR, Glyph, acStyle, dayLabel } from "./ui";
 
-const STATUS_LABEL: Record<string, string> = { in_progress: "In progress", paused: "Paused", done: "Done", skipped: "Skipped", cancelled: "Cancelled", expired: "Expired" };
+const STATUS_LABEL: Record<string, string> = { in_progress: "In progress", paused: "Paused", done: "Done", skipped: "Set aside", cancelled: "Removed", expired: "Lapsed" };
 
-export function QuestRow({ q, start, sealed = false, reveal = false, showDate = false, note }: { q: Quest; start?: string; sealed?: boolean; reveal?: boolean; showDate?: boolean; note?: string }) {
+/** One quest in a list. `minutes` is the planned length when it differs from the estimate. */
+export function QuestRow({ q, start, minutes, sealed = false, reveal = false, showDate = false, note }: { q: Quest; start?: string; minutes?: number; sealed?: boolean; reveal?: boolean; showDate?: boolean; note?: string }) {
   const flow = useQuestFlow();
-  if (sealed) {
-    return (
-      <div className="q sealed" aria-label="Sealed exploration quest">
-        <span className="glyph" aria-hidden="true"><span>?</span></span>
-        <div><div className="t">SEALED</div><div className="s">Clear today's core quests to unseal an exploration quest.</div></div>
-      </div>
-    );
-  }
-  const done = q.status === "done";
+  if (sealed) return (
+    <div className="q sealed"><span className="glyph" aria-hidden="true"><span>?</span></span>
+      <div><div className="t">SEALED</div><div className="s">Opens when today’s quests are clear.</div></div><div /></div>);
+  const done = q.status === "done", mins = minutes ?? q.estimated_minutes, when = start ?? (showDate && q.scheduled_date ? dayLabel(q.scheduled_date) : null);
   return (
     <button type="button" className={`q ${done ? "done" : ""} ${reveal ? "reveal" : ""}`} style={acStyle(q.attribute)} onClick={() => flow.open(q)}
       aria-label={`${q.title}, ${kindLabel(q)}, ${ATTR[q.attribute].name}${STATUS_LABEL[q.status] ? `, ${STATUS_LABEL[q.status]}` : ""}`}>
@@ -24,18 +20,12 @@ export function QuestRow({ q, start, sealed = false, reveal = false, showDate = 
         <div className="meta" style={{ marginTop: 2 }}>
           <span className={q.kind === "challenge" || q.is_trial ? "chal" : q.kind === "exploration" ? "expl" : q.kind === "main" ? "core" : ""}>{kindLabel(q)}</span>
           <span>{q.skill_name ?? ATTR[q.attribute].name}</span>
-          {q.goal_title && <span>{q.goal_title}</span>}
-          {q.host_category && <span className="slot">During {q.host_category} time</span>}
-          {STATUS_LABEL[q.status] && <span className={done ? "good" : ""}>{STATUS_LABEL[q.status]}{done && q.outcome && q.outcome !== "cleared" ? ` (${q.outcome.replace("_", " ")})` : ""}</span>}
-          {note && <span>{note}</span>}
+          {q.touches && <span>touches {ATTR[q.touches].name}</span>}
+          {STATUS_LABEL[q.status] && !done && <span>{STATUS_LABEL[q.status]}</span>}
+          {note && <span className="good">{note}</span>}
         </div>
       </div>
-      <div className="r">
-        <b>{done ? `+${q.xp_awarded} XP` : start ?? (showDate && q.scheduled_date ? fmtDate(q.scheduled_date) : `${q.estimated_minutes}m`)}</b>
-        {!done && (start || showDate) ? `${q.estimated_minutes} min` : ""}
-      </div>
+      <div className="r"><b>{done ? `+${q.xp_awarded} XP` : when ?? `${mins}m`}</b>{!done && when ? `${mins} min` : ""}</div>
     </button>
   );
 }
-
-export const startLabel = (iso: string) => fmtTime(iso);

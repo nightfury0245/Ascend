@@ -5,7 +5,13 @@ stamp=$(date +%Y-%m-%d_%H%M)
 out="/backups/player_${stamp}.dump"
 pg_dump -Fc --no-owner -f "${out}.partial"
 if [ -n "${BACKUP_AGE_RECIPIENT:-}" ]; then
-  age -r "$BACKUP_AGE_RECIPIENT" -o "${out}.age" "${out}.partial" && rm -f "${out}.partial"
+  # "a && b" hides a failed "a" from set -e, so a wrong key used to print "backup ok" with nothing encrypted.
+  if ! age -r "$BACKUP_AGE_RECIPIENT" -o "${out}.age" "${out}.partial"; then
+    rm -f "${out}.age"
+    echo "encryption failed: check BACKUP_AGE_RECIPIENT. An unencrypted copy is at ${out}.partial" >&2
+    exit 1
+  fi
+  rm -f "${out}.partial"
   out="${out}.age"
 else
   mv "${out}.partial" "$out"

@@ -91,6 +91,14 @@ def _last_feedback(db: Session, player: m.Player, lane: str) -> str | None:
                      m.QuestBuild.feedback.is_not(None)).order_by(m.QuestBuild.created_at.desc()).limit(1))
 
 
+def _tap_only(player: m.Player, lane: str, answers: list[dict]) -> list[dict]:
+    """Mind: only the answers tapped from Ascend's own list go to Strata, unless the Player turned free text on (MIND-02)."""
+    if lane != "mind" or player.mind_ai:
+        return answers
+    known = {(q, o) for q, opts in qb.FIXED["mind"] for o in opts}
+    return [a for a in answers if (a["q"], a["a"]) in known]
+
+
 def _expire(row: m.QuestBuild) -> None:
     # a build orphaned by a restart or a stuck model must not spin forever
     if row.status == "building" and utcnow() - row.created_at > timedelta(seconds=row.eta_seconds * 3 + 120):
@@ -147,9 +155,9 @@ def next_question(db: Session, player: m.Player, settings: Settings, lane: str, 
         answers = qb.clean_answers(lane, answers)
     except ValueError:
         raise ApiError(400, "invalid_answers", "Answer the questions with the options shown, or a short reply.")
-    if len(answers) >= qb.MAX_ANSWERS or not _ai_on(settings):
+    if len(answers) >= qb.MAX_ANSWERS or not _ai_on(settings) or (lane == "mind" and not player.mind_ai):
         return {"done": True}
-    out = _ask(db, settings, player.id, "quest_followup", qb.followup_messages(lane, style, answers), 160,
+    out = _ask(db, settings, player.id, "quest_followup", qb.followup_messages(lane, style, _tap_only(player, lane, answers)), 160,
                _budgets(settings)[0], 60)  # room for a cold Strata; the proxy allows 75
     asked = {a["q"].lower() for a in answers}
     q = qb.check_followup(out)
@@ -169,7 +177,16 @@ def start(db: Session, player: m.Player, settings: Settings, lane: str, style: s
     if len(answers) < 2:
         raise ApiError(400, "invalid_answers", "Answer the first two questions so the quest fits you.")
     if not _ai_on(settings):
-        raise ApiError(409, "ai_off", "Strata is switched off, so it can't build a quest right now. Write one yourself instead.")
+        if style != "mission":
+            raise ApiError(409, "ai_off", "This style needs Strata, which is switched off right now. A mission works without it.")
+        seen = set(db.scalars(select(m.QuestBuild.content["title"].astext).where(m.QuestBuild.player_id == player.id, m.QuestBuild.lane == lane,
+                                                                                m.QuestBuild.content.is_not(None))))
+        row = m.QuestBuild(player_id=player.id, lane=lane, style=style, answers=answers, eta_seconds=1, status="ready", finished_at=utcnow(),
+                           content=qb.from_catalogue(lane, seen))
+        db.add(row)
+        db.flush()
+        db.refresh(row)
+        return view(row), None
     db.refresh(player, with_for_update=True)  # one build at a time per player
     busy = db.scalar(select(m.QuestBuild).where(m.QuestBuild.player_id == player.id, m.QuestBuild.status == "building"))
     if busy:
@@ -192,7 +209,7 @@ def run(build_id: UUID, settings: Settings) -> None:
         if not row or row.status != "building":
             return
         player = db.get(m.Player, row.player_id)
-        msgs = qb.build_messages(row.lane, row.style, row.answers, _last_feedback(db, player, row.lane))
+        msgs = qb.build_messages(row.lane, row.style, _tap_only(player, row.lane, row.answers), _last_feedback(db, player, row.lane))
         db.commit()  # don't hold a transaction open while Strata thinks for a minute
         content = None
         for _ in range(2):  # one retry: a rejected or dropped reply is common enough to be worth a second try
@@ -273,7 +290,7 @@ def accept(db: Session, player: m.Player, build_id: UUID) -> dict:
                                    "scheduled_date": local_date(player.timezone), "source": "ai"})
     row.status, row.quest_id = "accepted", UUID(q["id"])
     db.flush()
-    planning.add_to_today(db, player, row.quest_id, c["minutes"])
+    planning.add_to_today(db, player, row.quest_id, planning.ACCEPTED)
     return {"build": view(row), "quest": q}
 
 

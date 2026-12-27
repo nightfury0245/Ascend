@@ -19,7 +19,7 @@ from app.ai.gateway import deterministic_goal
 def probes() -> dict:
     cfg = ProgressionConfig()
     now = datetime(2026, 11, 14, 10, tzinfo=timezone.utc)
-    career_size = len(ATTRIBUTES[AttributeKey.CAREER].skills)
+    career_size = len(ATTRIBUTES[AttributeKey.WORK].skills)
     state, evidence, progression = SkillState.UNDISCOVERED, [], []
     for n in range(1, 7):
         at = now + timedelta(days=n - 1)
@@ -46,19 +46,19 @@ def probes() -> dict:
         for start in STARTS:
             for place in ENVIRONMENTS:
                 data = {"goal": goal, "start": start, "environment": place, "sports": ["badminton"], "days": 3}
-                route = build_route("workout", data, 10)
-                workouts.append({"input": {"lane": "workout", "answers": data, "available_minutes": 10},
+                route = build_route("body", data, 10)
+                workouts.append({"input": {"lane": "body", "answers": data, "available_minutes": 10},
                                  "output": route, "flags": ["over_available_minutes"] if route["quests"][0]["minutes"] > 10 else []})
     career_capacity = []
     for minutes in (0, 3, 5, 10, 30, 60):
-        route = build_route("career", {"outcome": "interview"}, minutes)
+        route = build_route("work", {"outcome": "interview"}, minutes)
         career_capacity.append({"input": {"outcome": "interview", "available_minutes": minutes},
                                 "output": route,
                                 "over_budget": route["quests"][0]["minutes"] > minutes})
     bored = fb.Feedback(QuestOutcome.CLEARED, 5, Feel.RIGHT, 1, help=HelpLevel.NONE)
     adaptations = fb.adaptations(bored, skill_name="Knowledge", difficulty=1, estimated_minutes=10,
                                  previous_for_skill=[fb.PastAttempt(QuestOutcome.CLEARED, Feel.RIGHT, HelpLevel.NONE, 1)])
-    rules = build_route("career", {"outcome": "learn_skill"}, 10)
+    rules = build_route("work", {"outcome": "learn_skill"}, 10)
     validator = []
     for label, title, criteria, description in (
         ("empty_criteria", "Complete one Python exercise", [], "Save a function and test it."),
@@ -72,10 +72,10 @@ def probes() -> dict:
         validator.append({"case": label, "input": candidate, "accepted": validate_ai_route(candidate, rules)})
     routing = []
     for text, expected in (
-        ("Go to bed earlier", "health"), ("A screen-free wind-down tonight", "health"),
+        ("Go to bed earlier", "body"), ("A screen-free wind-down tonight", "mind"),
         ("Get along better with my wife", "relationships"), ("Talk to my sister more often", "relationships"),
-        ("Get a promotion", "career"), ("Get better at badminton", "workout"),
-        ("Build a savings buffer", "money"), ("Learn Python", "career"),
+        ("Get a promotion", "work"), ("Get better at badminton", "body"),
+        ("Build a savings buffer", "money"), ("Learn Python", "learning"),
     ):
         result = deterministic_goal(text).model_dump()
         routing.append({"input": text, "expected_lane": expected, "output": result, "matches_expected": result["attribute"] == expected})

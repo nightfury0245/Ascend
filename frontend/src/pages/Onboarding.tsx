@@ -1,115 +1,106 @@
-import { useState } from "react";
+/* Two screens and a first mission (ONB-01 to ONB-03). Nothing is asked that the Player might not know yet. */
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api, issues } from "../api/client";
-import type { AttrKey, Me, Priority } from "../api/types";
+import { envelope, setJourneyQuest } from "../api/track";
+import type { AttrKey, Me, Priority, Quest, Status } from "../api/types";
 import { ATTR_ORDER } from "../api/types";
-import { Glyph, acStyle } from "../components/ui";
+import { ATTR, Bar, Emblem, Glyph, STRENGTH, STRENGTHS, Seg, Strength, Win, acStyle, useToast } from "../components/ui";
+import { Dia, useQuestFlow } from "../flows/QuestFlow";
 
-const FOCUSES: { attribute: AttrKey; label: string; detail: string; skill: string; value: string }[] = [
-  { attribute: "money", label: "Money", detail: "Save, spend on purpose, get stable", skill: "financial_discipline", value: "Security" },
-  { attribute: "career", label: "Career", detail: "Build skill and professional momentum", skill: "knowledge", value: "Growth" },
-  { attribute: "relationships", label: "Relationships", detail: "Show up for your people", skill: "family", value: "Family" },
-  { attribute: "workout", label: "Workout", detail: "Train and move", skill: "strength", value: "Strength" },
-  { attribute: "health", label: "Health", detail: "Sleep, eat and recover well", skill: "recovery", value: "Health" },
-];
+const WISH: Record<AttrKey, string> = { body: "More energy", mind: "A calmer mind", money: "Feeling secure with money", relationships: "More time with my people",
+  work: "Work that feels worth it", learning: "Time for things I love" };
+const WEIGHT: Record<Priority, number> = { focus: 1, grow: 0.6, maintain: 0.3, dormant: 0 };
+const LIGHT = Object.fromEntries(ATTR_ORDER.map((k) => [k, "maintain"])) as Record<AttrKey, Priority>;
 
-const priorityFor = (selected: AttrKey[]): Record<AttrKey, Priority> => Object.fromEntries(
-  ATTR_ORDER.map((attribute) => [attribute, selected.includes(attribute) ? "focus" : "dormant"]),
-) as Record<AttrKey, Priority>;
+/** Minutes a week per lane; the server uses the same sum (domain/planning.py weekly_targets). */
+export function shares(minutes: number, p: Record<AttrKey, Priority>): Record<AttrKey, number> {
+  const all = ATTR_ORDER.reduce((t, k) => t + WEIGHT[p[k]], 0);
+  return Object.fromEntries(ATTR_ORDER.map((k) => [k, WEIGHT[p[k]] ? Math.max(5, Math.round((minutes * 7 * WEIGHT[p[k]]) / all / 5) * 5) : 0])) as Record<AttrKey, number>;
+}
 
 export default function Onboarding({ me, onDone }: { me: Me; onDone: () => Promise<void> }) {
-  const [selected, setSelected] = useState<AttrKey[]>(["workout", "money"]);
-  const [outcome, setOutcome] = useState("");
-  const [minutes, setMinutes] = useState(30);
+  const [step, setStep] = useState<"hello" | "pick" | "plan">("hello");
+  const [prio, setPrio] = useState(LIGHT);
+  const [star, setStar] = useState("");
+  const [minutes, setMinutes] = useState(20);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const h = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { h.current?.focus({ preventScroll: true }); window.scrollTo?.(0, 0); }, [step]);
 
-  const toggle = (attribute: AttrKey) => {
-    setError(null);
-    if (selected.includes(attribute)) return setSelected(selected.filter((key) => key !== attribute));
-    if (selected.length < 2) setSelected([...selected, attribute]);
-    else setError("Start with two areas. You can add the rest later.");
-  };
-
+  const turnUp = (k: AttrKey) => setPrio((p) => { const n = STRENGTHS.indexOf(p[k]); return { ...p, [k]: STRENGTHS[n > 2 ? 1 : n + 1] }; });
   const submit = async () => {
-    if (!selected.length) return;
-    setBusy(true);
-    setError(null);
+    setBusy(true); setError(null);
     try {
-      const text = outcome.trim();
-      const suggestion = text.length >= 5
-        ? await api<{ proposal: { title: string; attribute: AttrKey; skill_key: string; milestones: string[] } }>("/ai/goal-proposal", { method: "POST", body: { text } })
-        : null;
-      const choices = FOCUSES.filter((focus) => selected.includes(focus.attribute));
-      const names = choices.map((focus) => focus.label.toLowerCase()).join(" and ");
-      await api("/onboarding/complete", {
-        method: "POST",
-        body: {
-          display_name: me.display_name,
-          timezone: me.timezone,
-          north_star: {
-            statement: text || `Build a steadier life with ${names}.`,
-            values: choices.map((focus) => focus.value),
-            aspiration: null,
-          },
-          priorities: priorityFor(selected),
-          capacity: {
-            weekday_minutes: minutes,
-            weekend_minutes: Math.min(900, minutes + 15),
-            wake_time: "07:00",
-            sleep_time: "23:30",
-            preferred_window: "evening",
-          },
-          protected_blocks: [],
-          development_areas: choices.map(({ attribute, skill }) => ({ attribute, skill_key: skill, claimed_state: null })),
-          goals: suggestion ? [{
-            title: suggestion.proposal.title,
-            attribute: suggestion.proposal.attribute,
-            skill_key: suggestion.proposal.skill_key,
-            priority: "high",
-            target_date: null,
-            serves_value: choices.find((focus) => focus.attribute === suggestion.proposal.attribute)?.value ?? null,
-            milestones: suggestion.proposal.milestones,
-            specialisations: [],
-          }] : [],
-        },
-      });
+      await api("/onboarding/complete", { method: "POST", body: {
+        display_name: me.display_name, timezone: me.timezone, priorities: prio, north_star: star.trim() ? { statement: star.trim() } : null,
+        capacity: { weekday_minutes: minutes, weekend_minutes: minutes, wake_time: "07:00", sleep_time: "23:30", preferred_window: "any" } } });
       await onDone();
-    } catch (e) {
-      setError(issues(e));
-      setBusy(false);
-    }
+    } catch (e) { setError(issues(e)); setBusy(false); }
   };
 
-  return (
-    <div className="center">
-      <div className="card narrow">
-        <section className="win">
-          <div className="winhead"><span className="gem" /><h2>Awakening</h2><span className="aside">1 minute</span></div>
-          <div className="winbody stack" style={{ padding: 26 }}>
-            <div className="mono small" style={{ color: "var(--accent)" }}>[System] Welcome, {me.display_name}.</div>
-            <h1 className="h1">Pick what matters now.</h1>
-            <p className="lede" style={{ margin: 0 }}>We’ll make the first plan. You can change every setting later—no life audit required.</p>
-            <div className="stack" style={{ gap: 8 }}>
-              <span className="label">Choose up to two areas</span>
-              {FOCUSES.map((focus) => (
-                <button key={focus.attribute} type="button" className="prow" aria-pressed={selected.includes(focus.attribute)}
-                  style={{ ...acStyle(focus.attribute), width: "100%", textAlign: "left", cursor: "pointer" }} onClick={() => toggle(focus.attribute)}>
-                  <span className="row" style={{ flexWrap: "nowrap" }}><Glyph k={focus.attribute} size={20} /><span><b>{focus.label}</b><span className="tiny dim" style={{ display: "block" }}>{focus.detail}</span></span></span>
-                  <span className="tag">{selected.includes(focus.attribute) ? "Starting" : "Choose"}</span>
-                </button>
-              ))}
-            </div>
-            <div className="field"><label htmlFor="outcome">What would make the next month better? <span className="dim">Optional</span></label>
-              <input id="outcome" value={outcome} maxLength={1000} onChange={(e) => setOutcome(e.target.value)} placeholder="e.g. Feel strong enough to run 5K without stopping" />
-              <span className="tiny dim">If you write a goal, the System uses Strata to turn it into a starting path.</span></div>
-            <div className="field"><span className="label">Time for a first plan</span>
-              <div className="row">{[15, 30, 60].map((value) => <button key={value} type="button" className="chip" aria-pressed={minutes === value} onClick={() => setMinutes(value)}>{value} min/day</button>)}</div></div>
-            {error && <p className="err" role="alert">{error}</p>}
-            <button className="btn primary lg" type="button" disabled={!selected.length || busy} onClick={submit}>{busy ? "Building your plan…" : "Start my plan"}</button>
-            <p className="tiny faint" style={{ margin: 0 }}>Your first plan uses small, real-world actions—not a backlog.</p>
-          </div>
-        </section>
-      </div>
-    </div>
+  if (step === "hello") return (
+    <main className="hello"><div className="in"><div className="halo" aria-hidden="true" /><Emblem size={150} stage={0} />
+      <h1 className="h1" ref={h} tabIndex={-1}>It’s never too late to ascend</h1>
+      <p className="lede" style={{ margin: 0 }}>You don’t need to know who you want to be. You’ll find out by doing.</p>
+      <button type="button" className="btn primary lg" style={{ minWidth: 200 }} onClick={() => setStep("pick")}>Begin</button></div></main>
   );
+  const share = shares(minutes, prio), max = Math.max(...Object.values(share)), even = new Set(Object.values(prio)).size === 1;
+  return (
+    <main className="center"><div className="card narrow">
+      {step === "pick" ? (
+        <Win title="Awakening" aside="1 of 2"><div className="winbody stack" style={{ padding: "22px 18px" }}>
+          <div className="mono small" style={{ color: "var(--accent)" }}>[System] Welcome, {me.display_name}.</div>
+          <h1 className="h1" ref={h} tabIndex={-1}>What would you like more of?</h1>
+          <p className="lede" style={{ margin: 0 }}>Everything starts Light. Tap to turn it up, and tap again for more. A guess is fine. You’re only trying it for a week.</p>
+          <div className="stack" style={{ gap: 9 }}>{ATTR_ORDER.map((k) => { const n = STRENGTH[prio[k]].level; return (
+            <button key={k} type="button" className={`wish ${n > 1 ? "up" : ""}`} style={{ ...acStyle(k), ["--f" as string]: n - 1 }} onClick={() => turnUp(k)} aria-label={`${WISH[k]}, ${ATTR[k].name}, ${STRENGTH[prio[k]].name}`}>
+              <Dia k={k} /><span><b>{WISH[k]}</b><small>{ATTR[k].name}</small></span><Strength k={k} p={prio[k]} /></button>); })}</div>
+          <div className="field"><label htmlFor="fstar">Who would you like to be? Optional</label>
+            <input id="fstar" type="text" maxLength={120} value={star} placeholder="For example: a calmer parent" onChange={(e) => setStar(e.target.value)} /></div>
+          <button type="button" className="btn primary lg wide" onClick={() => setStep("plan")}>Continue</button>
+          <button type="button" className="btn wide" onClick={() => { setPrio(LIGHT); setStep("plan"); }}>I’m not sure yet</button>
+        </div></Win>
+      ) : (
+        <Win title="Awakening" aside="2 of 2"><div className="winbody stack" style={{ padding: "22px 18px" }}>
+          <h1 className="h1" ref={h} tabIndex={-1}>{even ? "A little of everything" : "Your first week"}</h1>
+          <div className="field"><span className="label">Minutes that feel easy most days</span>
+            <Seg full label="Minutes a day" value={minutes} onChange={setMinutes} options={[10, 20, 30, 45, 60].map((v) => ({ value: v, label: String(v) }))} /></div>
+          <div className="field"><span className="label">Roughly how your week shares out</span></div>
+          <div className="shares">{[...ATTR_ORDER].sort((a, b) => share[b] - share[a]).map((k) => (
+            <div key={k} style={acStyle(k)}><Glyph k={k} size={20} /><span>{ATTR[k].name}</span><span className="m">{share[k]} min</span><Bar fraction={share[k] / max} attr={k} /></div>))}</div>
+          <p className="small dim" style={{ margin: 0 }}>{even ? "Each lane gets an equal share. After a week you’ll see what you enjoyed." : "Nothing here is permanent. After a week, turn any lane up or down."}</p>
+          {error && <p className="err" role="alert">{error}</p>}
+          <button type="button" className="btn primary lg wide" disabled={busy} onClick={submit}>{busy ? "Setting up your week…" : "Start my first mission"}</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={() => setStep("pick")}>Back</button>
+        </div></Win>
+      )}
+    </div></main>
+  );
+}
+
+/** Straight from the plan into one small real mission. Work & Contribution starts with its short scan instead. */
+export function FirstMission({ onOpened }: { onOpened: () => void }) {
+  const flow = useQuestFlow();
+  const nav = useNavigate();
+  const toast = useToast();
+  const once = useRef(false);
+  useEffect(() => {
+    if (once.current) return;
+    once.current = true;
+    (async () => {
+      try {
+        const a = (await api<Status>("/status")).activation;
+        if (a?.scan?.lane === "work") nav("/scan/work");
+        else if (a?.mission) {
+          const event = envelope({ event_name: "activation.primary_cta_activated", screen_id: "activation", cta_id: "start_mission", result: "accepted", context: { lane: a.mission.lane } });
+          const { quest } = await api<{ quest: Quest }>("/activation/mission", { method: "POST", body: { lane: a.mission.lane, event } });
+          setJourneyQuest(quest.id);
+          flow.open(quest);
+        }
+      } catch (e) { toast(issues(e), true); } finally { onOpened(); }
+    })();
+  }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }

@@ -58,8 +58,8 @@ def no_overrides():
 def test_started_then_not_cleared_earns_nothing_and_is_not_evidence(client, engine):
     h = _ready(client)
     before = client.get(f"{API}/status", headers=h).json()
-    q = make_quest(client, h, estimated_minutes=10, minimum_minutes=5, difficulty=1,
-                   skill_id=skill_id(client, h, "career", "Knowledge"))
+    q = make_quest(client, h, attribute="learning", estimated_minutes=10, minimum_minutes=5, difficulty=1,
+                   skill_id=skill_id(client, h, "learning", "Knowledge"))
     client.post(f"{API}/quests/{q['id']}/start", headers=h)
     r = finish(client, h, q["id"], outcome="not_cleared", actual_minutes=1, blockers=["not_enough_time"])
     assert r["xp"]["amount"] == 0 and r["evidence"] is None and r["skill_changes"] == []
@@ -68,7 +68,7 @@ def test_started_then_not_cleared_earns_nothing_and_is_not_evidence(client, engi
     assert after["player"]["xp"] == before["player"]["xp"] and after["radar"] == before["radar"]
     assert _count(engine, "SELECT count(*) FROM evidence") == 0
     assert _count(engine, "SELECT coalesce(sum(amount), 0) FROM xp_ledger") == 0
-    career = next(a for a in after["attributes"] if a["key"] == "career")
+    career = next(a for a in after["attributes"] if a["key"] == "work")
     assert career["last_evidence"] is None
 
 
@@ -76,12 +76,12 @@ def test_setup_started_or_abandoned_or_completed_earns_nothing(client, engine):
     h = _ready(client)
     radar = client.get(f"{API}/status", headers=h).json()["radar"]
     # abandon a scan half-way, skip another
-    client.put(f"{API}/scans/career", json={"revision": 0, "data": {"note": "half done"}}, headers=h)
-    client.post(f"{API}/scans/workout/skip", headers=h)
+    client.put(f"{API}/scans/work", json={"revision": 0, "data": {"note": "half done"}}, headers=h)
+    client.post(f"{API}/scans/body/skip", headers=h)
     # finish the Career scan and accept its route: still setup
-    client.put(f"{API}/scans/career", json={"revision": 1, "data": {"outcome": "interview"}}, headers=h)
-    route = client.post(f"{API}/scans/career/route", headers=h).json()
-    assert client.post(f"{API}/scans/career/accept", json={"proposal_id": route["id"]}, headers=h).status_code == 200
+    client.put(f"{API}/scans/work", json={"revision": 1, "data": {"outcome": "interview"}}, headers=h)
+    route = client.post(f"{API}/scans/work/route", headers=h).json()
+    assert client.post(f"{API}/scans/work/accept", json={"proposal_id": route["id"]}, headers=h).status_code == 200
     client.patch(f"{API}/me", json={"planning_notice_seen": True}, headers=h)
     assert _xp(client, h) == 0
     assert _count(engine, "SELECT count(*) FROM evidence") == 0
@@ -100,11 +100,11 @@ def test_setup_started_or_abandoned_or_completed_earns_nothing(client, engine):
 def test_career_focus_gets_one_scan_card_and_its_route_becomes_the_first_mission(client):
     h = _ready(client)
     act = client.get(f"{API}/status", headers=h).json()["activation"]
-    assert act["scan"] == {"lane": "career", "title": "Scan your Career", "promise": "Unlock a focused route and a first useful mission.",
+    assert act["scan"] == {"lane": "work", "title": "Work & Contribution scan", "promise": "One choice, then a first mission.",
                            "status": "new"}
-    client.put(f"{API}/scans/career", json={"revision": 0, "data": {"outcome": "portfolio"}}, headers=h)
-    route = client.post(f"{API}/scans/career/route", headers=h).json()
-    client.post(f"{API}/scans/career/accept", json={"proposal_id": route["id"]}, headers=h)
+    client.put(f"{API}/scans/work", json={"revision": 0, "data": {"outcome": "portfolio"}}, headers=h)
+    route = client.post(f"{API}/scans/work/route", headers=h).json()
+    client.post(f"{API}/scans/work/accept", json={"proposal_id": route["id"]}, headers=h)
     act = client.get(f"{API}/status", headers=h).json()["activation"]
     # the scan started no timer: the route's real action is offered, not started
     assert act["scan"] is None and act["stage"] == "mission_selected"
@@ -114,19 +114,19 @@ def test_career_focus_gets_one_scan_card_and_its_route_becomes_the_first_mission
 
 def test_workout_focus_gets_scan_your_body(client):
     h = setup_player(client)
-    onboard(client, h, priorities={"money": "grow", "career": "grow", "relationships": "maintain", "workout": "focus", "health": "grow"})
+    onboard(client, h, priorities={"money": "grow", "work": "grow", "relationships": "maintain", "body": "focus", "mind": "grow", "learning": "maintain"})
     s = client.get(f"{API}/status", headers=h).json()
-    assert s["activation"]["scan"]["title"] == "Scan your Body"
-    assert [x["lane"] for x in s["scans"] if x["focus"]] == ["workout"]
+    assert s["activation"]["scan"]["title"] == "Body scan"
+    assert [x["lane"] for x in s["scans"] if x["focus"]] == ["body"]
 
 
 @pytest.mark.parametrize("outcome,minutes,level", [("cleared", 10, 2), ("partial", 10, 1),
                                                      ("not_cleared", 10, 1), ("cleared", 1, 2)])
 def test_first_real_mission_reaches_level_two_only_after_valid_clear(client, engine, outcome, minutes, level):
     h = _ready(client)
-    client.put(f"{API}/scans/career", json={"revision": 0, "data": {"outcome": "interview"}}, headers=h)
-    route = client.post(f"{API}/scans/career/route", headers=h).json()
-    client.post(f"{API}/scans/career/accept", json={"proposal_id": route["id"]}, headers=h)
+    client.put(f"{API}/scans/work", json={"revision": 0, "data": {"outcome": "interview"}}, headers=h)
+    route = client.post(f"{API}/scans/work/route", headers=h).json()
+    client.post(f"{API}/scans/work/accept", json={"proposal_id": route["id"]}, headers=h)
     quest = client.get(f"{API}/status", headers=h).json()["activation"]["quest"]
     client.post(f"{API}/quests/{quest['id']}/start", headers=h)
     receipt = finish(client, h, quest["id"], outcome=outcome, actual_minutes=minutes,
@@ -159,21 +159,21 @@ def test_retired_setup_quests_cannot_be_started_or_completed(client, db_factory)
 
 def test_choosing_an_outcome_drafts_with_the_director_automatically(client, engine, monkeypatch, no_overrides):
     h = _ready(client)
-    client.put(f"{API}/scans/career", json={"revision": 0, "data": {"outcome": "interview", "note": "Python"}}, headers=h)
+    client.put(f"{API}/scans/work", json={"revision": 0, "data": {"outcome": "interview", "note": "Python"}}, headers=h)
     monkeypatch.setattr(gateway.httpx, "post", _ai({
         "summary": "Interview prep for backend roles.", "milestones": ["Story bank"],
         "quests": [{"title": "Answer one system design question out loud", "description": "Two minutes, timed.",
                     "minutes": 10, "criteria": ["Timed answer given"]}]}))
-    route = client.post(f"{API}/scans/career/route", headers=h).json()
+    route = client.post(f"{API}/scans/work/route", headers=h).json()
     assert route["source"] == "ai" and route["quests"][0]["description"] == "Two minutes, timed."
     with engine.connect() as c:
         ctx = c.execute(text("SELECT context FROM interaction_events WHERE event_name = 'setup.route_drafted'")).scalar()
-    assert ctx == {"lane": "career", "route_source": "ai", "outcome": "interview", "has_cv": "false", "has_note": "true"}
+    assert ctx == {"lane": "work", "route_source": "ai", "outcome": "interview", "has_cv": "false", "has_note": "true"}
 
     # a setup task as the first mission is refused: the rules route stands, without asking the player anything
     monkeypatch.setattr(gateway.httpx, "post", _ai({"summary": "x", "milestones": ["y"],
                                                     "quests": [{"title": "Name your next skill", "minutes": 10, "criteria": ["Named"]}]}))
-    route = client.post(f"{API}/scans/career/route", headers=h).json()
+    route = client.post(f"{API}/scans/work/route", headers=h).json()
     assert route["source"] == "rules" and route["fallback_reason"] == "ai_unavailable"
     assert route["quests"][0]["title"] == "Give one timed interview answer"
 
@@ -188,8 +188,8 @@ def test_planner_switch_and_one_time_notice(client, engine, monkeypatch, no_over
 
     assert client.patch(f"{API}/me", json={"planner_uses_profile": False}, headers=h).json()["planner_uses_profile"] is False
     monkeypatch.setattr(gateway.httpx, "post", _ai({"summary": "x", "milestones": [], "quests": []}))
-    client.put(f"{API}/scans/career", json={"revision": 0, "data": {"outcome": "learn_skill"}}, headers=h)
-    route = client.post(f"{API}/scans/career/route", headers=h).json()
+    client.put(f"{API}/scans/work", json={"revision": 0, "data": {"outcome": "learn_skill"}}, headers=h)
+    route = client.post(f"{API}/scans/work/route", headers=h).json()
     assert route["source"] == "rules" and route["fallback_reason"] == "ai_off"
     assert _count(engine, "SELECT count(*) FROM ai_requests") == 0   # nothing was sent
 
@@ -207,7 +207,7 @@ def test_cv_keeps_only_derived_skills_and_can_be_removed(client, engine):
     h = _ready(client)
     for name, raw in (("cv.txt", b"Backend engineer: Python, SQL and Docker. Phone 555-0100."),
                       ("cv.docx", _docx("Backend engineer: Python, SQL and Docker. Phone 555-0100."))):
-        v = client.post(f"{API}/scans/career/cv", headers=h,
+        v = client.post(f"{API}/scans/work/cv", headers=h,
                         json={"filename": name, "content_base64": base64.b64encode(raw).decode()}).json()
         assert v["cv"]["filename"] == name and v["cv"]["skills"] == ["Python", "Docker", "SQL"]   # catalogue order
     with engine.connect() as c:
@@ -215,8 +215,8 @@ def test_cv_keeps_only_derived_skills_and_can_be_removed(client, engine):
         cols = {r[0] for r in c.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name = 'career_sources'"))}
     assert [r[1] for r in rows] == [False, True]          # a new CV replaces the old one
     assert not cols & {"text", "content", "raw"} and "555-0100" not in str(rows)
-    assert client.post(f"{API}/scans/career/cv", headers=h, json={"filename": "cv.exe", "content_base64": "QUJD"}).status_code == 400
-    assert client.delete(f"{API}/scans/career/cv", headers=h).json()["cv"] is None
+    assert client.post(f"{API}/scans/work/cv", headers=h, json={"filename": "cv.exe", "content_base64": "QUJD"}).status_code == 400
+    assert client.delete(f"{API}/scans/work/cv", headers=h).json()["cv"] is None
     assert _count(engine, "SELECT count(*) FROM career_sources WHERE deleted_at IS NULL") == 0
     assert _count(engine, "SELECT count(*) FROM interaction_events WHERE event_name IN ('setup.cv_added', 'setup.cv_removed')") == 3
 
@@ -235,7 +235,7 @@ def test_cv_pdf_is_read_when_the_server_can(client):
     out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % x for x in offsets)
     out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
     h = _ready(client)
-    v = client.post(f"{API}/scans/career/cv", headers=h, json={"filename": "cv.pdf", "content_base64": base64.b64encode(out).decode()})
+    v = client.post(f"{API}/scans/work/cv", headers=h, json={"filename": "cv.pdf", "content_base64": base64.b64encode(out).decode()})
     assert v.status_code == 200, v.text
     assert v.json()["cv"]["skills"] == ["Python", "Kubernetes"]
 
@@ -248,7 +248,7 @@ def test_clients_cannot_forge_server_setup_events(client, engine):
           "occurred_at": datetime.now(timezone.utc).isoformat(), "screen_id": "status"}
     assert client.post(f"{API}/interactions", headers=h, json=ev | {"event_name": "setup.route_accepted"}).status_code == 400
     r = client.post(f"{API}/interactions", headers=h, json=ev | {"event_name": "setup.scan_opened", "cta_id": "scan_career",
-                                                                  "context": {"lane": "career"}})
+                                                                  "context": {"lane": "work"}})
     assert r.status_code == 200 and r.json()["stage"] == "initialized"   # opening a scan is not a step of a quest
     assert _count(engine, "SELECT event_class FROM interaction_events") == "setup"
 
@@ -259,14 +259,14 @@ def _erroneous_award(db_factory, client, h):
     """Recreate what the first-player test saw: the retired setup mission, started, not cleared, +10 XP and evidence."""
     with db_factory() as db:
         p = db.query(m.Player).one()
-        skill = db.query(m.Skill).filter_by(player_id=p.id, attribute="career", key="knowledge").one()
+        skill = db.query(m.Skill).filter_by(player_id=p.id, attribute="learning", key="knowledge").one()
         now = datetime.now(timezone.utc)
-        q = m.Quest(player_id=p.id, kind="daily", title="Name your next skill", attribute="career", skill_id=skill.id,
+        q = m.Quest(player_id=p.id, kind="daily", title="Name your next skill", attribute="learning", skill_id=skill.id,
                     difficulty=1, estimated_minutes=10, minimum_minutes=3, status="done", outcome="not_cleared",
                     started_at=now, completed_at=now, xp_awarded=10, source="system", template_key="activation.career")
         db.add(q)
         db.flush()
-        db.add(m.XpLedger(player_id=p.id, idempotency_key=f"quest:{q.id}:completion", amount=10, attribute="career",
+        db.add(m.XpLedger(player_id=p.id, idempotency_key=f"quest:{q.id}:completion", amount=10, attribute="learning",
                           quest_id=q.id, skill_id=skill.id, reason=q.title, occurred_at=now, local_date=date.today()))
         db.add(m.Evidence(player_id=p.id, skill_id=skill.id, kind="quest", quest_id=q.id, occurred_at=now,
                           local_date=date.today(), outcome="not_cleared", difficulty=1, verified=True, idempotency_key=f"quest:{q.id}"))
@@ -296,7 +296,7 @@ def test_correction_offsets_the_award_once_and_keeps_history(client, engine, db_
         assert c.execute(text("SELECT total_xp FROM player_progress")).scalar() == 0
     st = client.get(f"{API}/status", headers=h).json()
     assert st["player"]["xp"]["total"] == 0
-    assert next(a for a in st["attributes"] if a["key"] == "career")["last_evidence"] is None
+    assert next(a for a in st["attributes"] if a["key"] == "work")["last_evidence"] is None
     # the receipt can explain it
     q = st["activation"]["quest"]
     assert q["id"] == qid and q["xp_correction"] == {"amount": -10, "reason": corrections.REASON}
@@ -336,7 +336,7 @@ def test_migration_0005_maps_old_career_drafts_and_is_reversible(client, engine)
         with engine.connect() as c:
             data, version, proposal = c.execute(text("SELECT data, catalogue_version, proposal FROM scan_drafts")).one()
         assert data == {"path": "backend", "outcome": "job_search", "note": "kept"} and version == "scan-v2" and proposal is None
-        assert client.get(f"{API}/scans/career", headers=h).json()["missing"] == []
+        assert client.get(f"{API}/scans/work", headers=h).json()["missing"] == []
         command.downgrade(cfg, "0004")
         with engine.connect() as c:
             data, version, proposal = c.execute(text("SELECT data, catalogue_version, proposal FROM scan_drafts")).one()

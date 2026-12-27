@@ -2,9 +2,6 @@
 import importlib.util
 from pathlib import Path
 
-from app.domain.catalogue import ATTRIBUTES
-from app.domain.enums import ATTRIBUTE_ORDER
-
 _path = Path(__file__).parents[2] / "app/db/migrations/versions/0002_core_lanes_v1.py"
 _spec = importlib.util.spec_from_file_location("core_lanes_v1", _path)
 mig = importlib.util.module_from_spec(_spec)
@@ -15,10 +12,9 @@ def _skill(i, attr, key, parent=None, custom=False, player="p"):
     return {"id": i, "player_id": player, "attribute": attr, "key": key, "parent_id": parent, "is_custom": custom}
 
 
-def test_mapping_covers_new_catalogue_exactly():
-    assert mig.LANES == tuple(a.value for a in ATTRIBUTE_ORDER)
-    mapped = {(lane, key) for (_, key), lane in mig.SKILL_LANE.items() if lane}
-    assert mapped == {(a.value, s.key) for a in ATTRIBUTE_ORDER for s in ATTRIBUTES[a].skills}
+def test_mapping_covers_the_five_lanes_of_its_time():
+    assert mig.LANES == ("money", "career", "relationships", "workout", "health")
+    assert {lane for lane in mig.SKILL_LANE.values() if lane} == set(mig.LANES)
 
 
 def test_skills_map_split_drop_and_follow_parent():

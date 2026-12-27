@@ -42,14 +42,15 @@ def counts(db):
     return [db.scalar(select(func.count()).select_from(t)) for t in (m.Quest, m.DailyPlan, m.DaySummary, m.Event, m.PlanningDecision, m.XpLedger)]
 
 
-def test_a_clear_counts_once_and_other_outcomes_or_visits_do_not(client, h):
-    assert get(client, h)["streak"]["current"] == 0
+def test_a_day_counts_once_and_only_ever_adds_up(client, h):
+    assert get(client, h)["days_shown_up"] == 0
     finish(client, h, make_quest(client, h)["id"], outcome="not_cleared", blockers=["not_enough_time"])
     finish(client, h, make_quest(client, h, title="Too short")["id"], actual_minutes=1)
-    assert get(client, h)["streak"]["current"] == 0
+    assert get(client, h)["days_shown_up"] == 1        # a short one still counts as showing up
     for t in ("One", "Two"):
         finish(client, h, make_quest(client, h, title=t)["id"])
-    assert get(client, h)["streak"] == {"current": 1, "longest": 1, "today": True, "repair": None, "rule": "showing-up-v1"}
+    s = get(client, h)
+    assert s["days_shown_up"] == 1 and "streak" not in s and s["emblem"] == {"stage": 1}
 
 
 def test_a_break_rests_plans_prompts_and_warnings_and_can_end_any_time(client, h, db_factory):
@@ -75,7 +76,7 @@ def test_a_break_rests_plans_prompts_and_warnings_and_can_end_any_time(client, h
     assert client.put(A + "/break", headers=h, json={"days": 5}).status_code == 422
 
 
-def test_after_a_break_the_streak_holds_recovery_stays_off_and_welcome_back_shows_once(client, h, db_factory):
+def test_after_a_break_nothing_is_lost_recovery_stays_off_and_welcome_back_shows_once(client, h, db_factory):
     act_one_done(db_factory)
     finish(client, h, make_quest(client, h)["id"])
     make_quest(client, h, title="Small one", minimum_minutes=5, scheduled_date=None)
@@ -87,7 +88,7 @@ def test_after_a_break_the_streak_holds_recovery_stays_off_and_welcome_back_show
         db.commit()
     assert client.post(A + "/plan/today/generate", headers=h).json()["mode"] != "recovery"
     s = get(client, h)
-    assert s["streak"]["current"] == 1 and "quest" in s["welcome_back"]
+    assert s["days_shown_up"] == 1 and "quest" in s["welcome_back"]
     assert client.post(A + "/insights/welcome_back/dismiss", headers=h).status_code == 204
     assert get(client, h)["welcome_back"] is None
 
@@ -141,8 +142,8 @@ def test_week_review_and_goal_recap_come_from_records(client, h):
     today = local_date("Asia/Kolkata")
     w = get(client, h, f"/reviews/week/{today}")
     assert (w["cleared"], w["not_cleared"], w["minutes"], w["days_shown_up"], w["moved"]) == (1, 1, 50, 1, ["Graph Gate"])
-    assert {"attribute": "career", "minutes": 50, "previous": 0} in w["lanes"] and w["blockers"] == [{"key": "not_enough_time", "count": 1}]
+    assert {"attribute": "work", "minutes": 50, "previous": 0, "touches": 0} in w["lanes"] and w["blockers"] == [{"key": "not_enough_time", "count": 1}]
     nxt = get(client, h, f"/reviews/week/{today + timedelta(days=7)}")
-    assert nxt["minutes"] == 0 and {"attribute": "career", "minutes": 0, "previous": 50} in nxt["lanes"]
+    assert nxt["minutes"] == 0 and {"attribute": "work", "minutes": 0, "previous": 50, "touches": 0} in nxt["lanes"]
     r = get(client, h, f"/goals/{g['id']}/recap")
     assert (r["minutes"], r["next_quest"], r["next_milestone"]) == (50, "Next up", "Foundations")

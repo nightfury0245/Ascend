@@ -7,18 +7,77 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from dataclasses import replace
+
 from app.core.errors import ApiError
 from app.core.timeutil import local_date, local_day_bounds_utc, local_now, utcnow
 from app.db import models as m
 from app.domain import planning as pl
 from app.domain.catalogue import ATTRIBUTES, STARTER_TEMPLATES
-from app.domain.enums import AttributeKey, BlockCategory, Energy, PlanMode, Priority, QuestKind
+from app.domain.enums import PRIORITY_ORDER, AttributeKey, BlockCategory, Energy, PlanMode, Priority, QuestKind
 from app.domain.progression import DayActivity
 from app.services import progression as prog
 from app.services.common import emit, log_decision
 from app.services.returning import break_days, on_break
 
 MAX_ROLLOVER_DAYS = 14
+WEEK_QUEST_MINUTES = 15          # a small share still gets one quest a week, this long at most
+ADDED = "You added this for today."
+ACCEPTED = "You accepted this mission for today."
+
+
+def week_start(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def weekly_targets(db: Session, player: m.Player) -> dict[str, int]:
+    """Minutes a week for each lane, from the Player's time and each lane's strength."""
+    cap = db.get(m.Capacity, player.id)
+    if cap is None:
+        return {}
+    prios = {AttributeKey(r.attribute): Priority(r.priority) for r in db.scalars(select(m.AttributeSetting).where(m.AttributeSetting.player_id == player.id))}
+    return {k.value: v for k, v in pl.weekly_targets(5 * cap.weekday_minutes + 2 * cap.weekend_minutes, prios, prog.configs()[1]).items()}
+
+
+def _logged_this_week(db: Session, player_id, day: date) -> dict[str, int]:
+    F, Q = m.QuestFeedback, m.Quest
+    return dict(db.execute(select(Q.attribute, func.sum(F.actual_minutes)).join(F, F.quest_id == Q.id).where(
+        F.player_id == player_id, F.local_date >= week_start(day), F.local_date <= day).group_by(Q.attribute)).all())
+
+
+def _skill_sets(skills) -> tuple[set, set]:
+    awake = {(AttributeKey(s.attribute), s.key) for s in skills if s.awakened_at and s.parent_id is None}
+    private = {(AttributeKey(s.attribute), s.key) for s in skills if s.is_private}
+    return awake, private
+
+
+def ensure_week(db: Session, player: m.Player, day: date) -> None:
+    """Every Light lane has something small to do this week. One quest each, any day the Player likes; it lapses on Monday."""
+    if on_break(db, player, day):
+        return
+    Q, F, monday = m.Quest, m.QuestFeedback, week_start(day)
+    prios = {AttributeKey(r.attribute): Priority(r.priority) for r in db.scalars(select(m.AttributeSetting).where(m.AttributeSetting.player_id == player.id))}
+    small = {k for k, p in prios.items() if p == Priority.MAINTAIN}
+    busy = set(db.scalars(select(Q.attribute).where(Q.player_id == player.id, Q.status.in_(("planned", "in_progress", "paused")), Q.in_library.is_(False),
+                                                    Q.scheduled_date.is_(None) | (Q.scheduled_date < monday + timedelta(days=7)))))
+    busy |= set(db.scalars(select(Q.attribute).join(F, F.quest_id == Q.id).where(F.player_id == player.id, F.local_date >= monday, F.local_date <= day)))
+    busy |= set(db.scalars(select(Q.attribute).where(Q.player_id == player.id, Q.week_of == monday)))       # skipped or moved: once is enough
+    small = {k for k in small if k.value not in busy}
+    if not small:
+        return
+    skills = db.scalars(select(m.Skill).where(m.Skill.player_id == player.id)).all()
+    awake, private = _skill_sets(skills)
+    last = dict(db.execute(select(Q.template_key, func.max(Q.created_at)).where(Q.player_id == player.id, Q.template_key.is_not(None)).group_by(Q.template_key)).all())
+    choices = [t for t in pl.eligible_templates(STARTER_TEMPLATES, prios, awake, private) if t.minimum_minutes <= WEEK_QUEST_MINUTES and t.kind != QuestKind.EXPLORATION]
+    for lane in sorted(small, key=lambda k: k.value):
+        options = [t for t in choices if t.attribute == lane]
+        if not options:        # only longer or sleeping skills: any starter of the lane will do
+            options = [t for t in STARTER_TEMPLATES if t.attribute == lane and (lane, t.skill) not in private and t.estimated_minutes <= WEEK_QUEST_MINUTES]
+        if options:            # shorter first, then the one offered longest ago
+            t = min(options, key=lambda t: (t.estimated_minutes > WEEK_QUEST_MINUTES, last[t.key].timestamp() if t.key in last else 0.0))
+            q = _from_template(db, player, t, None)
+            q.week_of, q.host_category, q.estimated_minutes = monday, None, min(q.estimated_minutes, WEEK_QUEST_MINUTES)
+    db.flush()
 
 
 # ---------------------------------------------------------------- rollover
@@ -87,21 +146,28 @@ def ensure_rollover(db: Session, player: m.Player, now: datetime | None = None) 
     for q in db.scalars(select(m.Quest).where(m.Quest.player_id == player.id, m.Quest.status == "planned",
                                               m.Quest.scheduled_date < today)):
         if q.source == "user" or q.id in accepted:
-            q.scheduled_date = None          # back to your pool, no penalty
+            q.scheduled_date = None          # back to "any time this week", no penalty
             released += 1
         else:
             q.status = "expired"             # System suggestions simply lapse
             expired += 1
         q.version += 1
-    if released or expired:
+    for q in db.scalars(select(m.Quest).where(m.Quest.player_id == player.id, m.Quest.status == "planned", m.Quest.week_of < week_start(today),
+                                              m.Quest.source == "template", m.Quest.scheduled_date.is_(None), m.Quest.in_library.is_(False))):
+        q.status = "expired"                 # last week's small offers lapse; this week brings new ones
+        q.version += 1
+    if released:
         log_decision(db, player.id, code="rollover_release", source="rollover",
-                     title="Yesterday's unstarted quests were released",
-                     change=f"{released} returned to your quest pool, {expired} suggestions lapsed",
-                     reasons=["Nothing piles up as backlog"], at=now)
+                     title="A fresh day",
+                     change=f"{released} of your quests {'is' if released == 1 else 'are'} there for any time this week",
+                     reasons=["Your own quests never lapse"], at=now)
     if player.recovery_until is not None and player.recovery_until < today:
         player.recovery_until = None
     player.last_rollover_date = today
     prog.recompute(db, player, today)
+    if start < week_start(today):            # the first visit of a new local week
+        from app.services.lanes import weekly_check
+        weekly_check(db, player, today)
     emit(db, player.id, "day.rolled_over", "player", player.id, {"date": today.isoformat()})
 
 
@@ -131,7 +197,7 @@ def _profile(db: Session, player: m.Player, day: date, now: datetime, not_before
                          preferred_window=cap.preferred_window, blocks=blocks, not_before=nb), checkin
 
 
-def _from_template(db: Session, player: m.Player, t, day: date) -> m.Quest:
+def _from_template(db: Session, player: m.Player, t, day: date | None) -> m.Quest:
     sk = db.scalars(select(m.Skill).where(m.Skill.player_id == player.id, m.Skill.attribute == t.attribute.value,
                                           m.Skill.key == t.skill).limit(1)).first()
     q = m.Quest(player_id=player.id, kind=t.kind.value, title=t.title, description=t.description,
@@ -149,17 +215,36 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
     now = now or utcnow()
     day = local_date(player.timezone, now)
     _, pcfg = prog.configs()
+    from app.services import return_paths
+    ensure_week(db, player, day)
+    shaped = return_paths.ensure(db, player, day)
     profile, checkin = _profile(db, player, day, now, not_before=replan)
 
     existing = db.scalars(select(m.DailyPlan).where(m.DailyPlan.player_id == player.id, m.DailyPlan.local_date == day)
                           .with_for_update()).first()
     accepted = _accepted(db, player)
+    requested = PlanMode(checkin.requested_mode) if checkin and checkin.requested_mode else None
+    if on_break(db, player, day):
+        requested = PlanMode.REST
+    held = requested not in (PlanMode.REST, PlanMode.MINIMUM)     # what the Player put on today stays there, whatever the budget
+    added = {i.quest_id for i in existing.items if i.reason in (ADDED, ACCEPTED)} if existing is not None else set()
+    mine = lambda q: q.id in accepted or (held and (q.id in added or q.return_path_id is not None))  # noqa: E731
     locked: list[m.PlanItem] = []
     if existing is not None:
         planned = {q.id: q for q in db.scalars(select(m.Quest).where(m.Quest.id.in_([i.quest_id for i in existing.items])))}
         locked = [i for i in existing.items if i.quest_id in planned and (
-            planned[i.quest_id].status != "planned" or (i.quest_id in accepted and planned[i.quest_id].scheduled_date == day))]
+            planned[i.quest_id].status != "planned" or (mine(planned[i.quest_id]) and planned[i.quest_id].scheduled_date == day))]
+        for i in locked:            # a low-energy day trims them too, and a better day gives the time back
+            q = planned[i.quest_id]
+            if q.status == "planned" and i.protected_block_label is None:
+                i.trimmed = profile.energy == Energy.LOW and q.minimum_minutes < q.estimated_minutes
+                i.minutes = q.minimum_minutes if i.trimmed else q.estimated_minutes
     locked_ids = {i.quest_id for i in locked}
+    for i in existing.items if existing is not None else []:      # the planner's own picks are free to move again; the Player's aren't
+        q = planned.get(i.quest_id)
+        if q is not None and q.id not in locked_ids and q.id not in added and q.source == "user" and q.scheduled_date == day:
+            q.scheduled_date = None
+    db.flush()
     # finished quests use up the minutes the player logged, not the plan's estimate
     logged = dict(db.execute(select(m.QuestFeedback.quest_id, m.QuestFeedback.actual_minutes)
                              .where(m.QuestFeedback.quest_id.in_(locked_ids))).all()) if locked_ids else {}
@@ -167,15 +252,16 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
     profile = pl.with_overrides(profile, focus_minutes=max(0, profile.focus_minutes - used_focus))
 
     prios = {r.attribute: r.priority for r in db.scalars(select(m.AttributeSetting).where(m.AttributeSetting.player_id == player.id))}
-    progress = {r.attribute: r for r in db.scalars(select(m.AttributeProgress).where(m.AttributeProgress.player_id == player.id))}
+    targets, logged_week = weekly_targets(db, player), _logged_this_week(db, player.id, day)
+    gap = lambda k: max(0.0, 1 - logged_week.get(k, 0) / targets[k]) if targets.get(k) else 0.0  # noqa: E731
     contexts = {AttributeKey(k): pl.AttributeContext(AttributeKey(k), Priority(v),
-                (day - progress[k].last_evidence_date).days if k in progress and progress[k].last_evidence_date else None)
+                gap(k))
                 for k, v in prios.items()}
     ns = db.get(m.NorthStar, player.id)
     values = frozenset(ns.values) if ns else frozenset()
 
     quests = db.scalars(select(m.Quest).where(
-        m.Quest.player_id == player.id, m.Quest.status == "planned",
+        m.Quest.player_id == player.id, m.Quest.status == "planned", m.Quest.in_library.is_(False),
         (m.Quest.scheduled_date.is_(None)) | (m.Quest.scheduled_date == day))).all()
     goals = {g.id: g for g in db.scalars(select(m.Goal).where(m.Goal.player_id == player.id))}
     skills = {s.id: s for s in db.scalars(select(m.Skill).where(m.Skill.player_id == player.id))}
@@ -183,9 +269,20 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
     kept = _pinned(db, player, day)
     chosen = accepted | ({kept.id} if kept else set())
     first_mission = player.activation_quest_id if player.activation_stage in ("mission_selected", "quest_opened", "quest_started") else None
+    # Light lanes live in "any time this week". When every lane is Light, one of those a day goes on today instead.
+    bigger = any(v in ("focus", "grow") for v in prios.values())
+    if not bigger:
+        pcfg = replace(pcfg, max_core=1, max_optional=0)
+    done_today = any(planned[i.quest_id].status == "done" for i in locked) if existing is not None else False
+    pace = {"lighter": 0.6, "yours": 1.0, "more": 1.5}
     for q in quests:
         if q.id in locked_ids:
             continue
+        pinned = q.scheduled_date == day and (q.source == "user" or q.id in chosen or q.return_path_id is not None)
+        if not pinned and ((bigger and prios.get(q.attribute) == "maintain") or (not bigger and done_today)):
+            continue
+        if not pinned and shaped is not None and q.attribute == shaped.attribute:
+            continue                         # the way back is one small quest, not a pile
         if first_mission and q.id != first_mission and q.source != "user" and q.id not in chosen:
             continue  # one system mission to begin; user-added work remains available
         g = goals.get(q.goal_id) if q.goal_id else None
@@ -195,32 +292,27 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
         candidates.append(pl.Candidate(
             id=str(q.id), title=q.title, attribute=AttributeKey(q.attribute), skill_id=str(q.skill_id) if q.skill_id else None,
             kind=QuestKind(q.kind), difficulty=q.difficulty, estimated_minutes=q.estimated_minutes,
-            minimum_minutes=q.minimum_minutes, quest_priority=q.priority, goal_priority=g.priority if g else None,
+            minimum_minutes=q.minimum_minutes, quest_priority=q.priority, goal_priority=g.priority if g else None, goal_pace=pace[g.pace] if g else 1.0,
             deadline=q.deadline or (g.target_date if g else None), reschedule_count=q.reschedule_count,
             host_category=BlockCategory(q.host_category) if q.host_category else None,
             north_star_values=frozenset({g.serves_value}) if g and g.serves_value else frozenset(),
             estimate_ratio=float(sk.estimate_ratio) if sk and sk.estimate_ratio else 1.0,
-            pinned=q.scheduled_date == day and (q.source == "user" or q.id in chosen)))
-    covered = {c.attribute for c in candidates}
-    awakened = {(AttributeKey(s.attribute), s.key) for s in skills.values() if s.awakened_at and s.parent_id is None}
-    private = {(AttributeKey(s.attribute), s.key) for s in skills.values() if s.is_private}
-    templates = pl.candidates_from_templates(STARTER_TEMPLATES, {k: c.priority for k, c in contexts.items()},
+            pinned=pinned))
+    covered = {AttributeKey(q.attribute) for q in quests if q.week_of is None} | ({AttributeKey(shaped.attribute)} if shaped else set())
+    awakened, private = _skill_sets(skills.values())
+    templates = pl.candidates_from_templates(STARTER_TEMPLATES, {k: c.priority for k, c in contexts.items() if c.priority != Priority.MAINTAIN},
                                              awakened, covered, private)
     if not first_mission:
         candidates.extend(templates)
 
-    requested = PlanMode(checkin.requested_mode) if checkin and checkin.requested_mode else None
-    if on_break(db, player, day):
-        requested = PlanMode.REST
     result = pl.plan_day(pl.PlanRequest(profile=profile, attributes=contexts, candidates=tuple(candidates),
                                         history=tuple(history(db, player.id, day)), north_star_values=values,
                                         requested_mode=requested, recovery_until=player.recovery_until,
                                         break_days=frozenset(break_days(db, player.id, day))), pcfg)
     if result.recovery_triggered and (player.recovery_until is None or player.recovery_until < day):
         player.recovery_until = day + timedelta(days=pcfg.recovery_days - 1)
-        log_decision(db, player.id, code="recovery_started", source="planner", title="Recovery protocol started",
-                     change=f"Focus capped at {pcfg.recovery_budget_cap} min, one core quest, no bonus quests for {pcfg.recovery_days} days",
-                     reasons=[result.notes[0]] if result.notes else [], expected="A lighter path back in, with nothing owed")
+        log_decision(db, player.id, code="recovery_started", source="planner", title="Lighter days for now",
+                     change="One small quest a day to start with", reasons=["So it's easy to pick up again"], expected="More comes back in a few days")
 
     # materialise chosen template suggestions as real quests (they lapse at rollover if unused)
     tmpl_by_key = {f"template:{t.key}": t for t in STARTER_TEMPLATES}
@@ -250,37 +342,69 @@ def generate(db: Session, player: m.Player, now: datetime | None = None, *, repl
                      for cid, r in result.deferred if not cid.startswith("template:")]
     plan.generated_at, plan.version = now, (plan.version or 0) + 1
     pos = len(locked)
+    theirs = {id_map[c.id].id for c in candidates if c.pinned and c.id in id_map and id_map[c.id].source == "user" and id_map[c.id].id not in chosen}
     for item in result.items:
         q = id_map.get(item.candidate_id)
         if q is None:
             continue
         plan.items.append(m.PlanItem(quest_id=q.id, role=item.role.value, start_at=item.start_utc,
-                                     end_at=item.end.astimezone(item.start_utc.tzinfo), minutes=item.minutes,
+                                     end_at=item.end.astimezone(item.start_utc.tzinfo), minutes=q.estimated_minutes if q.return_path_id else item.minutes,
                                      trimmed=item.trimmed, protected_block_label=item.in_protected_block,
-                                     reason=item.reason, position=pos))
+                                     reason=ADDED if q.id in theirs else item.reason, position=pos))
         pos += 1
+    if held:                                 # what the Player chose for today always gets a place
+        placed = {i.quest_id for i in plan.items}
+        for c in candidates:
+            q = id_map.get(c.id)
+            if c.pinned and q is not None and q.id not in placed:
+                _place(plan, q, now, ADDED, trim=profile.energy == Energy.LOW)
+        kept_ids = {str(i.quest_id) for i in plan.items}
+        plan.deferred = [d for d in plan.deferred if d["quest_id"] not in kept_ids]
     db.add(plan)
     db.flush()
     if result.mode in (PlanMode.LOW_ENERGY, PlanMode.MINIMUM, PlanMode.REST):
         log_decision(db, player.id, code=f"plan_{result.mode.value}", source="planner",
-                     title={"low_energy": "Plan trimmed for low energy", "minimum": "Minimum Clear offered",
+                     title={"low_energy": "Smaller quests today", "minimum": "One small quest is plenty",
                             "rest": "Rest day"}[result.mode.value],
-                     reasons=list(result.notes[:2]), expected="Continuity kept without strain", at=now)
+                     reasons=list(result.notes[:2]), expected="Back to normal whenever you say so", at=now)
     emit(db, player.id, "plan.generated", "plan", plan.id, {"date": day.isoformat(), "mode": plan.mode})
     return plan
 
 
-def add_to_today(db: Session, player: m.Player, quest_id, minutes: int) -> None:
-    """Put a mission the Player just accepted into today's plan, whatever the lane priority or remaining budget."""
-    now = utcnow()
-    plan = db.scalars(select(m.DailyPlan).where(m.DailyPlan.player_id == player.id,
-                      m.DailyPlan.local_date == local_date(player.timezone, now)).with_for_update()).first() or generate(db, player, now)
-    if any(i.quest_id == quest_id for i in plan.items):
-        return
-    plan.items.append(m.PlanItem(quest_id=quest_id, role="optional", start_at=now, end_at=now + timedelta(minutes=minutes), minutes=minutes,
-                                 reason="You accepted this mission for today.", position=len(plan.items)))
+def _place(plan: m.DailyPlan, q: m.Quest, now: datetime, reason: str, *, role: str = "core", trim: bool = False) -> None:
+    """Put a quest at the top of today."""
+    first = min((i.start_at for i in plan.items), default=now)
+    start, trimmed = min(first, now) - timedelta(seconds=1), trim and q.minimum_minutes < q.estimated_minutes
+    minutes = q.minimum_minutes if trimmed else q.estimated_minutes
+    plan.items.append(m.PlanItem(quest_id=q.id, role=role, start_at=start, end_at=start + timedelta(minutes=minutes), minutes=minutes,
+                                 trimmed=trimmed, reason=reason, position=len(plan.items)))
     plan.focus_minutes_planned += minutes
-    plan.version += 1
+
+
+def add_to_today(db: Session, player: m.Player, quest_id, reason: str = ADDED, role: str = "core") -> dict:
+    """Put a quest the Player chose into today's plan, whatever its lane's strength or the minutes already there."""
+    now = utcnow()
+    day = local_date(player.timezone, now)
+    q = db.get(m.Quest, quest_id)
+    q.scheduled_date = day
+    db.flush()
+    plan = db.scalars(select(m.DailyPlan).where(m.DailyPlan.player_id == player.id, m.DailyPlan.local_date == day).with_for_update()).first() \
+        or generate(db, player, now)
+    if all(i.quest_id != quest_id for i in plan.items):
+        checkin = db.get(m.DailyCheckin, (player.id, day))
+        _place(plan, q, now, reason, role=role, trim=bool(checkin and checkin.energy == "low"))
+        plan.version += 1
+    db.flush()
+    return {"minutes_today": sum(i.minutes for i in plan.items if db.get(m.Quest, i.quest_id).status != "done")}
+
+
+def take_off_today(db: Session, player: m.Player, quest_id) -> None:
+    day = local_date(player.timezone)
+    plan = db.scalars(select(m.DailyPlan).where(m.DailyPlan.player_id == player.id, m.DailyPlan.local_date == day)).first()
+    for i in list(plan.items) if plan else []:
+        if i.quest_id == quest_id:
+            plan.items.remove(i)
+            plan.version += 1
     db.flush()
 
 
@@ -338,20 +462,38 @@ def plan_view(db: Session, player: m.Player, plan: m.DailyPlan | None) -> dict |
     from app.services.quests import view
     qs = {q.id: q for q in db.scalars(select(m.Quest).where(m.Quest.id.in_([i.quest_id for i in plan.items])))}
     items = []
-    for i in sorted(plan.items, key=lambda x: x.start_at):
+    for i in sorted(plan.items, key=lambda x: (x.start_at, x.position)):
         q = qs.get(i.quest_id)
         if q is None:
             continue
         items.append({"id": str(i.id), "role": i.role, "start_at": i.start_at.isoformat(), "end_at": i.end_at.isoformat(),
                       "minutes": i.minutes, "trimmed": i.trimmed, "protected_block": i.protected_block_label,
-                      "reason": i.reason, "quest": view(db, q)})
+                      "reason": i.reason, "timed": i.protected_block_label is not None, "quest": view(db, q)})
     core = [x for x in items if x["role"] == "core"]
     act1 = str(player.activation_quest_id) if player.activation_quest_id else None
     cleared = any(x["quest"]["id"] != act1 for x in core) and         all(x["quest"]["status"] == "done" and x["quest"]["outcome"] in ("cleared", "partial") for x in core)
     return {"id": str(plan.id), "date": plan.local_date.isoformat(), "mode": plan.mode, "budget_minutes": plan.budget_minutes,
             "focus_minutes_planned": plan.focus_minutes_planned, "notes": plan.notes, "deferred": plan.deferred,
-            "items": items, "daily_clear": cleared, "version": plan.version, "generated_at": plan.generated_at.isoformat(),
+            "items": items, "week": _this_week(db, player, plan), "daily_clear": cleared, "version": plan.version, "generated_at": plan.generated_at.isoformat(),
             "recovery_until": player.recovery_until.isoformat() if player.recovery_until else None}
+
+
+def _this_week(db: Session, player: m.Player, plan: m.DailyPlan) -> list[dict]:
+    """Any time this week: the small lanes' quests and the Player's own unscheduled ones, stronger lanes first."""
+    from app.services.quests import view
+    from app.services.return_paths import live
+    way = live(db, player)
+    if plan.mode == "rest" or plan.local_date != local_date(player.timezone):
+        return []
+    Q, on_plan = m.Quest, {i.quest_id for i in plan.items}
+    prios = {r.attribute: r.priority for r in db.scalars(select(m.AttributeSetting).where(m.AttributeSetting.player_id == player.id))}
+    parked = set(db.scalars(select(m.Goal.id).where(m.Goal.player_id == player.id, m.Goal.status != "active")))
+    rows = [q for q in db.scalars(select(Q).where(Q.player_id == player.id, Q.status == "planned", Q.in_library.is_(False), Q.scheduled_date.is_(None),
+                                                  Q.source.in_(("user", "template", "ai", "system"))).order_by(Q.created_at.desc()))
+            if q.id not in on_plan and q.goal_id not in parked and prios.get(q.attribute) != "dormant"
+            and not (way is not None and q.attribute == way.attribute)]      # while finding the way back, only the small step is offered
+    rows.sort(key=lambda q: -PRIORITY_ORDER.index(prios.get(q.attribute, "maintain")))
+    return [view(db, q) for q in rows[:12]]
 
 
 def today_plan(db: Session, player: m.Player, now: datetime | None = None) -> dict:

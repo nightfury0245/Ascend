@@ -7,15 +7,6 @@ import { useQuestFlow } from "../flows/QuestFlow";
 import { QuestRow } from "./QuestRow";
 import { ATTR, Win, acStyle, fmtDate, fmtTime, useToast } from "./ui";
 
-const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
-
-/** Small on purpose: no zero, no "streak lost". A missed day shows one quiet line while it can still be repaired. */
-export function StreakLine({ s }: { s: Status["streak"] }) {
-  if (s.repair) return <p className="small dim" style={{ margin: 0 }}>Life happens. One small quest today keeps your {days(s.repair)}.</p>;
-  if (!s.current) return null;
-  return <p className="small dim" style={{ margin: 0 }}>{s.current === 1 && s.longest > 1 ? "Start again: 1 day" : <><span aria-hidden="true">🔥 </span>{days(s.current)} showing up</>}</p>;
-}
-
 function useCall() {
   const refresh = useRefreshAll();
   const toast = useToast();
@@ -31,7 +22,7 @@ export function BreakBanner({ b }: { b: NonNullable<Status["break"]> }) {
   const { busy, call } = useCall();
   return (
     <div className="banner row">
-      <span><b>You're on a break</b>{b.ends_on ? ` until ${fmtDate(b.ends_on)}` : ""}. Nothing is planned, and your streak holds.</span><span className="spacer" />
+      <span><b>You're on a break</b>{b.ends_on ? ` until ${fmtDate(b.ends_on)}` : ""}. Nothing is planned, and everything you’ve built stays.</span><span className="spacer" />
       <button type="button" className="btn sm" disabled={busy} onClick={() => call(() => api("/break", { method: "DELETE" }), "Welcome back.")}>I'm back</button>
     </div>
   );
@@ -42,7 +33,7 @@ export function TakeBreak({ current }: { current: Status["break"] }) {
   const [length, setLength] = useState("7");
   if (current) return <BreakBanner b={current} />;
   return <>
-    <p className="small dim" style={{ margin: 0 }}>Rest plans, no prompts or calls. Your streak holds, and you can come back any time.</p>
+    <p className="small dim" style={{ margin: 0 }}>Rest plans, no prompts or calls. Everything you’ve built stays, and you can come back any time.</p>
     <div className="row">
       <select aria-label="Break length" value={length} onChange={(e) => setLength(e.target.value)} style={{ width: "auto" }}>
         <option value="3">3 days</option><option value="7">1 week</option><option value="14">2 weeks</option><option value="28">4 weeks</option><option value="">Until I'm back</option>

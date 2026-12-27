@@ -4,27 +4,27 @@ from app.domain.enums import AttributeKey
 
 
 def test_career_entry_is_four_outcomes_and_the_path_map_is_only_advanced():
-    career = {s.key for s in ATTRIBUTES[AttributeKey.CAREER].skills}
-    workout = {s.key for s in ATTRIBUTES[AttributeKey.WORKOUT].skills}
+    career = {s.key for s in ATTRIBUTES[AttributeKey.WORK].skills}
+    workout = {s.key for s in ATTRIBUTES[AttributeKey.BODY].skills}
     assert list(sc.OUTCOMES) == ["interview", "learn_skill", "portfolio", "job_search"]
     assert set(sc.OUTCOME_SKILL.values()) <= career and all(p.lane_skill in career for p in sc.PATHS)
     assert set(sc.GOAL_SKILL.values()) <= workout
-    assert sc.missing("career", {}) == ["outcome"] and sc.missing("career", {"outcome": "portfolio"}) == []
+    assert sc.missing("work", {}) == ["outcome"] and sc.missing("work", {"outcome": "portfolio"}) == []
     cat = sc.catalogue()
-    assert [o["label"] for o in cat["career"]["outcomes"]] == ["Prepare for interviews", "Learn a skill", "Build a portfolio",
+    assert [o["label"] for o in cat["work"]["outcomes"]] == ["Prepare for interviews", "Learn a skill", "Build a portfolio",
                                                                  "Find / switch a job"]
 
 
 def test_career_draft_holds_only_the_reduced_fields():
-    assert sc.validate_draft("career", {"outcome": "interview", "note": "Python, weekends free"}) is None
-    assert sc.validate_draft("career", {"outcome": "learn_skill", "path": "backend", "skills": {"Python": "already_use"}}) is None
+    assert sc.validate_draft("work", {"outcome": "interview", "note": "Python, weekends free"}) is None
+    assert sc.validate_draft("work", {"outcome": "learn_skill", "path": "backend", "skills": {"Python": "already_use"}}) is None
     for removed in ({"also_path": "frontend"}, {"tags": ["Rust"]}, {"share_note": True}, {"edge": "new"}, {"step": 2}):
-        assert sc.validate_draft("career", removed), removed
-    assert sc.validate_draft("career", {"outcome": "promotion"})          # legacy outcome, mapped by migration 0005
-    assert sc.validate_draft("career", {"note": "x" * 501})
-    assert sc.validate_draft("workout", {"sports": ["running", "cricket", "swimming", "cycling"]})   # max three
-    assert sc.validate_draft("workout", {"injury": "knee"})         # no body/medical fields exist
-    assert sc.validate_draft("workout", {"days": 0}) and sc.validate_draft("workout", {"days": True})
+        assert sc.validate_draft("work", removed), removed
+    assert sc.validate_draft("work", {"outcome": "promotion"})          # legacy outcome, mapped by migration 0005
+    assert sc.validate_draft("work", {"note": "x" * 501})
+    assert sc.validate_draft("body", {"sports": ["running", "cricket", "swimming", "cycling"]})   # max three
+    assert sc.validate_draft("body", {"injury": "knee"})         # no body/medical fields exist
+    assert sc.validate_draft("body", {"days": 0}) and sc.validate_draft("body", {"days": True})
 
 
 def test_every_outcome_starts_with_a_real_action_never_setup():

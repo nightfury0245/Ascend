@@ -20,6 +20,7 @@ from app.core.config import get_settings
 from app.db import models as m
 from app.domain import progression as pg
 from app.domain.catalogue import ATTRIBUTES
+from app.domain.character import SURPRISES
 from app.domain.config import PlanningConfig, ProgressionConfig
 from app.domain.enums import ATTRIBUTE_ORDER, AttributeKey, EvidenceKind, HelpLevel, QuestOutcome, SkillState
 from app.domain.errors import DuplicateAward
@@ -215,14 +216,13 @@ def player_stats(db: Session, player_id: uuid.UUID, day: date) -> pg.PlayerStats
     return pg.PlayerStats(
         quests_cleared=db.scalar(select(func.count()).select_from(Q).where(Q.player_id == player_id, Q.status == "done", Q.outcome == "cleared")) or 0,
         daily_clears=db.scalar(select(func.count()).select_from(m.XpLedger).where(m.XpLedger.player_id == player_id, m.XpLedger.idempotency_key.like("daily_clear:%"))) or 0,
-        longest_streak=returning.streak(db, player_id, day)["longest"],
+        days_shown_up=len(returning.counted_days(db, player_id)),
         skills_capable_or_above=db.scalar(select(func.count()).select_from(S).where(S.player_id == player_id, S.verified_state >= 4)) or 0,
         attributes_with_evidence_last_7=db.scalar(select(func.count(distinct(S.attribute))).select_from(E).join(S, S.id == E.skill_id).where(
             E.player_id == player_id, E.local_date >= week, E.local_date <= day, E.kind != "pattern")) or 0,
         trials_cleared=db.scalar(select(func.count()).select_from(E).where(E.player_id == player_id, E.kind == "trial")) or 0,
         goals_completed=db.scalar(select(func.count()).select_from(m.Goal).where(m.Goal.player_id == player_id, m.Goal.completed_at.isnot(None))) or 0,
-        honest_not_cleared=db.scalar(select(func.count()).select_from(F).where(F.player_id == player_id, F.outcome == "not_cleared")) or 0,
-    )
+            )
 
 
 def check_achievements(db: Session, player: m.Player, now: datetime, day: date) -> list[dict]:
@@ -234,13 +234,16 @@ def check_achievements(db: Session, player: m.Player, now: datetime, day: date) 
         emit(db, player.id, "achievement.unlocked", "achievement", a.code)
         out.append({"code": a.code, "title": a.title, "description": a.description,
                     "attribute": a.attribute.value if a.attribute else None})
-    if new:
+    if new and player.title == "Newly awakened":       # never replaces a title the Player chose to show
         player.title = new[-1].title
     return out
 
 
 def achievements_view(db: Session, player_id: uuid.UUID) -> list[dict]:
-    have = {a.code: a.unlocked_at for a in db.scalars(select(m.Achievement).where(m.Achievement.player_id == player_id))}
-    return [{"code": a.code, "title": a.title, "description": a.description,
-             "attribute": a.attribute.value if a.attribute else None,
-             "unlocked_at": have[a.code].isoformat() if a.code in have else None} for a in pg.ACHIEVEMENTS]
+    """Titles already earned. Others are never listed, so nothing is ever shown as missing."""
+    have = {a.code: a.unlocked_at for a in db.scalars(select(m.Achievement).where(m.Achievement.player_id == player_id)
+                                                      .order_by(m.Achievement.unlocked_at.desc()))}
+    defs = {a.code: (a.title, a.description, a.attribute.value if a.attribute else None) for a in pg.ACHIEVEMENTS} | {
+        t.code: (t.title, t.description, None) for t in SURPRISES}
+    return [{"code": c, "title": defs[c][0], "description": defs[c][1], "attribute": defs[c][2], "unlocked_at": at.isoformat()}
+            for c, at in have.items() if c in defs]

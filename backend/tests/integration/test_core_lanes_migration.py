@@ -78,7 +78,7 @@ def _migrate_and_check(engine, cfg):
             c.execute(text("INSERT INTO progress_snapshots (player_id, local_date, attribute, development_score, xp, level) VALUES (:p, '2026-11-09', :a, 10, 10, 1)"), {"p": P, "a": attr})
         c.execute(text("INSERT INTO achievements (player_id, code, unlocked_at) VALUES (:p, 'unbroken', now()), (:p, 'first_quest', now())"), {"p": P})
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0002")          # the five lanes of its time; 0014 has its own test
 
     with engine.connect() as c:
         q = lambda sql: c.execute(text(sql)).all()  # noqa: E731

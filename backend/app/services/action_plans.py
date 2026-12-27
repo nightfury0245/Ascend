@@ -10,7 +10,7 @@ from app.services.common import owned
 
 
 def eligible(q):
-    return (q.attribute == "career" and q.status in ("planned", "paused", "in_progress")
+    return (q.attribute == "work" and q.status in ("planned", "paused", "in_progress")
             and q.template_key not in RETIRED_ACTIVATION_KEYS)
 
 
@@ -30,7 +30,7 @@ def view(db, player, quest_id):
 def save(db, player, quest_id, body):
     q = owned(db, m.Quest, quest_id, player.id, "Quest", lock=True)
     if not eligible(q):
-        raise ApiError(409, "plan_unavailable", "Start plans are available for active Career quests.")
+        raise ApiError(409, "plan_unavailable", "Start plans are available for active Work & Contribution quests.")
     row = db.get(m.QuestActionPlan, q.id)
     if (row.revision if row else None) != body["revision"]:
         raise Conflict("This plan changed on another device. Reload before saving.", code="version_conflict")

@@ -14,7 +14,10 @@ from app.services.common import owned
 from app.services.returning import on_break
 
 
-def task_card(q: m.Quest) -> jitai.TaskCard:
+TRAINING = {"strength", "endurance", "mobility"}
+
+
+def task_card(q: m.Quest, training: bool = False) -> jitai.TaskCard:
     """Keep the quest's mechanics and success condition; never substitute an unrelated skill exercise."""
     steps = tuple(s.strip() for s in (q.description or q.expected_outcome or q.title).splitlines() if s.strip())
     criterion = "; ".join(q.completion_criteria or []) or q.expected_outcome or q.title
@@ -54,7 +57,7 @@ def task_card(q: m.Quest) -> jitai.TaskCard:
         stretch = ("Complete the filter example, then add an item exactly equal to the threshold.",
                    "Predict whether that item passes ‘greater than’. Save why that boundary case matters.")
     return jitai.TaskCard(q.attribute, q.title, steps, small, example, alternate, stretch, criterion,
-                          default_minutes=minutes, small_minutes=min(2, minutes), stretch_minutes=minutes)
+                          default_minutes=minutes, small_minutes=min(2, minutes), stretch_minutes=minutes, needs_routine=training)
 
 
 def request(db: Session, player: m.Player, quest_id: str, body: dict) -> dict:
@@ -69,7 +72,8 @@ def request(db: Session, player: m.Player, quest_id: str, body: dict) -> dict:
     history = tuple(jitai.Attempt(r.outcome == "cleared", r.feel if r.feel_explicit else "unknown",
                                   r.engagement if r.engagement_explicit else None,
                                   r.feel_explicit or r.engagement_explicit) for r in reversed(rows))
-    card = task_card(q)
+    skill = db.get(m.Skill, q.skill_id) if q.skill_id else None
+    card = task_card(q, q.attribute == "body" and (skill is None or skill.key.split(".")[0] in TRAINING))
     prior_support = db.scalars(select(m.SupportDecision).where(m.SupportDecision.player_id == player.id,
         m.SupportDecision.created_at >= now - timedelta(days=1),
         m.SupportDecision.context["context"]["trigger"].astext == "entry",
@@ -86,7 +90,7 @@ def request(db: Session, player: m.Player, quest_id: str, body: dict) -> dict:
         minutes_since_prompt=max(0, int((now - latest_prompt.created_at).total_seconds() // 60)) if latest_prompt else None,
         missing_prerequisite=bool(rows and "missing_prerequisite" in rows[0].blockers),
         task_done=q.status not in ("planned", "in_progress", "paused"),
-        saved_routine_available=q.attribute != "workout" or q.source == "user", history=history)
+        saved_routine_available=not card.needs_routine or q.source == "user", history=history)
     decision = jitai.decide(context, card)
     intervention = support_trace(decision.action, decision.steps)
     snapshot = {"context": asdict(context), "card": asdict(card), "quest_version": q.version,

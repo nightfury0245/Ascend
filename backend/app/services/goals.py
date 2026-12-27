@@ -24,8 +24,9 @@ def goal_dict(db: Session, g: m.Goal) -> dict:
     return {"id": str(g.id), "title": g.title, "description": g.description, "why": g.why, "serves_value": g.serves_value,
             "attribute": g.attribute, "also_builds": g.also_builds, "skill_id": str(g.skill_id) if g.skill_id else None,
             "status": g.status, "priority": g.priority, "target_date": g.target_date.isoformat() if g.target_date else None,
-            "position": g.position, "version": g.version,
+            "position": g.position, "version": g.version, "on_path": g.on_path, "pace": g.pace, "has_finish": g.has_finish,
             "milestones": [{"id": str(ms.id), "title": ms.title, "position": ms.position,
+                            "estimated_minutes": ms.estimated_minutes,
                             "done_at": ms.done_at.isoformat() if ms.done_at else None} for ms in g.milestones],
             "progress": {"done": len(done), "total": len(g.milestones)},
             "open_quests": open_quests, "last_progress": last.isoformat() if last else None,
@@ -51,7 +52,8 @@ def create_goal(db: Session, player: m.Player, data: dict) -> dict:
                  title=f"Main quest declared: {g.title}", expected="The planner gives its quests weight from the next plan",
                  ref_type="goal", ref_id=g.id)
     emit(db, player.id, "goal.created", "goal", g.id)
-    return goal_dict(db, g)
+    from app.services.character import surprise
+    return goal_dict(db, g) | {"new_title": surprise(db, player, local_date(player.timezone))}
 
 
 def update_goal(db: Session, player: m.Player, goal_id: str, data: dict, if_match: str | None) -> dict:
@@ -60,6 +62,8 @@ def update_goal(db: Session, player: m.Player, goal_id: str, data: dict, if_matc
     for k in ("title", "description", "why", "serves_value", "priority", "target_date"):
         if k in data and data[k] is not None:
             setattr(g, k, data[k].strip()[:160] if k == "title" else data[k])
+    if data.get("has_finish") is not None:
+        g.has_finish = data["has_finish"]
     if data.get("clear_target_date"):
         g.target_date = None
     if data.get("also_builds") is not None:
@@ -84,6 +88,16 @@ def change_status(db: Session, player: m.Player, goal_id: str, status: str, if_m
     if new == GoalStatus.ACTIVE:
         g.archived_at = None
     g.status = new.value
+    if new != GoalStatus.ACTIVE and g.on_path:      # the next active goal, in the Player's own order, takes the path
+        g.on_path = False
+        db.flush()
+        nxt = db.scalars(select(m.Goal).where(m.Goal.player_id == player.id, m.Goal.status == "active", m.Goal.id != g.id)
+                         .order_by(m.Goal.position, m.Goal.created_at).limit(1)).first()
+        if nxt is not None:
+            nxt.on_path = True
+    elif new == GoalStatus.ACTIVE:
+        from app.services.goal_paths import adopt_if_none
+        adopt_if_none(db, player.id, g)
     g.version += 1
     if new in (GoalStatus.DORMANT, GoalStatus.ABANDONED, GoalStatus.ARCHIVED):
         # release its open quests: nothing is owed once a goal is parked
@@ -105,24 +119,27 @@ def reorder(db: Session, player: m.Player, ids: list[str]) -> list[dict]:
     return list_goals(db, player, None, None)
 
 
-def add_milestone(db: Session, player: m.Player, goal_id: str, title: str) -> dict:
+def add_milestone(db: Session, player: m.Player, goal_id: str, title: str, minutes: int | None = None) -> dict:
     g = owned(db, m.Goal, goal_id, player.id, "Main quest")
     if not title.strip():
         raise ApiError(400, "invalid_title", "Give the milestone a title.")
     pos = max((ms.position for ms in g.milestones), default=-1) + 1
-    g.milestones.append(m.Milestone(player_id=player.id, title=title.strip()[:160], position=pos))
+    g.milestones.append(m.Milestone(player_id=player.id, title=title.strip()[:160], position=pos, estimated_minutes=minutes))
     g.version += 1
     db.flush()
     emit(db, player.id, "milestone.created", "goal", g.id)
     return goal_dict(db, g)
 
 
-def update_milestone(db: Session, player: m.Player, milestone_id: str, title: str | None, done: bool | None) -> dict:
+def update_milestone(db: Session, player: m.Player, milestone_id: str, title: str | None, done: bool | None,
+                     minutes: int | None = None) -> dict:
     ms = owned(db, m.Milestone, milestone_id, player.id, "Milestone")
     g = db.get(m.Goal, ms.goal_id)
     now, day = utcnow(), local_date(player.timezone)
     if title is not None and title.strip():
         ms.title = title.strip()[:160]
+    if minutes is not None:
+        ms.estimated_minutes = minutes
     if done is True and ms.done_at is None:
         ms.done_at = now
         prog.try_bonus(db, player.id, "milestone", str(ms.id), attribute=g.attribute, at=now, day=day)

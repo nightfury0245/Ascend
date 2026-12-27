@@ -1,12 +1,10 @@
-/* Career Scan and Workout Scan (docs/vision/ACTIVATION_CORRECTION_2026-11-10.md, INTERACTIVE_SCAN_UI.md).
-   Career is one screen: an optional CV, one outcome, one optional note; picking the outcome drafts the route
-   (AI Director, or the rules route automatically). Workout ("Scan your Body") asks one question per screen and
-   moves on by itself after a single choice. A scan earns nothing: only the route's first real action can. */
+/* Work & Contribution scan and Body scan (SCAN-01). Work is one choice, with an optional CV and note; picking an outcome
+   drafts the route. Body is three short screens. A scan earns nothing: only the route's first real action can. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, issues } from "../api/client";
-import { useRefreshAll } from "../api/hooks";
+import { useRefreshAll, useStatus } from "../api/hooks";
 import type { AttrKey, Quest } from "../api/types";
 import { useQuestFlow } from "../flows/QuestFlow";
 import { SAVE_LABEL, useScanDraft, type Draft, type Route, type ScanView } from "../api/scanDraft";
@@ -16,8 +14,8 @@ import { Glyph, acStyle, useToast } from "../components/ui";
 type Opt = { key: string; label: string };
 interface Catalogue {
   version: string;
-  career: { outcomes: Opt[]; clusters: { key: string; label: string; paths: { key: string; label: string; chips: string[] }[] }[] };
-  workout: { sports: Opt[]; max_sports: number; goals: Opt[]; starts: Opt[]; environments: Opt[]; equipment: Opt[]; windows: Opt[]; health_scopes: Opt[] };
+  work: { outcomes: Opt[]; clusters: { key: string; label: string; paths: { key: string; label: string; chips: string[] }[] }[] };
+  body: { sports: Opt[]; max_sports: number; goals: Opt[]; starts: Opt[]; environments: Opt[]; equipment: Opt[]; windows: Opt[]; health_scopes: Opt[] };
 }
 type DraftApi = ReturnType<typeof useScanDraft>;
 const STATES = [["already_use", "Already use"], ["want_to_build", "Want to build"], ["not_now", "Not now"]] as const;
@@ -26,28 +24,32 @@ const STATES = [["already_use", "Already use"], ["want_to_build", "Want to build
 const SUB: Record<string, string> = {
   interview: "Timed answers, stories, mock practice", learn_skill: "Short, defined exercises", portfolio: "Small public improvements",
   job_search: "A sharper CV and the right roles",
-  strength: "Lift, push and carry more", muscle: "Build size over time", endurance: "Go longer without gassing out",
+  strength: "Lift, push and carry more", muscle: "Build size over time", endurance: "Go a little further each time",
   mobility: "Move with less stiffness", sport_skill: "Drills for the sport you picked", routine: "Small sessions you can repeat",
   beginner: "Starting from zero", returning: "Done it before, rusty now", consistent: "Already training most weeks", not_sure: "We'll start gentle",
   home: "Living room is enough", gym: "Machines and weights", outdoors: "Park, track or trail", class: "Someone else leads",
   none: "Bodyweight only", basic: "Bands, a pair of dumbbells", full: "Everything a gym has",
   morning: "Before the day starts", evening: "After work or study", any: "No fixed time",
-  workout_only: "Keep it to training", also_health: "Plan rest days in Health too",
+  workout_only: "Keep it to training", also_health: "Plan rest days too",
 };
 const LEVEL: Record<string, number> = { beginner: 1, returning: 2, consistent: 3, not_sure: 0 };
 
+const OLD: Record<string, string> = { career: "work", workout: "body" };   // addresses from before the six lanes
+
 export default function ScanPage({ playerId }: { playerId?: string }) {
   const { lane = "" } = useParams();
-  if (lane !== "career" && lane !== "workout") return <Navigate to="/" replace />;
+  const now = OLD[lane];
+  if (now) return <Navigate to={`/scan/${now}`} replace />;
+  if (lane !== "work" && lane !== "body") return <Navigate to="/" replace />;
   return <Scan key={`${playerId}_${lane}`} lane={lane} playerId={playerId} />;
 }
 
-function Scan({ lane, playerId }: { lane: "career" | "workout"; playerId?: string }) {
+function Scan({ lane, playerId }: { lane: "work" | "body"; playerId?: string }) {
   const nav = useNavigate();
   const toast = useToast();
   const cat = useQuery({ queryKey: ["scan-catalogue"], queryFn: () => api<Catalogue>("/scans/catalogue"), staleTime: Infinity });
   const d = useScanDraft(lane, playerId);
-  const title = lane === "career" ? "Career Scan" : "Body Scan";
+  const title = lane === "work" ? "Work & Contribution scan" : "Body scan";
   if (!cat.data || !d.view) return <div className="loading" role="status">{d.state === "offline"
     ? <>Can't reach your saved scan. Reconnect to continue; this device's draft is kept. <button className="btn" onClick={d.retry}>Retry</button></>
     : <>[System] Opening the {title}…</>}</div>;
@@ -70,22 +72,32 @@ function Scan({ lane, playerId }: { lane: "career" | "workout"; playerId?: strin
           </div>
         </div>
       )}
-      {lane === "career" ? <Career cat={cat.data} d={d} exits={exits} leave={later} onDone={() => nav("/")} />
-        : <Workout cat={cat.data} d={d} exits={exits} leave={later} onDone={() => nav("/")} />}
+      {lane === "work" && <PlanningNotice />}
+      {lane === "work" ? <Career cat={cat.data} d={d} exits={exits} leave={later} onDone={() => nav("/")} />
+        : <Body cat={cat.data} d={d} exits={exits} leave={later} onDone={() => nav("/")} />}
     </div>
   );
+}
+
+/** Once per account, where the answers it is about are given. */
+function PlanningNotice() {
+  const s = useStatus();
+  const refresh = useRefreshAll();
+  if (!s.data?.planning_notice) return null;
+  return <div className="banner" role="region" aria-label="How your answers are used"><b>How your answers are used.</b> They shape your route, with help from AI when it’s switched on. Please leave health details out. You can turn AI off in <Link to="/player#planning">Player</Link>.
+    <div className="row" style={{ marginTop: 8 }}><button type="button" className="btn sm" onClick={async () => { await api("/me", { method: "PATCH", body: { planning_notice_seen: true } }).catch(() => undefined); refresh(); }}>Got it</button></div></div>;
 }
 
 /* ------------------------------------------------------------------ shared frame */
 
 export function Frame({ lane, title, steps, at, save, children, footer, leave }: {
-  lane: AttrKey; title: string; steps: string[]; at: number; save: string; children: ReactNode; footer: ReactNode; leave: () => void;
+  lane: AttrKey | null; title: string; steps: string[]; at: number; save: string; children: ReactNode; footer: ReactNode; leave: () => void;
 }) {
   return (
     <section className="scanx-win" aria-labelledby="scanx-q">
       <header className="scanx-head">
         <button type="button" className="scanx-close" aria-label="Save and leave" title="Save and leave" onClick={leave}>✕</button>
-        <span className="scanx-sigil" aria-hidden="true"><Glyph k={lane} size={16} /></span>
+        {lane && <span className="scanx-sigil" aria-hidden="true"><Glyph k={lane} size={16} /></span>}
         <span className="scanx-title">{title}</span>
         <span className="spacer" />
         <span className="tiny dim" role="status" aria-live="polite">{save}</span>
@@ -128,108 +140,64 @@ function Meter({ n }: { n: number }) {
   return <span className="meter" aria-hidden="true">{[1, 2, 3].map((i) => <i key={i} className={i <= n ? "on" : ""} style={{ height: 6 + i * 6 }} />)}</span>;
 }
 
-/* ------------------------------------------------------------------ workout: one question per screen */
+/* ------------------------------------------------------------------ body: three short screens */
 
-const W_STEPS = ["Sports", "Goal", "Level", "Place", "Rhythm"];
+const FIRST_SIX = ["running", "strength", "mobility", "cycling", "badminton", "swimming"];
+const B_STEPS = ["Movement", "Goal", "Rhythm", "Route"];
 
-function Workout({ cat, d, exits, leave, onDone }: { cat: Catalogue; d: DraftApi; exits: ReactNode; leave: () => void; onDone: () => void }) {
+function Body({ cat, d, exits, leave, onDone }: { cat: Catalogue; d: DraftApi; exits: ReactNode; leave: () => void; onDone: () => void }) {
   const toast = useToast();
-  const w = cat.workout;
+  const w = cat.body;
   const data = d.data;
   const view = d.view!;
   const fresh = view.proposal && view.proposal.draft_revision === view.revision && view.status !== "completed" ? view.proposal : null;
   const [route, setRoute] = useState<Route | null>(fresh);
   const [busy, setBusy] = useState(false);
-  const step = Math.min(5, Math.max(1, Number(data.step ?? 1)));
+  const step = Math.min(3, Math.max(1, Number(data.step ?? 1)));
   const sports = (data.sports as string[]) ?? [];
+  const [more, setMore] = useState(() => sports.some((k) => !FIRST_SIX.includes(k)));
   const advance = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(advance.current), []);
 
   const go = (s: number) => d.update({ step: s });
-  /** single choice: record it, then move on by itself (Back undoes) */
-  const pick = (field: string, k: string, next: number) => {
-    d.update({ [field]: data[field] === k ? null : k });
+  const pickGoal = (k: string) => {      // a single choice moves on by itself; Back undoes it
+    d.update({ goal: k });
     clearTimeout(advance.current);
-    if (data[field] !== k) advance.current = setTimeout(() => go(next), 320);
+    advance.current = setTimeout(() => go(3), 320);
   };
   const toggleSport = (k: string) => d.update({ sports: sports.includes(k) ? sports.filter((s) => s !== k) : sports.length < w.max_sports ? [...sports, k] : sports });
+  const toggle = (field: string, k: string) => d.update({ [field]: data[field] === k ? null : k });
   const build = async () => {
     setBusy(true);
-    try { await d.flush(); setRoute(await api<Route>("/scans/workout/route", { method: "POST" })); }
+    try { await d.flush(); setRoute(await api<Route>("/scans/body/route", { method: "POST" })); }
     catch (e) { toast(issues(e), true); } finally { setBusy(false); }
   };
 
   if (route) return (
-    <Frame leave={leave} lane="workout" title="Body Scan" steps={[...W_STEPS, "Route"]} at={5} save={SAVE_LABEL[d.state]}
+    <Frame leave={leave} lane="body" title="Body scan" steps={B_STEPS} at={3} save={SAVE_LABEL[d.state]}
       footer={<><button type="button" className="btn ghost" onClick={() => setRoute(null)}>Change answers</button><span className="spacer" />{exits}</>}>
-      <RouteCard lane="workout" view={view} route={route} onDone={onDone} />
+      <RouteCard lane="body" view={view} route={route} onDone={onDone} />
     </Frame>
   );
-
-  const ready = !!data.goal && !!data.start && !!data.environment;
-  const primary = step === 1 ? <button type="button" className="btn primary lg" onClick={() => go(2)}>{sports.length ? `Continue with ${sports.length}` : "Skip sports"}</button>
-    : step === 4 ? <button type="button" className="btn primary lg" disabled={!data.environment} onClick={() => go(5)}>Continue</button>
-      : step === 5 ? <button type="button" className="btn primary lg" disabled={!ready || busy || d.state === "conflict"} onClick={build}>{busy ? "Building…" : "Build my route"}</button>
-        : null;
-
+  const primary = step === 1 ? <button type="button" className="btn primary" onClick={() => go(2)}>{sports.length ? "Continue" : "Skip"}</button>
+    : step === 3 ? <button type="button" className="btn primary" disabled={!data.goal || busy || d.state === "conflict"} onClick={build}>{busy ? "Building…" : "Build my route"}</button> : null;
   return (
-    <Frame leave={leave} lane="workout" title="Body Scan" steps={[...W_STEPS, "Route"]} at={step - 1} save={SAVE_LABEL[d.state]}
-      footer={<>{step > 1 && <button type="button" className="btn ghost" onClick={() => go(step - 1)}>Back</button>}{primary}<span className="spacer" />{exits}</>}>
-      {view.status === "completed" && step === 1 && <div className="banner good">Your Workout route is active. Change answers to draft a new one.</div>}
-      {step === 1 && (
-        <div className="scanx-split">
-          <PlayerFigure picks={sports} />
-          <div className="stack">
-            <Ask q="What gets you moving?" hint={`Pick up to ${w.max_sports}. An interest, not a claim about ability.`} />
-            <fieldset className="pickset"><legend>Sports and movement ({sports.length}/{w.max_sports})</legend>
-              <div className="tiles sm">{w.sports.map((s) => (
-                <Tile key={s.key} k={s.key} label={s.label} plain on={sports.includes(s.key)} onClick={() => toggleSport(s.key)}
-                  disabled={!sports.includes(s.key) && sports.length >= w.max_sports} />
-              ))}</div>
-            </fieldset>
-          </div>
-        </div>
-      )}
-      {step === 2 && (<>
-        <Ask q="What do you want to build?" hint="Choose one. You can change it later." />
-        <div className="tiles three">{w.goals.map((o) => <Tile key={o.key} k={o.key} label={o.label} on={data.goal === o.key} onClick={() => pick("goal", o.key, 3)} />)}</div>
-      </>)}
-      {step === 3 && (<>
-        <Ask q="Where are you starting from?" hint="Honest is best: the first session is sized from this." />
-        <div className="tiles four">{w.starts.map((o) => (
-          <Tile key={o.key} k={o.key} label={o.label} on={data.start === o.key} onClick={() => pick("start", o.key, 4)}
-            icon={LEVEL[o.key] ? <Meter n={LEVEL[o.key]} /> : <ScanIcon k="other" />} />
-        ))}</div>
-      </>)}
-      {step === 4 && (<>
-        <Ask q="Where will you train?" />
-        <div className="tiles four">{w.environments.map((o) => <Tile key={o.key} k={o.key} label={o.label} on={data.environment === o.key}
-          onClick={() => d.update({ environment: data.environment === o.key ? null : o.key })} />)}</div>
-        <fieldset className="pickset"><legend>Equipment (optional)</legend>
-          <div className="tiles three">{w.equipment.map((o) => <Tile key={o.key} k={o.key} label={o.label} on={data.equipment === o.key}
-            onClick={() => d.update({ equipment: data.equipment === o.key ? null : o.key })} />)}</div>
-        </fieldset>
-      </>)}
-      {step === 5 && (<>
-        <Ask q="What rhythm is realistic?" hint="All optional. Fewer days you keep beats more days you skip." />
-        <fieldset className="pickset"><legend>Days a week</legend>
-          <div className="days">{[2, 3, 4, 5].map((n) => (
-            <button key={n} type="button" className="day" aria-pressed={data.days === n} onClick={() => d.update({ days: data.days === n ? null : n })}>
-              <b>{n}</b><span>days</span>
-            </button>
-          ))}</div>
-        </fieldset>
-        <fieldset className="pickset"><legend>Best time</legend>
-          <div className="tiles three">{w.windows.map((o) => <Tile key={o.key} k={o.key} label={o.label} on={data.window === o.key}
-            onClick={() => d.update({ window: data.window === o.key ? null : o.key })} />)}</div>
-        </fieldset>
-        <fieldset className="pickset"><legend>Use this for</legend>
-          <div className="tiles two">{w.health_scopes.map((o) => <Tile key={o.key} k={o.key} label={o.label} on={data.health_scope === o.key}
-            icon={<ScanIcon k={o.key === "also_health" ? "evening" : "strength"} />} onClick={() => d.update({ health_scope: data.health_scope === o.key ? null : o.key })} />)}</div>
-        </fieldset>
-        <p className="tiny dim" style={{ margin: 0 }}>A training preference, not a medical assessment. If you have pain, an injury or clinician guidance, follow that first.</p>
-        {!ready && <p className="small" style={{ margin: 0, color: "var(--warn)" }}>Go back and choose a goal, a starting point and a place to build your route.</p>}
-      </>)}
+    <Frame leave={leave} lane="body" title="Body scan" steps={B_STEPS} at={step - 1} save={SAVE_LABEL[d.state]}
+      footer={<>{step > 1 && <button type="button" className="btn ghost" onClick={() => go(step - 1)}>Back</button>}{exits}<span className="spacer" />{primary}</>}>
+      {view.status === "completed" && step === 1 && <div className="banner good">Your Body route is active. Change answers to draft a new one.</div>}
+      {step === 1 && <div className="scanx-split"><PlayerFigure picks={sports} />
+        <div className="stack"><Ask q="How do you like to move?" hint={`Pick up to ${w.max_sports}.`} />
+          <div className="tiles sm">{(more ? w.sports : FIRST_SIX.map((k) => w.sports.find((s) => s.key === k)!)).map((s) => <Tile key={s.key} k={s.key} label={s.label} plain on={sports.includes(s.key)} onClick={() => toggleSport(s.key)} disabled={!sports.includes(s.key) && sports.length >= w.max_sports} />)}</div>
+          {!more && <button type="button" className="btn ghost sm" style={{ alignSelf: "flex-start" }} onClick={() => setMore(true)}>More ways to move</button>}</div></div>}
+      {step === 2 && <><Ask q="What would feel good?" /><div className="tiles two">{w.goals.map((o) => <Tile key={o.key} k={o.key} label={o.label} on={data.goal === o.key} onClick={() => pickGoal(o.key)} />)}</div></>}
+      {step === 3 && <>
+        <Ask q="What rhythm is realistic?" />
+        <div className="days" role="group" aria-label="Days a week">{[2, 3, 4, 5].map((n) => <button key={n} type="button" className="day" aria-pressed={(data.days ?? 3) === n} onClick={() => d.update({ days: n })}><b>{n}</b><span>days</span></button>)}</div>
+        <details className="personal quiet"><summary>Fit it to where you are (optional)</summary><div className="stack" style={{ paddingTop: 8 }}>
+          <fieldset className="pickset"><legend>Where you’re starting</legend><div className="tiles two">{w.starts.map((o) => <Tile key={o.key} k={o.key} label={o.label} on={data.start === o.key} icon={LEVEL[o.key] ? <Meter n={LEVEL[o.key]} /> : <ScanIcon k="other" />} onClick={() => toggle("start", o.key)} />)}</div></fieldset>
+          <fieldset className="pickset"><legend>Where you’ll move</legend><div className="tiles two">{w.environments.map((o) => <Tile key={o.key} k={o.key} label={o.label} on={data.environment === o.key} onClick={() => toggle("environment", o.key)} />)}</div></fieldset>
+          <fieldset className="pickset"><legend>What you have</legend><div className="tiles two">{w.equipment.map((o) => <Tile key={o.key} k={o.key} label={o.label} on={data.equipment === o.key} onClick={() => toggle("equipment", o.key)} />)}</div></fieldset></div></details>
+        <p className="tiny dim" style={{ margin: 0 }}>A training preference, not a medical assessment. If you have pain or an injury, follow your clinician first.</p></>}
     </Frame>
   );
 }
@@ -263,7 +231,7 @@ function Career({ cat, d, exits, leave, onDone }: { cat: Catalogue; d: DraftApi;
   const result = useRef<HTMLDivElement>(null);
   const outcome = d.data.outcome as string | undefined;
 
-  /** Draft the route now. The server picks the AI Director or the rules route; the player never chooses a mode. */
+  /** Draft the route now. The server picks AI or the rules route; the Player never chooses a mode. */
   const draft = async () => {
     const mine = ++run.current;
     setBusy(true);
@@ -271,7 +239,7 @@ function Career({ cat, d, exits, leave, onDone }: { cat: Catalogue; d: DraftApi;
     setTimeout(() => result.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" }), 50);
     try {
       await d.flush();
-      const r = await api<Route>("/scans/career/route/stream", { method: "POST", onStatus: setBuildStatus });
+      const r = await api<Route>("/scans/work/route/stream", { method: "POST", onStatus: setBuildStatus });
       if (mine === run.current) {
         setRoute(r);
         noteAtDraft.current = d.data.note ?? "";
@@ -292,21 +260,23 @@ function Career({ cat, d, exits, leave, onDone }: { cat: Catalogue; d: DraftApi;
     if (file.size > MAX_CV) { toast("Upload a file under 10 MB.", true); return; }
     setCvBusy(true);
     try {
-      d.setView(await api<ScanView>("/scans/career/cv", { method: "POST", body: { filename: file.name, content_base64: await readBase64(file) } }));
+      d.setView(await api<ScanView>("/scans/work/cv", { method: "POST", body: { filename: file.name, content_base64: await readBase64(file) } }));
       if (outcome) void draft();
     } catch (e) { toast(issues(e), true); } finally { setCvBusy(false); }
   };
   const removeCv = async () => {
     setCvBusy(true);
-    try { d.setView(await api<ScanView>("/scans/career/cv", { method: "DELETE" })); if (outcome) void draft(); }
+    try { d.setView(await api<ScanView>("/scans/work/cv", { method: "DELETE" })); if (outcome) void draft(); }
     catch (e) { toast(issues(e), true); } finally { setCvBusy(false); }
   };
 
   return (
-    <Frame leave={leave} lane="career" title="Career Scan" steps={["Choose", "Route"]} at={route ? 1 : 0} save={SAVE_LABEL[d.state]}
+    <Frame leave={leave} lane="work" title="Work & Contribution scan" steps={["Outcome", "Route"]} at={route ? 1 : 0} save={SAVE_LABEL[d.state]}
       footer={<><span className="spacer" />{exits}</>}>
-      {view.status === "completed" && !route && <div className="banner good">Your Career route is active. Pick again to draft a new one.</div>}
+      {view.status === "completed" && !route && <div className="banner good">Your Work & Contribution route is active. Pick again to draft a new one.</div>}
       <div className="scanx-extras">
+        <Ask q="What would you like from your work?" hint="Paid work, studies, home and giving back all belong here." />
+        <div className="tiles two">{cat.work.outcomes.map((o) => <Tile key={o.key} k={o.key} label={o.label} on={outcome === o.key} onClick={() => choose(o.key)} />)}</div>
         <div className={`cvcard${drag ? " drag" : ""}`} aria-label="CV (optional)"
           onDragOver={(e) => { if (!view.cv && !cvSkipped) { e.preventDefault(); setDrag(true); } }} onDragLeave={() => setDrag(false)}
           onDrop={(e) => { e.preventDefault(); setDrag(false); void upload(e.dataTransfer.files?.[0]); }}>
@@ -334,8 +304,6 @@ function Career({ cat, d, exits, leave, onDone }: { cat: Catalogue; d: DraftApi;
             </div>
           )}
         </div>
-        <Ask q="What would help most right now?" hint="Upload a CV above, or pick a direction to begin without one. Your route appears below." />
-        <div className="tiles two">{cat.career.outcomes.map((o) => <Tile key={o.key} k={o.key} label={o.label} on={outcome === o.key} onClick={() => choose(o.key)} />)}</div>
         <div className="field notefield">
           <label htmlFor="scan-note">Anything important to include? (optional)</label>
           <textarea id="scan-note" rows={2} maxLength={500} value={(d.data.note as string) ?? ""} placeholder="e.g. I know Python and have weekends free. Please leave out health details."
@@ -350,10 +318,10 @@ function Career({ cat, d, exits, leave, onDone }: { cat: Catalogue; d: DraftApi;
             <div className="mono small" style={{ color: "var(--ac, var(--accent))" }}>[System] Scanning your answers</div>
             <b>Building your route…</b>
             {buildStatus && <div className="small">{buildStatus}</div>}
-            <div className="tiny dim">{view.ai_enabled === false ? "Drafting from your answers." : "The AI Director is drafting from your answers. If it can't answer, your route is drafted from your answers instead."}</div>
+            <div className="tiny dim">{view.ai_enabled === false ? "Drafting from your answers." : "This takes a moment."}</div>
           </div>
         ) : route ? (
-          <RouteCard lane="career" view={view} route={route} onDone={onDone} />
+          <RouteCard lane="work" view={view} route={route} onDone={onDone} />
         ) : null}
       </div>
 
@@ -367,15 +335,15 @@ function Career({ cat, d, exits, leave, onDone }: { cat: Catalogue; d: DraftApi;
   );
 }
 
-/** Advanced follow-up once a Career route exists: the detailed path map and skill chips. Never an entry gate. */
+/** Advanced follow-up once a Work route exists: the detailed path map and skill chips. Never an entry gate. */
 function ExplorePaths({ cat, data, update, onDraft }: { cat: Catalogue; data: Draft; update: (p: Draft) => void; onDraft: () => void }) {
-  const paths = cat.career.clusters.flatMap((x) => x.paths);
+  const paths = cat.work.clusters.flatMap((x) => x.paths);
   const path = paths.find((p) => p.key === data.path);
   const skills = (data.skills as Record<string, string>) ?? {};
   return (
     <div className="stack">
       <div className="clusters">
-        {cat.career.clusters.map((cl) => (
+        {cat.work.clusters.map((cl) => (
           <fieldset key={cl.key} className="pickset">
             <legend>{cl.label}</legend>
             <div className="picks col">
@@ -412,7 +380,7 @@ function ExplorePaths({ cat, data, update, onDraft }: { cat: Catalogue; data: Dr
 
 /* ------------------------------------------------------------------ the route, as a quest card */
 
-function RouteCard({ lane, view, route, onDone }: { lane: "career" | "workout"; view: ScanView; route: Route; onDone: () => void }) {
+function RouteCard({ lane, view, route, onDone }: { lane: "work" | "body"; view: ScanView; route: Route; onDone: () => void }) {
   const toast = useToast();
   const refresh = useRefreshAll();
   const flow = useQuestFlow();
@@ -426,9 +394,9 @@ function RouteCard({ lane, view, route, onDone }: { lane: "career" | "workout"; 
     setGoalTitle(route.goal.title);
     setQuests(route.quests.map((q) => ({ title: q.title, minutes: q.minutes, keep: true })));
   }, [route]);
-  const origin = route.source === "ai" ? "Drafted by the AI Director from your answers."
-    : route.fallback_reason === "ai_unavailable" ? "The AI Director couldn't answer, so this route was drafted from your answers. It works the same."
-      : route.fallback_reason === "ai_off" ? "Drafted from your answers (AI use is off in Settings)." : "Drafted from your answers.";
+  const origin = route.source === "ai" ? "Drafted with AI from your answers."
+    : route.fallback_reason === "ai_unavailable" ? "Drafted from your answers."
+      : route.fallback_reason === "ai_off" ? "Drafted from your answers." : "Drafted from your answers.";
   const first = route.quests[0];
   const set = (i: number, patch: Partial<(typeof quests)[number]>) => setQuests(quests.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
@@ -444,7 +412,7 @@ function RouteCard({ lane, view, route, onDone }: { lane: "career" | "workout"; 
       const id = accepted.accepted?.quest_ids[0];
       if (id) {
         const quest = await api<Quest>(`/quests/${id}`);
-        flow.focus(quest.status === "in_progress" ? quest : await api<Quest>(`/quests/${id}/start`, { method: "POST" }));
+        flow.open(quest);
       }
     } catch (e) { toast(issues(e), true); } finally { setBusy(false); }
   };
@@ -455,7 +423,7 @@ function RouteCard({ lane, view, route, onDone }: { lane: "career" | "workout"; 
         <span className="tile-ic"><ScanIcon k="route" /></span>
         <div>
           <div className="mono tiny" style={{ color: "var(--ac, var(--accent))" }}>[System] Route ready</div>
-          <h2 className="h2" id="route-title" style={{ margin: 0 }}>Your {lane === "career" ? "Career" : "Workout"} route</h2>
+          <h2 className="h2" id="route-title" style={{ margin: 0 }}>Your route</h2>
         </div>
       </div>
       <p style={{ margin: 0 }}>{route.summary}</p>
@@ -474,11 +442,11 @@ function RouteCard({ lane, view, route, onDone }: { lane: "career" | "workout"; 
         )}
         {first.description && <p className="small dim" style={{ margin: 0 }}>{first.description}</p>}
         <ul className="checks">{first.criteria.map((c) => <li key={c}><ScanIcon k="check" size={14} />{c}</li>)}</ul>
-        <div className="tiny dim">Finish when the work is done. XP comes from real progress, not from this scan or time spent waiting.</div>
+        <div className="tiny dim">XP comes from doing it, not from this scan.</div>
       </div>
 
       <div className="row">
-        <button type="button" className="btn primary lg" disabled={busy} onClick={accept}>{view.status === "completed" ? "Use this route" : "Start first mission"}</button>
+        <button type="button" className="btn primary lg" disabled={busy} onClick={accept}>{view.status === "completed" ? "Use this route" : "Accept mission"}</button>
         <button type="button" className="btn ghost sm" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? "Done editing" : "Edit details"}</button>
       </div>
       <details className="personal" open={editing}><summary>Route details and optional linked goals</summary>
@@ -519,11 +487,11 @@ function RouteCard({ lane, view, route, onDone }: { lane: "career" | "workout"; 
       )}
       {route.money_candidate && (
         <label className="check small banner"><input type="checkbox" checked={money} onChange={(e) => setMoney(e.target.checked)} />
-          <span>{route.money_candidate.reason}. Add a draft Money goal, “{route.money_candidate.title}”? It stays a draft until you activate it.</span></label>
+          <span>{route.money_candidate.reason}. Add a draft Money goal, “{route.money_candidate.title}”? It waits as an idea until you make it active.</span></label>
       )}
       {route.health_candidate && (
         <label className="check small banner"><input type="checkbox" checked={health} onChange={(e) => setHealth(e.target.checked)} />
-          <span>Add a draft Health goal, “{route.health_candidate.title}”? It stays a draft until you activate it.</span></label>
+          <span>Add “{route.health_candidate.title}”? It waits as an idea until you make it active.</span></label>
       )}
       {route.safety_note && <p className="tiny dim" style={{ margin: 0 }}>{route.safety_note}</p>}
       </details>

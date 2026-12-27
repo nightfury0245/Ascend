@@ -6,15 +6,15 @@ import uuid
 from datetime import date, time
 from typing import Any
 
-from sqlalchemy import delete, func, inspect, select
+from sqlalchemy import delete, func, inspect, select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
 from app.core.security import verify_password
 from app.core.timeutil import local_date, utcnow, zone
 from app.db import models as m
-from app.domain.catalogue import ATTRIBUTES, STARTER_TEMPLATES
-from app.domain.enums import ATTRIBUTE_ORDER, MAX_FOCUS_ATTRIBUTES, AttributeKey, Priority
+from app.domain.catalogue import ATTRIBUTES, CATALOGUE_VERSION, STARTER_TEMPLATES
+from app.domain.enums import ATTRIBUTE_ORDER, STRENGTH, AttributeKey, Priority
 from app.services.common import emit, log_decision
 
 PRIORITIES = {p.value for p in Priority}
@@ -23,11 +23,13 @@ BLOCK_CATEGORIES = {"sleep", "work", "exercise", "relationship", "leisure", "oth
 
 def catalogue() -> dict:
     return {
-        "attributes": [{"key": a.value, "name": ATTRIBUTES[a].name, "epithet": ATTRIBUTES[a].epithet,
+        "catalogue_version": CATALOGUE_VERSION,
+        "attributes": [{"key": a.value, "name": ATTRIBUTES[a].name, "epithet": ATTRIBUTES[a].epithet, "subtitle": ATTRIBUTES[a].epithet,
+                        "groups": list(dict.fromkeys(s.group for s in ATTRIBUTES[a].skills if s.group)),
                         "color": ATTRIBUTES[a].color, "glyph": ATTRIBUTES[a].glyph,
                         "hostable_in": sorted(c.value for c in ATTRIBUTES[a].hostable_in),
                         "skills": [{"key": s.key, "name": s.name, "private": s.private, "sensitive": s.sensitive,
-                                    "pattern_only": s.pattern_only} for s in ATTRIBUTES[a].skills]}
+                                    "pattern_only": s.pattern_only, "group": s.group} for s in ATTRIBUTES[a].skills]}
                        for a in ATTRIBUTE_ORDER],
         "templates": [{"key": t.key, "attribute": t.attribute.value, "skill": t.skill, "kind": t.kind.value,
                        "title": t.title, "estimated_minutes": t.estimated_minutes} for t in STARTER_TEMPLATES],
@@ -36,11 +38,9 @@ def catalogue() -> dict:
 
 def validate_priorities(prios: dict[str, str]) -> None:
     if set(prios) != {a.value for a in AttributeKey}:
-        raise ApiError(400, "invalid_priorities", "Set a priority for each of the five lanes.")
+        raise ApiError(400, "invalid_priorities", "Set a strength for each of the six lanes.")
     if any(v not in PRIORITIES for v in prios.values()):
-        raise ApiError(400, "invalid_priorities", "Priorities are focus, grow, maintain or dormant.")
-    if sum(1 for v in prios.values() if v == "focus") > MAX_FOCUS_ATTRIBUTES:
-        raise ApiError(409, "priority_limit", f"Choose at most {MAX_FOCUS_ATTRIBUTES} Focus lanes.")
+        raise ApiError(400, "invalid_priorities", "Strengths are focus, grow, maintain or dormant.")
 
 
 def _slug(text: str) -> str:
@@ -64,10 +64,8 @@ def complete_onboarding(db: Session, player: m.Player, data: dict) -> None:
     if player.onboarding_completed_at is not None:
         raise ApiError(409, "already_onboarded", "Onboarding is already complete. Edit settings instead.")
     zone(data["timezone"])
-    ns = data["north_star"]
-    values = [v.strip() for v in ns["values"] if v.strip()]
-    if not ns["statement"].strip() or not 1 <= len(values) <= 3:
-        raise ApiError(400, "invalid_north_star", "Write your North Star and choose one to three values.")
+    ns = data.get("north_star") or {}
+    statement, values = (ns.get("statement") or "").strip(), [v.strip() for v in ns.get("values") or [] if v.strip()]
     validate_priorities(data["priorities"])
     cap = data["capacity"]
     if cap["wake_time"] == cap["sleep_time"]:
@@ -75,8 +73,8 @@ def complete_onboarding(db: Session, player: m.Player, data: dict) -> None:
 
     player.display_name = data["display_name"].strip()[:80]
     player.timezone = data["timezone"]
-    db.add(m.NorthStar(player_id=player.id, statement=ns["statement"].strip(), values=values,
-                       aspiration=(ns.get("aspiration") or "").strip() or None))
+    if statement:          # optional: without one, Ascend drafts it after about a week of real quests
+        db.add(m.NorthStar(player_id=player.id, statement=statement, values=values[:3], aspiration=(ns.get("aspiration") or "").strip() or None))
     for key, prio in data["priorities"].items():
         db.add(m.AttributeSetting(player_id=player.id, attribute=key, priority=prio))
     db.add(m.Capacity(player_id=player.id, weekday_minutes=cap["weekday_minutes"], weekend_minutes=cap["weekend_minutes"],
@@ -108,12 +106,13 @@ def complete_onboarding(db: Session, player: m.Player, data: dict) -> None:
     for attr in ATTRIBUTE_ORDER:
         db.add(m.AttributeProgress(player_id=player.id, attribute=attr.value))
     player.onboarding_completed_at = now
+    player.lanes_upgrade_seen_at = now      # a new account starts on six lanes
     player.last_rollover_date = local_date(player.timezone)
-    focus = [ATTRIBUTES[AttributeKey(k)].name for k, v in data["priorities"].items() if v == "focus"]
+    strong = [ATTRIBUTES[AttributeKey(k)].name for k, v in data["priorities"].items() if v == "focus"]
     log_decision(db, player.id, code="first_plan", title="Your System was created", source="user",
                  change=f"Focus time {cap['weekday_minutes']} min on weekdays, {cap['weekend_minutes']} min at weekends",
-                 reasons=["From your onboarding answers", f"Focus: {', '.join(focus) or 'none yet'}"],
-                 expected="A realistic first week; plans adapt as evidence arrives")
+                 reasons=["From your onboarding answers", f"Strong: {', '.join(strong)}" if strong else "A little of everything"],
+                 expected="Everything is a one-week try. Turn any lane up or down whenever you like")
     emit(db, player.id, "onboarding.completed", "player", player.id)
 
 
@@ -147,11 +146,15 @@ def create_goal_record(db: Session, player: m.Player, g: dict, skills: dict | No
     goal = m.Goal(player_id=player.id, title=g["title"].strip()[:160], description=g.get("description"), why=g.get("why"),
                   serves_value=g.get("serves_value"), attribute=attr, also_builds=also, skill_id=skill_id,
                   status=g.get("status", "active"), priority=g.get("priority", "medium"), target_date=g.get("target_date"),
-                  position=position)
+                  position=position, has_finish=g.get("has_finish", True))
+    minutes = g.get("milestone_minutes") or []
     for i, title in enumerate(g.get("milestones", []) or []):
         if title.strip():
-            goal.milestones.append(m.Milestone(player_id=player.id, title=title.strip()[:160], position=i))
+            goal.milestones.append(m.Milestone(player_id=player.id, title=title.strip()[:160], position=i,
+                                               estimated_minutes=minutes[i] if i < len(minutes) else None))
     db.add(goal)
+    from app.services.goal_paths import adopt_if_none
+    adopt_if_none(db, player.id, goal)
     db.flush()
     return goal
 
@@ -159,7 +162,10 @@ def create_goal_record(db: Session, player: m.Player, g: dict, skills: dict | No
 # ---------------------------------------------------------------- profile & settings
 
 def update_profile(db: Session, player: m.Player, display_name: str | None, timezone: str | None, title: str | None,
-                   *, planner_uses_profile: bool | None = None, notice_seen: bool = False) -> None:
+                   *, planner_uses_profile: bool | None = None, notice_seen: bool = False, **switches: bool | None) -> None:
+    for name in ("shape_quests", "quiet_lines", "mind_ai"):
+        if switches.get(name) is not None:
+            setattr(player, name, switches[name])
     if display_name is not None:
         player.display_name = display_name.strip()[:80]
     if timezone is not None:
@@ -181,17 +187,34 @@ def get_north_star(db: Session, player: m.Player) -> dict | None:
     return None if ns is None else {"statement": ns.statement, "values": ns.values, "aspiration": ns.aspiration}
 
 
-def put_north_star(db: Session, player: m.Player, statement: str, values: list[str], aspiration: str | None) -> dict:
-    values = [v.strip() for v in values if v.strip()]
-    if not statement.strip() or not 1 <= len(values) <= 3:
-        raise ApiError(400, "invalid_north_star", "Write your North Star and choose one to three values.")
-    ns = db.get(m.NorthStar, player.id) or m.NorthStar(player_id=player.id, statement="", values=[])
-    ns.statement, ns.values, ns.aspiration = statement.strip(), values, (aspiration or "").strip() or None
+def put_north_star(db: Session, player: m.Player, statement: str, values: list[str] | None, aspiration: str | None) -> dict | None:
+    """Change it, or clear it with an empty statement. It is never scored."""
+    statement = statement.strip()
+    ns = db.get(m.NorthStar, player.id)
+    if not statement:
+        if ns is not None:
+            db.delete(ns)
+            db.flush()
+        player.north_star_confirmed_at = None
+        emit(db, player.id, "north_star.updated", "player", player.id)
+        return None
+    values = [v.strip() for v in values if v.strip()] if values is not None else (list(ns.values) if ns else [])
+    if len(values) > 3:
+        raise ApiError(400, "invalid_north_star", "Choose up to three values.")
+    ns = ns or m.NorthStar(player_id=player.id, statement="", values=[])
+    ns.statement, ns.values, ns.aspiration = statement, values, (aspiration or "").strip() or None
+    player.north_star_confirmed_at = utcnow()
     db.add(ns)
-    log_decision(db, player.id, code="north_star", title="North Star updated", source="user",
-                 change=", ".join(values), expected="Quest suggestions re-weight from the next plan")
+    db.flush()
+    log_decision(db, player.id, code="north_star", title="North Star updated", source="user", change=statement[:200], reasons=["Your words"])
     emit(db, player.id, "north_star.updated", "player", player.id)
     return get_north_star(db, player)
+
+
+def north_star_later(db: Session, player: m.Player) -> None:
+    from datetime import timedelta
+    from app.domain.north_star_draft import LATER_DAYS
+    player.north_star_later = local_date(player.timezone) + timedelta(days=LATER_DAYS)
 
 
 def priorities(db: Session, player_id: uuid.UUID) -> dict[str, str]:
@@ -199,12 +222,12 @@ def priorities(db: Session, player_id: uuid.UUID) -> dict[str, str]:
     return {r.attribute: r.priority for r in rows}
 
 
-def set_priority(db: Session, player: m.Player, attribute: str, priority: str) -> None:
+def set_priority(db: Session, player: m.Player, attribute: str, priority: str, why: str = "Your choice") -> None:
     current = priorities(db, player.id)
     if attribute not in current:
         raise ApiError(404, "not_found", "Attribute not found.")
     if priority not in PRIORITIES:
-        raise ApiError(400, "invalid_priority", "Priorities are focus, grow, maintain or dormant.")
+        raise ApiError(400, "invalid_priority", "Strengths are focus, grow, maintain or dormant.")
     old = current[attribute]
     if old == priority:
         return
@@ -213,10 +236,12 @@ def set_priority(db: Session, player: m.Player, attribute: str, priority: str) -
     row = db.get(m.AttributeSetting, (player.id, attribute))
     row.priority = priority
     name = ATTRIBUTES[AttributeKey(attribute)].name
-    expected = {"dormant": f"No quests or nudges for {name}. Progress is kept.",
-                "focus": f"More of each day's quest time goes to {name}."}.get(priority, "The planner re-weights from the next plan.")
-    log_decision(db, player.id, code="priority_changed", title=f"{name} priority changed", source="user",
-                 attribute=attribute, change=f"{old.capitalize()} → {priority.capitalize()}", expected=expected)
+    expected = {"dormant": "No quests for now. Everything you’ve built stays.",
+                "focus": f"{name} gets the biggest share of your week."}.get(priority, f"{name}’s share of your week changes from the next plan.")
+    log_decision(db, player.id, code="priority_changed", title=f"You set {name} to {STRENGTH[priority]}", source="user",
+                 attribute=attribute, change=f"{STRENGTH[old]} → {STRENGTH[priority]}", reasons=[why], expected=expected)
+    from app.services.return_paths import on_strength
+    on_strength(db, player, attribute, priority)
     emit(db, player.id, "attribute.priority", "attribute", attribute, {"priority": priority})
 
 
@@ -285,7 +310,7 @@ def delete_block(db: Session, player: m.Player, block_id: uuid.UUID) -> None:
 
 # ---------------------------------------------------------------- data ownership
 
-_EXPORT_SKIP = {"sessions", "idempotency_keys"}
+_EXPORT_SKIP = {"sessions", "idempotency_keys"}   # invites have no player_id column and hold only the founders' note
 
 
 def _row(obj: Any) -> dict:
@@ -303,7 +328,7 @@ def _no_keys(questions: list[dict]) -> list[dict]:
 
 
 def export(db: Session, player: m.Player) -> dict:
-    data: dict[str, Any] = {"format": "player-system-export", "version": 1, "exported_at": utcnow().isoformat(),
+    data: dict[str, Any] = {"format": "ascend-export", "version": 1, "exported_at": utcnow().isoformat(),
                             "player": _row(player)}
     for mapper in m.Base.registry.mappers:
         cls = mapper.class_
@@ -325,4 +350,5 @@ def export(db: Session, player: m.Player) -> dict:
 def delete_account(db: Session, player: m.Player, password: str) -> None:
     if not verify_password(password, player.password_hash):
         raise ApiError(400, "invalid_credentials", "Your password is incorrect.")
+    db.execute(update(m.Invite).where(m.Invite.used_by == player.id).values(label=""))     # the note of who it was for goes too
     db.execute(delete(m.Player).where(m.Player.id == player.id))

@@ -1,16 +1,15 @@
+import PrivacyNote from "../components/PrivacyNote";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { api, issues } from "../api/client";
 import { keys, useAttributes, useBlocks, useCapacity, useRefreshAll, useStatus } from "../api/hooks";
-import type { Me, Priority } from "../api/types";
+import type { Me } from "../api/types";
 import { BlockRow, type BlockDraft } from "../components/BlocksEditor";
-import { ATTR, Glyph, Seg, Win, acStyle, fmtDate, useToast } from "../components/ui";
+import { Glyph, STRENGTH, Seg, Strength, Win, acStyle, fmtDate, useToast } from "../components/ui";
 import { QUEST_SOUND_KEY, questSoundEnabled } from "../components/questSound";
 import { TakeBreak } from "../components/Returning";
 import { Calling } from "../components/Calling";
-
-const PRIOS: { value: Priority; label: string }[] = [{ value: "focus", label: "Focus" }, { value: "grow", label: "Grow" }, { value: "maintain", label: "Maintain" }, { value: "dormant", label: "Dormant" }];
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return <section id={id} style={{ scrollMarginTop: 20 }}><Win title={title}><div className="winbody stack">{children}</div></Win></section>;
@@ -23,24 +22,15 @@ export default function PlayerPage({ me, onLogout, onChanged, onDeleted }: { me:
   }, [loc.hash]);
   return (
     <>
-      <div className="topbar"><h1 className="h1">Player</h1><span className="spacer" /><a className="btn" href="#calling">Call Ascend</a><button type="button" className="btn ghost" onClick={onLogout}>Sign out</button></div>
+      <div className="topbar"><h1 className="h1">Player</h1><span className="spacer" /><button type="button" className="btn ghost" onClick={onLogout}>Sign out</button></div>
       <div className="grid-player">
-        <div className="stack">
-          <Profile me={me} onChanged={onChanged} />
-          <NorthStar />
-          <Priorities />
-          <Capacity />
-          <BreakSettings />
-        </div>
-        <div className="stack">
-          <Blocks />
-          <Devices />
-          <Planning me={me} onChanged={onChanged} />
-          <FeedbackSound />
-          <Calling />
-          <Password />
-          <Data onDeleted={onDeleted} />
-        </div>
+        <div className="stack"><NorthStar /><Lanes /></div>
+        <div className="stack"><Helps me={me} onChanged={onChanged} /><Privacy me={me} onChanged={onChanged} /><BreakSettings /></div>
+      </div>
+      <h2 className="h2" style={{ margin: "28px 0 14px" }}>Settings</h2>
+      <div className="grid-player">
+        <div className="stack"><Profile me={me} onChanged={onChanged} /><Capacity /><Blocks /></div>
+        <div className="stack"><FeedbackSound /><Calling /><Devices /><Password /><Data onDeleted={onDeleted} /><TestingTools /></div>
       </div>
     </>
   );
@@ -58,7 +48,7 @@ function FeedbackSound() {
       const next = e.target.checked;
       try { localStorage.setItem(QUEST_SOUND_KEY, next ? "on" : "off"); setEnabled(next); } catch { /* storage blocked */ }
     }} /> Play a short sound when a quest is cleared</label>
-    <p className="tiny dim">Saved on this device. No sound for setup or an uncleared attempt.</p>
+    <p className="tiny dim">Saved on this device. It plays once per quest.</p>
   </Section>;
 }
 
@@ -85,45 +75,77 @@ function Profile({ me, onChanged }: { me: Me; onChanged: () => Promise<void> }) 
 }
 
 function NorthStar() {
-  const ns = useQuery({ queryKey: keys.northStar, queryFn: () => api<{ statement: string; values: string[]; aspiration: string | null } | null>("/north-star") });
+  const ns = useQuery({ queryKey: keys.northStar, queryFn: () => api<{ statement: string } | null>("/north-star") });
   const refresh = useRefreshAll();
   const toast = useToast();
-  const [f, setF] = useState<{ statement: string; values: string; aspiration: string } | null>(null);
-  useEffect(() => { if (ns.data !== undefined) setF({ statement: ns.data?.statement ?? "", values: (ns.data?.values ?? []).join(", "), aspiration: ns.data?.aspiration ?? "" }); }, [ns.data]);
-  if (!f) return <Section id="north-star" title="North Star"><div className="loading">Loading…</div></Section>;
-  const values = f.values.split(",").map((s) => s.trim()).filter(Boolean);
-  const save = async () => {
-    try { await api("/north-star", { method: "PUT", body: { statement: f.statement.trim(), values, aspiration: f.aspiration.trim() || null } }); refresh(); toast("North Star updated."); }
-    catch (e) { toast(issues(e), true); }
-  };
+  const [text, setText] = useState("");
+  useEffect(() => { if (ns.data !== undefined) setText(ns.data?.statement ?? ""); }, [ns.data]);
+  const save = async () => { try { await api("/north-star", { method: "PUT", body: { statement: text.trim() } }); refresh(); toast(text.trim() ? "North Star updated." : "Cleared. It can take shape again whenever you like."); } catch (e) { toast(issues(e), true); } };
   return (
     <Section id="north-star" title="North Star">
-      <div className="field"><label htmlFor="nss">The life you're building</label><textarea id="nss" maxLength={500} value={f.statement} onChange={(e) => setF({ ...f, statement: e.target.value })} /></div>
-      <div className="field"><label htmlFor="nsv">Values (one to three, comma-separated)</label><input id="nsv" type="text" value={f.values} onChange={(e) => setF({ ...f, values: e.target.value })} />
-        {values.length > 3 && <span className="err">Three values at most.</span>}</div>
-      <div className="field"><label htmlFor="nsa">In five years… (optional)</label><input id="nsa" type="text" maxLength={1000} value={f.aspiration} onChange={(e) => setF({ ...f, aspiration: e.target.value })} /></div>
-      <div><button type="button" className="btn" disabled={f.statement.trim().length < 3 || values.length < 1 || values.length > 3} onClick={save}>Save North Star</button></div>
+      <div className="field"><label htmlFor="nss">The life you’re building</label><input id="nss" type="text" maxLength={200} value={text} placeholder="Taking shape from what you do" onChange={(e) => setText(e.target.value)} /></div>
+      <p className="small dim" style={{ margin: 0 }}>Never scored. Change it or clear it whenever you like.</p>
+      <div><button type="button" className="btn" disabled={text.trim() === (ns.data?.statement ?? "")} onClick={save}>Save</button></div>
     </Section>
   );
 }
 
-function Priorities() {
-  const attrs = useAttributes();
+const EASY = [10, 20, 30, 45, 60];
+
+function Lanes() {
+  const lanes = useAttributes();
+  const cap = useCapacity();
   const refresh = useRefreshAll();
   const toast = useToast();
-  const set = async (k: string, p: Priority) => {
-    try { await api(`/attributes/${k}`, { method: "PATCH", body: { priority: p } }); refresh(); } catch (e) { toast(issues(e), true); }
-  };
+  const minutes = Number(cap.data?.weekday_minutes ?? 0);
+  const set = async (m: number) => { try { await api("/capacity", { method: "PUT", body: { ...cap.data, weekday_minutes: m, weekend_minutes: m } }); refresh(); } catch (e) { toast(issues(e), true); } };
   return (
-    <Section id="priorities" title="Priorities">
-      <p className="tiny dim" style={{ margin: 0 }}>Up to two Focus attributes. Dormant attributes get no quests and no nudges, and keep everything they've earned.</p>
-      <div>{(attrs.data ?? []).map((a) => (
-        <div className="prow" key={a.key} style={acStyle(a.key)}>
-          <span className="row" style={{ flexWrap: "nowrap" }}><Glyph k={a.key} /><b className="small">{ATTR[a.key].name}</b></span>
-          <Seg label={`${a.name} priority`} value={a.priority} options={PRIOS} onChange={(p) => set(a.key, p)} />
-        </div>))}</div>
+    <Section id="lanes" title="Strength of each lane">
+      <div className="field"><span className="label">Minutes that feel easy most days</span>
+        <Seg full label="Minutes a day" value={minutes} onChange={set} options={(EASY.includes(minutes) || !minutes ? EASY : [...EASY, minutes].sort((a, b) => a - b)).map((v) => ({ value: v, label: String(v) }))} /></div>
+      <div className="stack" style={{ gap: 9 }}>{(lanes.data ?? []).map((a) => { const n = STRENGTH[a.priority].level; return (
+        <Link key={a.key} to={`/lanes/${a.key}`} className={`wish ${n > 1 ? "up" : ""}`} style={{ ...acStyle(a.key), ["--f" as string]: Math.max(0, n - 1), textDecoration: "none" }}>
+          <span className="dia sm"><Glyph k={a.key} size={14} /></span><span><b>{a.name}</b><small>{a.weekly_target_minutes ? `about ${a.weekly_target_minutes} min a week` : "nothing planned"}</small></span><Strength k={a.key} p={a.priority} /></Link>); })}</div>
     </Section>
   );
+}
+
+function Toggle({ on, title, detail, onChange }: { on: boolean; title: string; detail: string; onChange: (v: boolean) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return <button type="button" className="tog" role="switch" aria-checked={on} disabled={busy} onClick={async () => { setBusy(true); await onChange(!on); setBusy(false); }}><span>{title}<small>{detail}</small></span><i /></button>;
+}
+
+function useSwitch(onChanged: () => Promise<void>) {
+  const toast = useToast();
+  const refresh = useRefreshAll();
+  return (key: string, extra: object = {}) => async (v: boolean) => { try { await api("/me", { method: "PATCH", body: { [key]: v, ...extra } }); await onChanged(); refresh(); } catch (e) { toast(issues(e), true); } };
+}
+
+function Helps({ me, onChanged }: { me: Me; onChanged: () => Promise<void> }) {
+  const set = useSwitch(onChanged);
+  return <section id="helps"><Win title="How Ascend helps"><div className="winbody tight">
+    <Toggle on={me.shape_quests} title="Easy-start quests" detail="Sizes quests in a Strong lane so they’re easy to begin." onChange={set("shape_quests")} />
+    <Toggle on={me.quiet_lines} title="Quiet lines and kept moments" detail="One true line after a quest, at most once a day." onChange={set("quiet_lines")} /></div></Win></section>;
+}
+
+function Privacy({ me, onChanged }: { me: Me; onChanged: () => Promise<void> }) {
+  const set = useSwitch(onChanged);
+  return <section id="planning" style={{ scrollMarginTop: 20 }}><Win title="Privacy"><div className="winbody tight">
+    <Toggle on={me.planner_uses_profile} title="Let AI help with my routes" detail="Uses your work answers and the skill names from a CV, never its text. Off: Ascend’s own rules do it." onChange={set("planner_uses_profile", { planning_notice_seen: true })} />
+    <Toggle on={me.mind_ai} title="Let AI use my Mind notes" detail="Off unless you turn it on. Mind is wellbeing practice, never a diagnosis." onChange={set("mind_ai")} />
+    <p className="small dim" style={{ margin: "10px 0 0" }}>Money quests log what you did, never balances or account numbers. Your export includes the lane each record came from.</p></div></Win></section>;
+}
+
+/** Only there when the server runs with UAT_TOOLS, which production refuses. */
+function TestingTools() {
+  const uat = useQuery({ queryKey: ["health"], queryFn: () => api<{ uat?: boolean }>("/health", { auth: false }), staleTime: Infinity }).data?.uat;
+  const refresh = useRefreshAll();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!uat) return null;
+  const skip = async (days: 1 | 7) => { setBusy(true); try { await api(`/uat/skip-ahead?days=${days}`, { method: "POST" }); refresh(); toast(days === 1 ? "It’s the next day now." : "It’s a week later now."); } catch (e) { toast(issues(e), true); } finally { setBusy(false); } };
+  return <section id="testing" className="uat"><Win title="Testing tools"><div className="winbody stack"><p className="small" style={{ margin: 0 }}>Only in this test copy. Skip ahead to see tomorrow’s quests, or next week’s lane check, right away.</p>
+    <div className="row"><button type="button" className="btn" disabled={busy} onClick={() => skip(1)}>Skip a day</button><button type="button" className="btn" disabled={busy} onClick={() => skip(7)}>Skip a week</button></div></div></Win></section>;
 }
 
 function Capacity() {
@@ -132,22 +154,22 @@ function Capacity() {
   const toast = useToast();
   const [f, setF] = useState<Record<string, string | number> | null>(null);
   useEffect(() => { if (cap.data) setF(cap.data); }, [cap.data]);
-  if (!f) return <Section id="capacity" title="Time and capacity"><div className="loading">{cap.error ? issues(cap.error) : "Loading…"}</div></Section>;
+  if (!f) return <Section id="capacity" title="Your days"><div className="loading">{cap.error ? issues(cap.error) : "Loading…"}</div></Section>;
   const save = async () => {
-    try { await api("/capacity", { method: "PUT", body: { ...f, weekday_minutes: Number(f.weekday_minutes), weekend_minutes: Number(f.weekend_minutes) } }); refresh(); toast("Capacity saved. Tomorrow's plan will use it; regenerate today's plan to apply it now."); }
+    try { await api("/capacity", { method: "PUT", body: { ...f, weekday_minutes: Number(f.weekday_minutes), weekend_minutes: Number(f.weekend_minutes) } }); refresh(); toast("Saved. Your next plan uses it."); }
     catch (e) { toast(issues(e), true); }
   };
   return (
-    <Section id="capacity" title="Time and capacity">
+    <Section id="capacity" title="Your days">
       <div className="grid2">
-        <div className="field"><label htmlFor="cwd">Focus minutes on weekdays</label><input id="cwd" type="number" min={0} max={600} value={f.weekday_minutes} onChange={(e) => setF({ ...f, weekday_minutes: e.target.value })} /></div>
-        <div className="field"><label htmlFor="cwe">Focus minutes at weekends</label><input id="cwe" type="number" min={0} max={900} value={f.weekend_minutes} onChange={(e) => setF({ ...f, weekend_minutes: e.target.value })} /></div>
+        <div className="field"><label htmlFor="cwd">Quest minutes on weekdays</label><input id="cwd" type="number" min={0} max={600} value={f.weekday_minutes} onChange={(e) => setF({ ...f, weekday_minutes: e.target.value })} /></div>
+        <div className="field"><label htmlFor="cwe">Quest minutes at weekends</label><input id="cwe" type="number" min={0} max={900} value={f.weekend_minutes} onChange={(e) => setF({ ...f, weekend_minutes: e.target.value })} /></div>
         <div className="field"><label htmlFor="cwk">Wake</label><input id="cwk" type="time" value={String(f.wake_time)} onChange={(e) => setF({ ...f, wake_time: e.target.value })} /></div>
         <div className="field"><label htmlFor="csl">Sleep</label><input id="csl" type="time" value={String(f.sleep_time)} onChange={(e) => setF({ ...f, sleep_time: e.target.value })} /></div>
       </div>
-      <div className="field"><span className="label">Best focus window</span>
-        <Seg label="Best focus window" value={String(f.preferred_window)} onChange={(v) => setF({ ...f, preferred_window: v })} options={[{ value: "morning", label: "Morning" }, { value: "evening", label: "Evening" }, { value: "any", label: "Any" }]} /></div>
-      <div><button type="button" className="btn" onClick={save}>Save capacity</button></div>
+      <div className="field"><span className="label">Best time for quests</span>
+        <Seg label="Best time for quests" value={String(f.preferred_window)} onChange={(v) => setF({ ...f, preferred_window: v })} options={[{ value: "morning", label: "Morning" }, { value: "evening", label: "Evening" }, { value: "any", label: "Any" }]} /></div>
+      <div><button type="button" className="btn" onClick={save}>Save</button></div>
     </Section>
   );
 }
@@ -173,7 +195,7 @@ function Blocks() {
   };
   return (
     <Section id="blocks" title="Protected time">
-      <p className="tiny dim" style={{ margin: 0 }}>The planner never schedules over these. Exercise time can host Workout and Health quests; relationship time can host Relationships quests.</p>
+      <p className="tiny dim" style={{ margin: 0 }}>The planner never schedules over these. Exercise time can hold Body quests, relationship time Relationships quests, and leisure time Mind and Learning quests.</p>
       {blocks.isLoading && <div className="loading">Loading…</div>}
       {drafts.map((b, i) => (
         <div key={b.id ?? `new${i}`}>
@@ -198,25 +220,6 @@ function Devices() {
           {!d.current && <button type="button" className="btn ghost sm" onClick={() => revoke(d.id)} aria-label={`Revoke ${d.name}`}>Revoke</button>}
         </div>))}
       <p className="tiny faint" style={{ margin: 0 }}>The iPhone app and wall display will appear here when they're connected.</p>
-    </Section>
-  );
-}
-
-/** Settings for planning data (ACTIVATION_CORRECTION_2026-11-10, "Consent and data-use behavior"). */
-function Planning({ me, onChanged }: { me: Me; onChanged: () => Promise<void> }) {
-  const toast = useToast();
-  const [busy, setBusy] = useState(false);
-  const set = async (on: boolean) => {
-    setBusy(true);
-    try { await api("/me", { method: "PATCH", body: { planner_uses_profile: on, planning_notice_seen: true } }); await onChanged(); toast(on ? "The AI Director can use your answers." : "Routes will be drafted from your answers without AI."); }
-    catch (e) { toast(issues(e), true); } finally { setBusy(false); }
-  };
-  return (
-    <Section id="planning" title="Planning data">
-      <label className="check small"><input type="checkbox" checked={me.planner_uses_profile} disabled={busy} onChange={(e) => set(e.target.checked)} />
-        <span>Let the AI Director use my profile answers (like my Career outcome, note and the skills from my CV) to draft and revise routes.</span></label>
-      <p className="tiny dim" style={{ margin: 0 }}>Off: routes are drafted by the app's own rules instead. Health details and CV text are never sent to it.
-        A CV can be removed from the Career Scan at any time.</p>
     </Section>
   );
 }
@@ -247,7 +250,7 @@ function Data({ onDeleted }: { onDeleted: () => Promise<void> }) {
     try {
       const data = await api("/me/export");
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-      const a = document.createElement("a"); a.href = url; a.download = `player-system-export-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      const a = document.createElement("a"); a.href = url; a.download = `ascend-export-${new Date().toISOString().slice(0, 10)}.json`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) { toast(issues(e), true); }
   };
@@ -256,7 +259,9 @@ function Data({ onDeleted }: { onDeleted: () => Promise<void> }) {
   };
   return (
     <Section id="data" title="Your data">
-      <p className="small dim" style={{ margin: 0 }}>Everything the System knows about you, as JSON. Your data stays on your server.</p>
+      <PrivacyNote />
+      <hr className="sep" style={{ margin: "4px 0" }} />
+      <p className="small dim" style={{ margin: 0 }}>Everything Ascend knows about you, as a file you can keep.</p>
       <div><button type="button" className="btn" onClick={exportData}>Download export</button></div>
       <hr className="sep" style={{ margin: "4px 0" }} />
       {!confirm ? <div><button type="button" className="btn danger sm" onClick={() => setConfirm(true)}>Delete account…</button></div> : (

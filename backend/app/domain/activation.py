@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.domain.enums import current_lane
+
 JOURNEY_VERSION = "act1-v1"
 SCHEMA_VERSION = 1
 
@@ -109,6 +111,6 @@ def validate_context(ctx: dict, lanes: set[str]) -> str | None:
             return f"context field {k!r} is not allowed"
         if not isinstance(v, str) or len(v) > 32:
             return f"context field {k!r} must be a short string"
-        if k == "lane" and v not in lanes:
+        if k == "lane" and current_lane(v) not in lanes:
             return "unknown lane"
     return None

@@ -70,7 +70,7 @@ def test_daily_five_after_a_battle_only_pays_what_is_left_of_the_cap(client, db_
     h = ready(client); sid = start(client, h).json()["id"]
     with db_factory() as db:
         keys, p = db.get(m.PracticeSession, UUID(sid)).questions, db.scalar(select(m.Player))
-        db.add(m.XpLedger(player_id=p.id, idempotency_key="battle:x", amount=8, attribute="career", reason="Boss battle", breakdown=[],
+        db.add(m.XpLedger(player_id=p.id, idempotency_key="battle:x", amount=8, attribute="work", reason="Boss battle", breakdown=[],
                           occurred_at=utcnow(), local_date=local_date(p.timezone)))
         db.commit()
     for i, q in enumerate(keys):

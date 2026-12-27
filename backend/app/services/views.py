@@ -12,10 +12,10 @@ from app.db import models as m
 from app.domain import insights as ins
 from app.domain import progression as pg
 from app.domain.catalogue import ATTRIBUTES
-from app.domain.enums import ATTRIBUTE_ORDER, AttributeKey, Blocker, Feel, GoalStatus, Priority, QuestOutcome
+from app.domain.enums import ATTRIBUTE_ORDER, LEGACY_LANE_MAP, AttributeKey, Blocker, Feel, GoalStatus, Priority, QuestOutcome
 from app.domain.feedback import Adaptation
 from app.domain.reflection import CompletedQuest, build_daily_summary
-from app.services import goals as goals_svc
+from app.services import character, goal_paths, goals as goals_svc, lanes as lanes_svc, return_paths
 from app.services import planning, progression as prog, returning, skills as skills_svc
 from app.services.common import owned
 from app.services.players import get_north_star, priorities
@@ -32,13 +32,13 @@ def status(db: Session, player: m.Player, display: bool = False) -> dict:
     rank = prog.rank_status(db, player.id)
     attrs = skills_svc.attributes_overview(db, player)
     radar = [{"attribute": a["key"], "name": a["name"], "color": a["color"], "development": a["development"],
-              "level": a["level"], "priority": a["priority"], "neglected": a["neglected"]} for a in attrs]
+              "level": a["level"], "priority": a["priority"], "strength": a["strength"], "reach": a["reach"]} for a in attrs]
     plan = planning.today_plan(db, player)
     out = {"player": {"name": player.display_name, "title": player.title, "level": _level(total)["level"],
                       "xp": _level(total), "rank": rank.rank.value,
                       "next_rank": {"rank": rank.next_rank.value if rank.next_rank else None,
                                     "requirements": [{"label": l, "have": h, "need": n} for l, h, n in rank.requirements]}},
-           "radar": radar, "today": plan}
+           "radar": radar, "emblem": character.emblem(db, player.id), "today": plan}
     if display:   # wall dashboard: no free text, no private data
         out["today"] = {"mode": plan["mode"], "daily_clear": plan["daily_clear"],
                         "items": [{"title": i["quest"]["title"], "attribute": i["quest"]["attribute"], "role": i["role"],
@@ -49,35 +49,54 @@ def status(db: Session, player: m.Player, display: bool = False) -> dict:
     active = db.scalars(select(m.Quest).where(m.Quest.player_id == player.id, m.Quest.status.in_(["in_progress", "paused"]))).all()
     from app.services.quests import view
     out["active_quests"] = [view(db, q) for q in active]
-    recent = db.scalars(select(m.Achievement).where(m.Achievement.player_id == player.id)
-                        .order_by(m.Achievement.unlocked_at.desc()).limit(5)).all()
-    defs = {a.code: a for a in pg.ACHIEVEMENTS}
-    out["recent_achievements"] = [{"code": a.code, "title": defs[a.code].title, "description": defs[a.code].description,
-                                   "unlocked_at": a.unlocked_at.isoformat()} for a in recent if a.code in defs]
-    found = insights(db, player)
-    out["system_messages"] = [{"tone": i["tone"], "title": i["title"], "text": i["explanation"], "code": i["code"],
-                               "attribute": i["attribute"], "key": i["key"], "recommendation": i["recommendation"]}
-                              for i in found if i["tone"] == "warning"][:3]
+    out["recent_achievements"] = prog.achievements_view(db, player.id)[:5]
+    out["system_messages"] = []             # nothing on Status points at what is missing
     out["next_unlock"] = next_unlock(db, player)
     from app.services.activation import view as activation_view
     out["activation"] = activation_view(db, player)
     today = local_date(player.timezone)
     paused = returning.current_break(db, player.id, today)
     out["break"] = {"ends_on": paused.ends_on.isoformat() if paused.ends_on else None} if paused else None
-    out["streak"] = returning.streak(db, player.id, today)
+    out["days_shown_up"] = character.days_shown_up(db, player.id)
     out["welcome_back"] = None if paused or out["activation"] else returning.welcome_back(db, player, plan)
-    if paused or out["welcome_back"]:
-        out["system_messages"] = []          # no warnings about quiet lanes during or right after time off
     out["tomorrow_ready"] = not (paused or out["activation"] or out["welcome_back"]) and planning.tomorrow_ready(player, plan)
     from app.domain.scans import SCAN_CTA
     done = {r.lane: r.status for r in db.scalars(select(m.ScanDraft).where(m.ScanDraft.player_id == player.id))}
     prio = priorities(db, player.id)
     out["scans"] = sorted(({"lane": k, "status": done.get(k, "new"), "focus": prio.get(k) == "focus",
                             "title": SCAN_CTA[k][0], "promise": SCAN_CTA[k][1]}
-                           for k in ("career", "workout") if prio.get(k) != "dormant"), key=lambda x: not x["focus"])
+                           for k in ("work", "body") if prio.get(k) != "dormant"), key=lambda x: not x["focus"])
+    out["lanes_upgrade"] = lanes_svc.upgrade_view(db, player)
+    out["lane_suggestions"] = lanes_svc.suggestions_view(db, player)
+    out["spotlight_question"] = None if paused else return_paths.question(db, player)
+    out["path"] = goal_paths.current(db, player)
+    out["north_star_drafts"] = north_star_drafts(db, player)
     out["planning_notice"] = player.planning_notice_seen_at is None
     out["recent_changes"] = system_log(db, player, limit=2)
     return out
+
+
+def _lane_activity(db: Session, player: m.Player) -> dict[str, int]:
+    """Cleared plus touched quests per lane, all time."""
+    F, Q = m.QuestFeedback, m.Quest
+    out: dict[str, int] = {}
+    for col in (Q.attribute, Q.touches):
+        for k, n in db.execute(select(col, func.count()).join(F, F.quest_id == Q.id).where(
+                F.player_id == player.id, F.outcome == "cleared", col.is_not(None)).group_by(col)):
+            out[k] = out.get(k, 0) + n
+    return out
+
+
+def north_star_drafts(db: Session, player: m.Player) -> list[str]:
+    """Three first drafts after a few real quests, while there is no confirmed statement. The Player's own words come first."""
+    from app.domain import north_star_draft as nsd
+    if player.north_star_confirmed_at or (player.north_star_later and local_date(player.timezone) < player.north_star_later):
+        return []
+    ns, activity = db.get(m.NorthStar, player.id), _lane_activity(db, player)
+    cleared = db.scalar(select(func.count()).select_from(m.QuestFeedback).where(m.QuestFeedback.player_id == player.id, m.QuestFeedback.outcome == "cleared"))
+    if (cleared or 0) < nsd.MIN_CLEARED:
+        return []
+    return list(dict.fromkeys(([ns.statement] if ns else []) + nsd.drafts(activity)))[:3]
 
 
 def next_unlock(db: Session, player: m.Player) -> dict | None:
@@ -108,6 +127,9 @@ def attribute_detail(db: Session, player: m.Player, key: str) -> dict:
         "quests": [view(db, q) for q in quests],
         "history": [{"date": s.local_date.isoformat(), "development": s.development_score, "xp": s.xp, "level": s.level} for s in snaps],
         "log": system_log(db, player, attribute=key, limit=10),
+        "moves": lanes_svc.recent_moves(db, player, key),
+        "touches": db.scalar(select(func.count()).select_from(m.Quest).join(m.QuestFeedback, m.QuestFeedback.quest_id == m.Quest.id).where(
+            m.QuestFeedback.player_id == player.id, m.Quest.touches == key, m.QuestFeedback.outcome != "not_cleared")) or 0,
     }
 
 
@@ -184,7 +206,7 @@ def reflection(db: Session, player: m.Player, day: date) -> dict:
                            "learning": c.learning} for c in s.completed],
             "attributes_touched": [a.value for a in s.attributes_touched], "evidence_count": s.evidence_count,
             "challenges": list(s.challenges), "learnings": list(s.learnings),
-            "recommendations": list(s.recommendations) + [i["recommendation"] for i in insights(db, player) if i["tone"] == "warning"][:2],
+            "recommendations": list(s.recommendations),
             "notes": {"wins": notes.wins, "challenges": notes.challenges, "insight": notes.insight} if notes else None}
 
 
@@ -222,7 +244,9 @@ def week_review(db: Session, player: m.Player, day: date) -> dict:
     return _tally(rows) | {
         "start": start.isoformat(), "end": end.isoformat(),
         "days_shown_up": sum(start <= d <= end for d in returning.counted_days(db, player.id)),
-        "lanes": [{"attribute": a.value, "minutes": per_lane(rows, a.value), "previous": per_lane(before, a.value)} for a in ATTRIBUTE_ORDER],
+        "lanes": [{"attribute": a.value, "minutes": per_lane(rows, a.value), "previous": per_lane(before, a.value),
+                   "touches": sum(q.touches == a.value and f.outcome != "not_cleared" for q, f in rows)} for a in ATTRIBUTE_ORDER],
+        "kept": character.kept_moment(db, player, start), "north_star_drafts": north_star_drafts(db, player),
         "moved": [q.title for q, f in rows if f.outcome == "cleared"], "milestones": list(milestones), "carry_forward": list(notes)}
 
 
@@ -239,8 +263,14 @@ def history_view(db: Session, player: m.Player, start: date, end: date) -> dict:
                                                         m.ProgressSnapshot.local_date >= start, m.ProgressSnapshot.local_date <= end)
                        .order_by(m.ProgressSnapshot.local_date))
     by_attr: dict[str, list] = {a.value: [] for a in ATTRIBUTE_ORDER}
-    for s in snaps:
-        by_attr[s.attribute].append({"date": s.local_date.isoformat(), "development": s.development_score, "xp": s.xp, "level": s.level})
+    merged: dict[tuple, dict] = {}
+    for s in snaps:                          # days recorded on the old five lanes are read through the map; Workout + Health = Body
+        key, old = (LEGACY_LANE_MAP.get(s.attribute, s.attribute), s.local_date), s.attribute in ("workout", "health")
+        e = merged.setdefault(key, {"date": s.local_date.isoformat(), "development": 0.0, "xp": 0, "level": 1})
+        e["development"], e["level"] = max(e["development"], s.development_score), max(e["level"], s.level)
+        e["xp"] = e["xp"] + s.xp if old else max(e["xp"], s.xp)
+    for (lane, _), e in merged.items():
+        by_attr[lane].append(e)
     days = db.scalars(select(m.DaySummary).where(m.DaySummary.player_id == player.id, m.DaySummary.local_date >= start,
                                                  m.DaySummary.local_date <= end).order_by(m.DaySummary.local_date))
     return {"attributes": by_attr,

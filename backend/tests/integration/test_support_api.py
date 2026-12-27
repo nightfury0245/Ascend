@@ -17,7 +17,7 @@ def ready(client):
     return h
 
 
-@pytest.mark.parametrize("lane", ["career", "money", "relationships", "workout", "health"])
+@pytest.mark.parametrize("lane", ["work", "money", "relationships", "body", "mind"])
 def test_support_preserves_the_owned_task_and_is_replayable_without_rewards(client, db_factory, lane):
     h = ready(client)
     q = make_quest(client, h, attribute=lane, title="Save the specific artifact", estimated_minutes=5, minimum_minutes=2,
@@ -60,11 +60,11 @@ def test_support_withholds_for_zero_time_and_closed_quests(client):
 @pytest.mark.parametrize("explicit,expected", [(False, "continue"), (True, "alternate_format")])
 def test_only_explicit_ratings_drive_format_changes(client, db_factory, explicit, expected):
     h = ready(client)
-    sid = skill_id(client, h, "career", "Knowledge")
+    sid = skill_id(client, h, "learning", "Knowledge")
     for _ in range(2):
-        q = make_quest(client, h, skill_id=sid, estimated_minutes=5, minimum_minutes=2)
+        q = make_quest(client, h, attribute="learning", skill_id=sid, estimated_minutes=5, minimum_minutes=2)
         finish(client, h, q["id"], engagement=1, engagement_explicit=explicit, feel_explicit=False)
-    q = make_quest(client, h, skill_id=sid, estimated_minutes=5, minimum_minutes=2)
+    q = make_quest(client, h, attribute="learning", skill_id=sid, estimated_minutes=5, minimum_minutes=2)
     result = client.post(f"{API}/quests/{q['id']}/support", headers=h, json={"available_minutes": 5}).json()
     assert result["action"] == expected and result["explicit_history_used"] == (2 if explicit else 0)
     with db_factory() as db:
@@ -73,7 +73,7 @@ def test_only_explicit_ratings_drive_format_changes(client, db_factory, explicit
 
 def test_generated_workout_support_adds_no_new_exercises(client, db_factory):
     h = ready(client)
-    q = make_quest(client, h, attribute="workout")
+    q = make_quest(client, h, attribute="body")
     with db_factory() as db:
         db.get(m.Quest, UUID(q["id"])).source = "system"
         db.commit()
@@ -123,9 +123,9 @@ def test_support_checks_ownership_for_requests_and_history(client, db_factory):
 def test_first_mission_is_the_only_automatic_plan_item_and_receipt_finishes_the_tutorial(client, engine, planning_morning):
     h = ready(client)
     assert client.post(f"{API}/activation/finish", headers=h).status_code == 409
-    client.put(f"{API}/scans/career", headers=h, json={"revision": 0, "data": {"outcome": "interview"}})
-    route = client.post(f"{API}/scans/career/route", headers=h).json()
-    accepted = client.post(f"{API}/scans/career/accept", headers=h, json={"proposal_id": route["id"]}).json()
+    client.put(f"{API}/scans/work", headers=h, json={"revision": 0, "data": {"outcome": "interview"}})
+    route = client.post(f"{API}/scans/work/route", headers=h).json()
+    accepted = client.post(f"{API}/scans/work/accept", headers=h, json={"proposal_id": route["id"]}).json()
     qid = accepted["accepted"]["quest_ids"][0]
     plan = client.get(f"{API}/plan/today", headers=h).json()
     assert [i["quest"]["id"] for i in plan["items"]] == [qid]

@@ -32,7 +32,7 @@ def validate_feedback(fb: Feedback) -> Feedback:
         raise ValidationFailed("Actual minutes must be between 0 and 720.", actual_minutes=fb.actual_minutes)
     if not 1 <= fb.engagement <= 5:
         raise ValidationFailed("Engagement must be between 1 and 5.", engagement=fb.engagement)
-    if fb.outcome != QuestOutcome.CLEARED and not fb.blockers:
+    if fb.outcome == QuestOutcome.NOT_CLEARED and not fb.blockers:
         raise ValidationFailed("Pick what got in the way. The planner uses it to adjust tomorrow.")
     if len(set(fb.blockers)) != len(fb.blockers):
         raise ValidationFailed("Each blocker can be listed once.")

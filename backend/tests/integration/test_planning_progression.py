@@ -39,10 +39,10 @@ def _local_items(plan):
 
 def test_plan_never_overlaps_protected_time_on_a_workday(client, db_factory):
     h = _ready(client)
-    for title, attr, mins in [("Graph Gate", "career", 60), ("Index Autopsy", "career", 35), ("Read", "health", 30),
+    for title, attr, mins in [("Graph Gate", "work", 60), ("Index Autopsy", "work", 35), ("Read", "mind", 30),
                               ("Build", "money", 45)]:
         make_quest(client, h, title=title, attribute=attr, estimated_minutes=mins, minimum_minutes=15)
-    make_quest(client, h, title="Tempo run", attribute="workout", estimated_minutes=25, minimum_minutes=20, host_category="exercise")
+    make_quest(client, h, title="Tempo run", attribute="body", estimated_minutes=25, minimum_minutes=20, host_category="exercise")
     with db_factory() as db:
         p = _player(db)
         plan = planning.generate(db, p, at(MONDAY, 8))
@@ -61,7 +61,7 @@ def test_plan_never_overlaps_protected_time_on_a_workday(client, db_factory):
         assert "Build" not in titles                      # Contribution is Dormant
         assert "Tempo run" in titles
         assert sum(i.minutes for i in plan.items if i.protected_block_label is None) <= 110
-        assert any(d["title"] == "Build" and "Dormant" in d["reason"] for d in plan.deferred)
+        assert any(d["title"] == "Build" and "Resting" in d["reason"] for d in plan.deferred)
 
 
 def test_checkin_modes(client):
@@ -104,10 +104,10 @@ def test_rollover_releases_quests_and_no_backlog(client, db_factory):
         p.last_rollover_date = MONDAY      # after the request above, which rolls over to the real today
         q = db.get(m.Quest, mine["id"])
         q.scheduled_date = MONDAY
-        db.add(m.Quest(player_id=p.id, kind="side", title="Suggestion", attribute="health", difficulty=1, estimated_minutes=10,
+        db.add(m.Quest(player_id=p.id, kind="side", title="Suggestion", attribute="mind", difficulty=1, estimated_minutes=10,
                        minimum_minutes=5, scheduled_date=MONDAY, source="template"))
         # Monday: one core quest planned and cleared; one honest not-cleared
-        done = m.Quest(player_id=p.id, kind="daily", title="Done", attribute="career", difficulty=2, estimated_minutes=10,
+        done = m.Quest(player_id=p.id, kind="daily", title="Done", attribute="work", difficulty=2, estimated_minutes=10,
                        minimum_minutes=5, scheduled_date=MONDAY, status="done", outcome="cleared")
         db.add(done)
         db.flush()
@@ -129,7 +129,7 @@ def test_rollover_releases_quests_and_no_backlog(client, db_factory):
         s = db.get(m.DaySummary, (p.id, MONDAY))
         assert (s.core_planned, s.core_cleared, s.honest_not_cleared) == (1, 1, 1)
         assert p.last_rollover_date == MONDAY + timedelta(days=1)
-        assert db.scalar(select(func.count()).select_from(m.ProgressSnapshot).where(m.ProgressSnapshot.local_date == MONDAY)) == 5
+        assert db.scalar(select(func.count()).select_from(m.ProgressSnapshot).where(m.ProgressSnapshot.local_date == MONDAY)) == 6
 
 
 def test_recovery_after_a_gap(client, db_factory):
@@ -169,7 +169,7 @@ def test_timezone_local_date_differs_from_utc(client, db_factory):
 
 def test_skill_advances_on_evidence_and_development_rises(client, db_factory):
     h = _ready(client)
-    graphs = skill_id(client, h, "career", "Graphs")
+    graphs = skill_id(client, h, "work", "Graphs")
     with db_factory() as db:
         p = _player(db)
         for d in range(1, 5):   # four independent difficulty-3 solves on four earlier days
@@ -181,7 +181,7 @@ def test_skill_advances_on_evidence_and_development_rises(client, db_factory):
     res = finish(client, h, q["id"], help="none")
     reached = [c["to"] for c in res["skill_changes"] if c["skill"] == "Graphs"]
     assert reached and reached[-1] == "Capable"
-    assert res["progress"]["attributes"]["career"]["development"]["after"] >= res["progress"]["attributes"]["career"]["development"]["before"]
+    assert res["progress"]["attributes"]["work"]["development"]["after"] >= res["progress"]["attributes"]["work"]["development"]["before"]
     detail = client.get(f"{API}/skills/{graphs}", headers=h).json()
     assert detail["state_name"] == "Capable" and detail["history"] and detail["next_rule"]["target"] == "Proven"
     ledger = client.get(f"{API}/xp-ledger", headers=h).json()["items"]
@@ -216,7 +216,7 @@ def test_completion_is_all_or_nothing(client, db_factory, monkeypatch):
 
 def test_adaptations_feed_the_next_plan(client, db_factory):
     h = _ready(client)
-    graphs = skill_id(client, h, "career", "Graphs")
+    graphs = skill_id(client, h, "work", "Graphs")
     a = make_quest(client, h, skill_id=graphs, estimated_minutes=30, minimum_minutes=15, title="A")
     b = make_quest(client, h, skill_id=graphs, estimated_minutes=30, minimum_minutes=15, title="B")
     finish(client, h, a["id"], feel="too_easy", help="none", actual_minutes=60)
@@ -237,26 +237,20 @@ def test_history_reflection_insights(client, db_factory):
     finish(client, h, q["id"], learning="Union-find detects cycles")
     today = client.get(f"{API}/plan/today", headers=h).json()["date"]
     refl = client.get(f"{API}/reflections/{today}", headers=h).json()
-    assert refl["completed"][0]["title"] == "Graph Gate" and "Career" in refl["headline"]
+    assert refl["completed"][0]["title"] == "Graph Gate" and "Work & Contribution" in refl["headline"]
     assert refl["learnings"] == ["Union-find detects cycles"]
     saved = client.put(f"{API}/reflections/{today}", json={"wins": "Showed up", "insight": "Mornings work"}, headers=h).json()
     assert saved["notes"]["wins"] == "Showed up"
     future = (date.fromisoformat(today) + timedelta(days=3)).isoformat()
     assert client.put(f"{API}/reflections/{future}", json={"wins": "x"}, headers=h).status_code == 400
     hist = client.get(f"{API}/progress/history", headers=h).json()
-    assert hist["attributes"]["career"][-1]["xp"] > 0
+    assert hist["attributes"]["work"][-1]["xp"] > 0
     with db_factory() as db:
         p = _player(db)
         ap = db.get(m.AttributeProgress, (p.id, "relationships"))
-        ap.last_evidence_date = local_date(p.timezone) - timedelta(days=20)   # the player's day, not the server's
+        ap.last_evidence_date = local_date(p.timezone) - timedelta(days=20)
         db.commit()
-    found = client.get(f"{API}/insights", headers=h).json()
-    neglect = [i for i in found if i["code"] == "neglected_attribute"]
-    assert any(i["attribute"] == "relationships" and "20 days" in i["explanation"] for i in neglect)
-    assert all(i["attribute"] != "money" for i in neglect)                       # Dormant is never neglected
-    key = next(i["key"] for i in neglect if i["attribute"] == "relationships")
-    assert client.post(f"{API}/insights/{key}/dismiss", headers=h).status_code == 204
-    assert all(i["key"] != key for i in client.get(f"{API}/insights", headers=h).json())
+    assert all(i["tone"] != "warning" and i["attribute"] != "relationships" for i in client.get(f"{API}/insights", headers=h).json())
     status = client.get(f"{API}/status", headers=h).json()
     assert status["recent_achievements"] and status["recent_changes"]
     changes = client.get(f"{API}/sync/changes?since=0", headers=h).json()

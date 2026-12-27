@@ -78,11 +78,12 @@ class TaskCard:
     default_minutes: int = 5
     small_minutes: int = 2
     stretch_minutes: int = 8
+    needs_routine: bool = False     # training only: Ascend never makes up movements
 
 
 # Small, inspectable support options. Workout reuses a saved routine, never prescribes new movements.
 CARDS = {
-    "sql_where": TaskCard("career", "Save one SQL query",
+    "sql_where": TaskCard("work", "Save one SQL query",
         ("In a text editor use employees(id, name, department).", "Write a SELECT for names where department = 'Sales'. Save the query."),
         ("Save this query: SELECT name FROM employees WHERE department = 'Sales';", "Explain in one sentence which rows it selects."),
         ("Toy table: Ana/Sales, Bo/Support. The Sales filter keeps Ana.", "Save SELECT name FROM employees WHERE department = 'Sales'; and its expected result: Ana."),
@@ -103,14 +104,14 @@ CARDS = {
         ("Send a brief voice hello instead of text, if that suits your existing relationship.",),
         ("Send a short check-in with one specific, considerate question; no response is required.",),
         "You send the message yourself; Ascend does not access contacts or send anything."),
-    "saved_routine": TaskCard("workout", "Use your saved workout routine",
+    "saved_routine": TaskCard("body", "Use your saved workout routine",
         ("Use only your own previously saved, suitable routine.", "Do its next comfortable short block; stop if uncomfortable."),
         ("Use the smallest comfortable block of your own saved routine. No new exercise or intensity is added.",),
         ("Look at the instructions in your saved routine and do its smallest suitable block.",),
         ("Follow the written checklist for your saved routine instead of its timer view.",),
         ("Repeat the same saved block with attention to its existing cues. Do not add intensity.",),
-        "You record the block you actually did; a missing saved routine means no recommendation."),
-    "screen_break": TaskCard("health", "Take a short screen-free break",
+        "You record the block you actually did; a missing saved routine means no recommendation.", needs_routine=True),
+    "screen_break": TaskCard("mind", "Take a short screen-free break",
         ("Put your screen aside and rest comfortably or read on paper.",),
         ("Put your screen aside for a comfortable two-minute break.",),
         ("A simple option is to put the phone face down and sit comfortably without a screen.",),
@@ -164,7 +165,7 @@ def decide(context: Context, card: TaskCard | None = None) -> Decision:
         return result("none", "insufficient_current_context")
     if context.available_minutes < card.small_minutes:
         return result("none", "no_fitting_unit")
-    if card.lane == "workout" and (not context.saved_routine_available or context.missing_prerequisite):
+    if card.needs_routine and (not context.saved_routine_available or context.missing_prerequisite):
         return result("none", "saved_routine_required")
     if context.trigger not in ("stuck", "smaller"):
         if context.prompts_today >= 2:

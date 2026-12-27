@@ -1,8 +1,7 @@
-"""Deterministic insights: neglect, consistency, repeated difficulty, unrealistic
-estimates, unfinished goals, over-capacity and near-advance opportunities.
+"""Deterministic insights: consistency, estimates, capacity and what is close to advancing.
 
-Every insight explains itself and suggests one action. Priorities decide what
-counts as neglect, so the System never pushes artificial balance.
+Every insight explains itself and suggests one action. None of them points out a gap, a
+delay or a lane the Player hasn't touched: Ascend only adds (PRD "Rules for all four").
 """
 from __future__ import annotations
 
@@ -72,31 +71,19 @@ def generate_insights(today: date, attributes: list[AttributeSnapshot], skills: 
 
     for a in attributes:
         name = ATTRIBUTES[a.key].name
-        threshold = cfg.neglect_days.get(a.priority.value)
-        if threshold:
-            since = a.last_evidence or a.tracked_since
-            quiet = (today - since).days if since else None
-            if quiet is not None and quiet >= threshold:
-                when = f"{quiet} days" if a.last_evidence else f"the {quiet} days since you started"
-                out.append(Insight("neglected_attribute", "warning", f"{name} has gone quiet",
-                                   f"No {name} evidence for {when}. You set it to {a.priority.value.capitalize()}, "
-                                   f"so the System checks in after {threshold} days.",
-                                   f"Add one short {name} quest this week, or set {name} to Dormant if now isn't the time.",
-                                   attribute=a.key, data={"days_quiet": quiet, "threshold": threshold}))
         if len(a.evidence_by_week) >= 3 and all(n > 0 for n in a.evidence_by_week[-3:]):
             out.append(Insight("consistent_progress", "positive", f"{name} is moving every week",
                                f"You recorded {name} evidence in each of the last 3 weeks "
                                f"({', '.join(str(n) for n in a.evidence_by_week[-3:])} items).",
-                               "Keep the rhythm. The System will keep difficulty rising before volume.",
+                               "Keep the rhythm if it feels good.",
                                attribute=a.key))
 
     for s in skills:
         struggles = [r for r in s.recent if r[1] == QuestOutcome.NOT_CLEARED or r[2] == Feel.TOO_HARD]
         if len(struggles) >= 2:
-            out.append(Insight("repeated_difficulty", "warning", f"{s.skill_name} keeps being hard",
-                               f"{len(struggles)} of your last {len(s.recent)} {s.skill_name} quests weren't cleared or felt too hard.",
-                               f"Drop one difficulty step and add a short review before the next {s.skill_name} quest.",
-                               attribute=s.attribute, ref=s.skill_id))
+            out.append(Insight("gentler_step", "info", f"A gentler step for {s.skill_name} is ready",
+                               f"The next {s.skill_name} quests start a little smaller.",
+                               "Open the quest and choose “Make it smaller” any time.", attribute=s.attribute, ref=s.skill_id))
         if s.estimate_ratio is not None and s.estimate_samples >= 3:
             if s.estimate_ratio >= 1.3:
                 out.append(Insight("unrealistic_estimates", "info", f"{s.skill_name} takes longer than planned",
@@ -106,7 +93,7 @@ def generate_insights(today: date, attributes: list[AttributeSnapshot], skills: 
             elif s.estimate_ratio <= 0.7:
                 out.append(Insight("unrealistic_estimates", "info", f"{s.skill_name} goes faster than planned",
                                    f"{s.skill_name} quests take about {round(s.estimate_ratio * 100)}% of their estimate.",
-                                   "The planner shortens these estimates, freeing time for weaker areas.",
+                                   "The planner shortens these estimates, so more fits.",
                                    attribute=s.attribute, ref=s.skill_id, data={"ratio": s.estimate_ratio}))
         if s.rule_fraction is not None and s.next_state_name and s.rule_fraction >= 0.8:
             out.append(Insight("near_advance", "positive", f"{s.skill_name} is close to {s.next_state_name}",
@@ -114,27 +101,11 @@ def generate_insights(today: date, attributes: list[AttributeSnapshot], skills: 
                                f"One more clean {s.skill_name} session could advance it.",
                                attribute=s.attribute, ref=s.skill_id))
 
-    for g in goals:
-        if g.status != GoalStatus.ACTIVE:
-            continue
-        stale = g.last_progress is None or (today - g.last_progress).days >= 21
-        if stale:
-            out.append(Insight("unfinished_goal", "warning", f"“{g.title}” has stalled",
-                               "No progress on this main quest for 21 days or more.",
-                               "Break the next milestone into one small quest, or set the goal to Dormant.",
-                               attribute=g.attribute, ref=g.id))
-        if g.deadline and 0 <= (g.deadline - today).days <= 14 and g.milestones_total and \
-                g.milestones_done / g.milestones_total < 0.5:
-            out.append(Insight("deadline_risk", "warning", f"“{g.title}” is due soon",
-                               f"Due in {(g.deadline - today).days} days with {g.milestones_done} of {g.milestones_total} milestones done.",
-                               "Move the deadline, or let the planner give this quest priority for two weeks.",
-                               attribute=g.attribute, ref=g.id))
-
     over = [d for d, m in planned_minutes_by_day.items() if today - timedelta(days=7) <= d < today and m > capacity_minutes]
     if len(over) >= 3:
-        out.append(Insight("over_capacity", "warning", "Plans have been bigger than your capacity",
-                           f"On {len(over)} of the last 7 days the plan exceeded your {capacity_minutes}-minute capacity.",
-                           "Lower your daily capacity or let the System trim plans automatically."))
+        out.append(Insight("lighter_plans", "info", "Your plans can be lighter",
+                           "Your days have been full. A smaller plan leaves room for the rest of life.",
+                           "Change the minutes that feel easy in Player, whenever you like."))
     recent = [d for d in days if today - timedelta(days=7) <= d.local_date < today]
     active = sum(1 for d in recent if d.active)
     if active >= 5:

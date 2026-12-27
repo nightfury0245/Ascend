@@ -77,25 +77,25 @@ def main():
         capacity = {"weekday_minutes": 30, "weekend_minutes": 30, "wake_time": "07:00", "sleep_time": "23:00", "preferred_window": "any"}
         call("POST", "/onboarding/complete", {"display_name": "Synthetic integration account", "timezone": "Asia/Kolkata",
             "north_star": {"statement": "Practise useful skills.", "values": ["Craft"]},
-            "priorities": {"career": "focus", "money": "dormant", "relationships": "dormant", "workout": "dormant", "health": "dormant"},
+            "priorities": {"work": "focus", "money": "dormant", "relationships": "dormant", "body": "dormant", "mind": "dormant", "learning": "dormant"},
             "capacity": capacity})
         matrix = cases()
         for index in (0, 3, 5, 8, 10, 11, 13, 15, 16, 20, 24, 28):
             case = matrix[index]
             trace = []
             trace.append(call("PUT", "/capacity", capacity | {"weekday_minutes": case["minutes"], "weekend_minutes": case["minutes"]}))
-            view = call("GET", "/scans/career")["output"]
+            view = call("GET", "/scans/work")["output"]
             if view.get("cv"):
-                trace.append(call("DELETE", "/scans/career/cv"))
+                trace.append(call("DELETE", "/scans/work/cv"))
             snapshot = case["snapshot"]
             if snapshot.get("cv_skills"):
-                trace.append(call("POST", "/scans/career/cv", {"filename": "synthetic-skills.txt", "content_base64": base64.b64encode(" ".join(snapshot["cv_skills"]).encode()).decode()}))
+                trace.append(call("POST", "/scans/work/cv", {"filename": "synthetic-skills.txt", "content_base64": base64.b64encode(" ".join(snapshot["cv_skills"]).encode()).decode()}))
             draft = {k: v for k, v in snapshot.items() if k in ("outcome", "path", "skills", "note")}
-            trace.append(call("PUT", "/scans/career", {"revision": view["revision"], "data": draft}))
-            trace.append(call("POST", "/scans/career/route"))
+            trace.append(call("PUT", "/scans/work", {"revision": view["revision"], "data": draft}))
+            trace.append(call("POST", "/scans/work/route"))
             route = trace[-1]["output"]
             assert all(q["minutes"] <= case["minutes"] for q in route["quests"])
-            trace.append(call("POST", "/scans/career/accept", {"proposal_id": route["id"]}))
+            trace.append(call("POST", "/scans/work/accept", {"proposal_id": route["id"]}))
             qid = trace[-1]["output"]["accepted"]["quest_ids"][0]
             before = call("GET", "/status")["output"]["player"]["xp"]["total"]
             for trigger, minutes in (("entry", case["minutes"]), ("smaller", 2), ("stuck", 5), ("entry", 0)):

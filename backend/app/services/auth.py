@@ -12,7 +12,8 @@ from app.core.config import Settings
 from app.core.errors import ApiError
 from app.core.security import (create_access_token, hash_password, hash_token, new_refresh_token, verify_password)
 from app.core.timeutil import utcnow, zone
-from app.db.models import AuthSession, Device, Player
+from app.db.models import AuthSession, Device, Player, PrivacyNotice
+from app.services import circle
 
 MIN_PASSWORD = 8
 
@@ -51,8 +52,14 @@ def _device(db: Session, player: Player, kind: str, name: str) -> Device:
 
 
 def register(db: Session, settings: Settings, *, email: str, password: str, display_name: str, timezone: str,
-             device_kind: str, device_name: str, user_agent: str | None) -> IssuedTokens:
-    if not setup_required(db) and not settings.allow_registration:
+             device_kind: str, device_name: str, user_agent: str | None, invite_code: str | None = None,
+             privacy_version: str | None = None) -> IssuedTokens:
+    invite = None
+    if settings.invites_enabled and not settings.allow_registration:
+        invite = circle.usable_invite(db, invite_code)
+        if privacy_version != circle.PRIVACY_VERSION:
+            raise ApiError(400, "privacy_note", "Please read the note about your data first.")
+    elif not setup_required(db) and not settings.allow_registration:
         raise ApiError(403, "registration_closed", "This System already has a Player. Sign in instead.")
     if len(password) < MIN_PASSWORD:
         raise ApiError(400, "weak_password", f"Use at least {MIN_PASSWORD} characters.")
@@ -64,6 +71,10 @@ def register(db: Session, settings: Settings, *, email: str, password: str, disp
                     timezone=timezone)
     db.add(player)
     db.flush()
+    if invite is not None:
+        invite.used_at, invite.used_by = utcnow(), player.id
+    if privacy_version == circle.PRIVACY_VERSION:
+        db.add(PrivacyNotice(player_id=player.id, version=privacy_version))
     return _issue(db, settings, player, _device(db, player, device_kind, device_name), user_agent)
 
 

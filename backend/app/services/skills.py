@@ -1,6 +1,7 @@
 """Attributes and skills: trees, detail, customisation, manual evidence."""
 from __future__ import annotations
 
+import math
 import uuid
 from datetime import datetime, timedelta
 
@@ -8,22 +9,30 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
-from app.core.timeutil import local_date, started_on, utcnow
+from app.core.timeutil import local_date, utcnow
 from app.db import models as m
 from app.domain.catalogue import ATTRIBUTES
-from app.domain.enums import AttributeKey, SkillState
+from app.domain.enums import ATTRIBUTE_ORDER, STRENGTH, AttributeKey
 from app.services import progression as prog
 from app.services.common import emit, log_decision, owned
 from app.services.players import _slug
 
-STATE_HINTS = ["Not part of your development yet", "You know what it is", "Building it with guidance",
-               "Doing it regularly, still uneven", "Doing it reliably on your own", "Demonstrated where it counts",
-               "Can teach it and perform under pressure"]
+STATE_HINTS = ["", "You know what it involves", "You are trying it out",
+               "You do it with some regularity", "You can rely on it", "You have shown it when it counted",
+               "Others could learn it from you"]
+
+
+GROUPS = {(a.value, s.key): s.group for a, d in ATTRIBUTES.items() for s in d.skills if s.group}
+
+
+def life_reach(level: int) -> float:
+    """How far a lane's point sits on the life chart (UI-01). Each lane is measured against its own level only."""
+    return round(0.30 + 0.70 * min(1.0, math.log(max(1, level)) / math.log(60)), 4)
 
 
 def skill_dict(db: Session, s: m.Skill, now: datetime, detail: bool = False) -> dict:
     d = {"id": str(s.id), "attribute": s.attribute, "parent_id": str(s.parent_id) if s.parent_id else None, "key": s.key,
-         "name": s.name, "state": s.verified_state, "state_name": prog.STATE_NAMES[s.verified_state],
+         "name": s.name, "group": GROUPS.get((s.attribute, s.key), ""), "state": s.verified_state, "state_name": prog.STATE_NAMES[s.verified_state],
          "claimed_state": s.claimed_state, "undiscovered": s.awakened_at is None, "archived": s.archived_at is not None,
          "private": s.is_private, "sensitive": s.is_sensitive, "pattern_only": s.pattern_only, "custom": s.is_custom,
          "difficulty": s.current_difficulty, "estimate_ratio": s.estimate_ratio,
@@ -74,7 +83,7 @@ def create_skill(db: Session, player: m.Player, attribute: str, name: str, paren
     if parent_id:
         parent = owned(db, m.Skill, parent_id, player.id, "Parent skill")
         if parent.attribute != attribute or parent.parent_id is not None:
-            raise ApiError(400, "invalid_parent", "Specialisations sit directly under a skill of the same attribute.")
+            raise ApiError(400, "invalid_parent", "Specialisations sit directly under a skill of the same lane.")
         if parent.pattern_only:
             raise ApiError(400, "invalid_parent", f"{parent.name} grows from patterns, so it has no specialisations.")
     key = f"{parent.key}.{_slug(name)}" if parent else f"custom.{_slug(name)}"
@@ -147,7 +156,9 @@ def add_manual_evidence(db: Session, player: m.Player, skill_id: str, kind: str,
 
 
 def attributes_overview(db: Session, player: m.Player) -> list[dict]:
+    from app.services.planning import weekly_targets
     from app.services.players import priorities
+    targets = weekly_targets(db, player)
     prios = priorities(db, player.id)
     today = local_date(player.timezone)
     rows = {a.attribute: a for a in db.scalars(select(m.AttributeProgress).where(m.AttributeProgress.player_id == player.id))}
@@ -156,21 +167,16 @@ def attributes_overview(db: Session, player: m.Player) -> list[dict]:
                                      m.Skill.is_private.is_(False))
                               .group_by(m.Skill.attribute)).all())
     out = []
-    pcfg = prog.configs()[1]
-    started = started_on(player)
-    for key in [a.value for a in AttributeKey]:
+    for key in [a.value for a in ATTRIBUTE_ORDER]:
         a = ATTRIBUTES[AttributeKey(key)]
         r = rows.get(key)
         xp = r.xp if r else 0
         lvl = prog.pg.attribute_level(xp, prog.prog_cfg())
         last = r.last_evidence_date if r else None
-        since = last or started
-        quiet = (today - since).days if since else None
-        threshold = pcfg.neglect_days.get(prios.get(key, "grow"))
-        out.append({"key": key, "name": a.name, "epithet": a.epithet, "color": a.color, "glyph": a.glyph,
-                    "priority": prios.get(key), "development": r.development_score if r else 0,
+        out.append({"key": key, "name": a.name, "epithet": a.epithet, "subtitle": a.epithet, "color": a.color, "glyph": a.glyph,
+                    "priority": prios.get(key), "strength": STRENGTH[prios.get(key) or "maintain"], "weekly_target_minutes": targets.get(key, 0),
+                    "reach": life_reach(lvl.level), "development": r.development_score if r else 0,
                     "level": lvl.level, "xp": {"total": xp, "into_level": lvl.xp_into_level, "for_next": lvl.xp_for_next},
-                    "last_evidence": last.isoformat() if last else None, "days_quiet": quiet,
-                    "neglected": bool(threshold) and quiet is not None and quiet >= threshold,
+                    "last_evidence": last.isoformat() if last else None,
                     "evidence_this_week": week_ev.get(key, 0)})
     return out

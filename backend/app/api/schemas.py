@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.domain import activation as act
 
-Attr = Literal["money", "career", "relationships", "workout", "health"]
+Attr = Literal["body", "mind", "money", "relationships", "work", "learning"]
 Prio = Literal["focus", "grow", "maintain", "dormant"]
 GoalPrio = Literal["low", "medium", "high", "critical"]
 Kind = Literal["main", "daily", "side", "challenge", "exploration"]
@@ -39,6 +39,20 @@ class SetupIn(Strict):
     display_name: str = Field(min_length=1, max_length=80)
     timezone: str = Field("Asia/Kolkata", max_length=64)
     device: DeviceIn = DeviceIn()
+    invite_code: str | None = Field(None, max_length=40)
+    privacy_version: str | None = Field(None, max_length=20)
+
+
+class ResetIn(Strict):
+    email: EmailStr
+    code: str = Field(min_length=1, max_length=40)
+    new_password: str = Field(min_length=8, max_length=200)
+
+
+class FeedbackIn(Strict):
+    kind: Literal["problem", "idea", "liked"]
+    screen: str = Field(max_length=24, pattern=r"^[a-z]+$")
+    note: str = Field(min_length=1, max_length=2000)
 
 
 class LoginIn(Strict):
@@ -52,8 +66,8 @@ class RefreshIn(Strict):
 
 
 class NorthStarIn(Strict):
-    statement: str = Field(min_length=3, max_length=500)
-    values: list[str] = Field(min_length=1, max_length=3)
+    statement: str = Field("", max_length=500)           # empty: none yet, which is fine
+    values: list[str] | None = Field(None, max_length=3)
     aspiration: str | None = Field(None, max_length=1000)
 
 
@@ -102,13 +116,15 @@ class GoalIn(Strict):
     status: Literal["draft", "active", "dormant"] = "active"
     target_date: date | None = None
     milestones: list[str] = Field(default_factory=list, max_length=20)
+    milestone_minutes: list[int | None] = Field(default_factory=list, max_length=20)
+    has_finish: bool = True
     specialisations: list[str] = Field(default_factory=list, max_length=12)
 
 
 class OnboardingIn(Strict):
     display_name: str = Field(min_length=1, max_length=80)
     timezone: str = Field(max_length=64)
-    north_star: NorthStarIn
+    north_star: NorthStarIn | None = None
     priorities: dict[Attr, Prio]
     capacity: CapacityIn
     protected_blocks: list[BlockIn] = Field(default_factory=list, max_length=20)
@@ -121,6 +137,9 @@ class ProfilePatch(Strict):
     timezone: str | None = Field(None, max_length=64)
     title: str | None = Field(None, max_length=80)
     planner_uses_profile: bool | None = None       # Settings: the AI Director may use approved profile answers
+    shape_quests: bool | None = None       # small quests that lead back to a Strong lane
+    quiet_lines: bool | None = None        # the one line after a quest, and notes in a recap
+    mind_ai: bool | None = None            # Mind answers may go to Strata when a quest is built
     planning_notice_seen: Literal[True] | None = None   # dismiss the one-time planning-data notice
 
 
@@ -167,6 +186,32 @@ class GoalPatch(Strict):
     target_date: date | None = None
     clear_target_date: bool = False
     also_builds: list[Attr] | None = None
+    has_finish: bool | None = None
+
+
+class PathIn(Strict):
+    on_path: bool | None = None
+    pace: Literal["lighter", "yours", "more"] | None = None
+    has_finish: bool | None = None
+
+
+class LaneMoveIn(Strict):
+    skill_id: UUID
+    to: Attr
+
+
+class LaneSuggestIn(Strict):
+    title: str = Field(min_length=1, max_length=160)
+    kind: Literal["skill", "quest"] = "quest"
+
+
+class WhenIn(Strict):
+    when: Literal["today", "library", "date"]
+    day: date | None = None
+
+
+class SpotlightIn(Strict):
+    choice: Literal["focus", "enjoying", "both"]
 
 
 class GoalStatusIn(Strict):
@@ -179,11 +224,13 @@ class OrderIn(Strict):
 
 class MilestoneIn(Strict):
     title: str = Field(min_length=1, max_length=160)
+    estimated_minutes: int | None = Field(None, ge=5, le=60000)
 
 
 class MilestonePatch(Strict):
     title: str | None = Field(None, max_length=160)
     done: bool | None = None
+    estimated_minutes: int | None = Field(None, ge=5, le=60000)
 
 
 class QuestIn(Strict):
@@ -202,7 +249,9 @@ class QuestIn(Strict):
     priority: GoalPrio = "medium"
     scheduled_date: date | None = None
     deadline: date | None = None
-    host_category: Literal["exercise", "relationship"] | None = None
+    host_category: Literal["exercise", "relationship", "leisure"] | None = None
+    touches: Attr | None = None
+    in_library: bool = False
     is_trial: bool = False
 
 
@@ -221,7 +270,8 @@ class QuestPatch(Strict):
     priority: GoalPrio | None = None
     deadline: date | None = None
     clear_deadline: bool = False
-    host_category: Literal["exercise", "relationship"] | None = None
+    host_category: Literal["exercise", "relationship", "leisure"] | None = None
+    touches: Attr | None = None
 
 
 class SkipIn(Strict):

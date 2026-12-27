@@ -2,18 +2,21 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { Radar, Seg } from "../components/ui";
-import Onboarding from "../pages/Onboarding";
+import Onboarding, { shares } from "../pages/Onboarding";
 
-vi.mock("../api/client", () => ({ api: vi.fn(), issues: () => "Request failed." }));
+vi.mock("../api/client", () => ({ api: vi.fn(), issues: () => "Request failed.", newKey: () => "k" }));
 
 describe("Radar", () => {
-  it("has five keyboard-accessible axes that open a lane", () => {
+  it("has six keyboard-accessible lanes, and none ever looks empty", () => {
     const onSelect = vi.fn();
-    render(<Radar data={[{ attribute: "money", development: 40 }]} onSelect={onSelect} />);
-    const axes = screen.getAllByRole("button");
-    expect(axes).toHaveLength(5);
+    const { container } = render(<Radar data={[{ attribute: "money", level: 4, reach: 0.5, priority: "focus" }]} onSelect={onSelect} />);
+    expect(screen.getAllByRole("button")).toHaveLength(6);
     fireEvent.keyDown(screen.getByRole("button", { name: "Open Money" }), { key: "Enter" });
     expect(onSelect).toHaveBeenCalledWith("money");
+    const outer = container.querySelector("polygon")!.getAttribute("points")!.split(" ").map((p) => p.split(",").map(Number));
+    const shape = container.querySelector(".poly")!.getAttribute("points")!.split(" ").map((p) => p.split(",").map(Number));
+    const cx = (outer[0][0] + outer[3][0]) / 2, cy = (outer[0][1] + outer[3][1]) / 2, r = (p: number[]) => Math.hypot(p[0] - cx, p[1] - cy);
+    shape.forEach((p, n) => expect(r(p) / r(outer[n])).toBeGreaterThanOrEqual(0.299));
   });
 });
 
@@ -28,20 +31,23 @@ describe("Seg", () => {
 });
 
 describe("Onboarding", () => {
-  it("starts with two focused areas and sends a small default plan", async () => {
+  const me = { id: "p", email: "p@example.com", display_name: "Asha", timezone: "Asia/Kolkata", title: "", onboarded: false, planner_uses_profile: true, planning_notice_pending: true, shape_quests: true, quiet_lines: true, mind_ai: false };
+  it("needs no answer at all: everything starts Light", async () => {
     const done = vi.fn().mockResolvedValue(undefined);
     vi.mocked(api).mockResolvedValueOnce({});
-    render(<Onboarding me={{ id: "p", email: "p@example.com", display_name: "Player", timezone: "Asia/Kolkata", title: "", onboarded: false, planner_uses_profile: true, planning_notice_pending: true }} onDone={done} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
-
-    await waitFor(() => expect(api).toHaveBeenCalledWith("/onboarding/complete", expect.objectContaining({ method: "POST" })));
-    const [, request] = vi.mocked(api).mock.calls[0];
-    expect(request?.body).toMatchObject({
-      priorities: { money: "focus", career: "dormant", relationships: "dormant", workout: "focus", health: "dormant" },
-      capacity: { weekday_minutes: 30, weekend_minutes: 45 },
-      development_areas: [{ attribute: "money", skill_key: "financial_discipline" }, { attribute: "workout", skill_key: "strength" }],
-    });
-    expect(done).toHaveBeenCalledOnce();
+    render(<Onboarding me={me} onDone={done} />);
+    fireEvent.click(screen.getByRole("button", { name: "Begin" }));
+    fireEvent.click(screen.getByRole("button", { name: "I’m not sure yet" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start my first mission" }));
+    await waitFor(() => expect(done).toHaveBeenCalledOnce());
+    expect(vi.mocked(api).mock.calls[0][1]?.body).toMatchObject({ north_star: null, capacity: { weekday_minutes: 20 },
+      priorities: { body: "maintain", mind: "maintain", money: "maintain", relationships: "maintain", work: "maintain", learning: "maintain" } });
+  });
+  it("turns a lane up with taps and shares the week by strength", () => {
+    const all = (p: "focus" | "maintain") => ({ body: p, mind: p, money: p, relationships: p, work: p, learning: p });
+    expect(new Set(Object.values(shares(60, all("focus"))))).toEqual(new Set([70]));
+    const s = shares(60, { ...all("maintain"), body: "focus", mind: "dormant" });
+    expect(s.body).toBeGreaterThan(s.work);
+    expect(s.mind).toBe(0);
   });
 });

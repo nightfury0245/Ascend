@@ -16,7 +16,7 @@ it("shows progress but waits for the complete validated route frame", async () =
     'data: {"type":"status","message":"Checking…"}\n\n',
     'data: {"type":"route","rou', 'te":{"id":"checked-route"}}\n\n',
   ])));
-  const result = await api("/scans/career/route/stream", { method: "POST", auth: false, onStatus: status });
+  const result = await api("/scans/work/route/stream", { method: "POST", auth: false, onStatus: status });
   expect(status).toHaveBeenCalledWith("Checking…");
   expect(result).toEqual({ id: "checked-route" });
 });

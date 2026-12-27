@@ -173,7 +173,7 @@ def run_gateway(case: dict, settings: Settings, variant: str, *, no_thinking: bo
     with patch.object(gateway.httpx, "post", post):
         if case["feature"] == "career":
             snapshot = case["snapshot"]
-            rules = build_route("career", snapshot, case["minutes"], snapshot.get("cv_skills"))
+            rules = build_route("work", snapshot, case["minutes"], snapshot.get("cv_skills"))
             result = gateway.propose_scan_route(db, settings, uuid.UUID(int=1), snapshot, rules)
             served = result or rules
         else:

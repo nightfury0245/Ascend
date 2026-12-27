@@ -1,0 +1,85 @@
+# Ascend for the invited circle, all on Alpha: website, API, database and backups. Its own name, port, database and secrets, so it
+# shares nothing with the original site (8083) or /play/ (8084). Only 127.0.0.1 is published, for the Cloudflare Tunnel.
+name: ascend
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ascend
+      POSTGRES_USER: ascend
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run setup.sh first}
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ascend -d ascend"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+
+  backend:
+    image: ascend-backend:${RELEASE:?run setup.sh first}
+    build: ../../backend
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://ascend@db:5432/ascend
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?run setup.sh first}
+      COOKIE_SECURE: "true"
+      COOKIE_NAME_PREFIX: ascend
+      ALLOW_REGISTRATION: "false"
+      INVITES_ENABLED: "true"
+      PASSWORD_RESET_MODE: code
+      PUBLIC_URL: ${PUBLIC_URL:?set the public address in .env}
+      EXPOSE_DOCS: "false"
+      DEFAULT_TIMEZONE: Asia/Kolkata
+      # Plug-in point for AI: any OpenAI-compatible address Alpha can reach, such as OLE. Everything works without it.
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_DISABLE_THINKING: ${AI_DISABLE_THINKING:-false}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+
+  web:
+    image: ascend-web:${RELEASE}
+    build:
+      context: ../../frontend
+      args: { CSRF_COOKIE_NAME: ascend_csrf }
+    restart: unless-stopped
+    depends_on:
+      backend: { condition: service_healthy }
+    ports: ["127.0.0.1:${WEB_PORT:-8085}:80"]
+    volumes: ["../nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+
+  backup:
+    image: ascend-backup:${RELEASE}
+    build: ../backup
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGHOST: db
+      PGUSER: ascend
+      PGDATABASE: ascend
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_TIME: "03:10"
+      BACKUP_KEEP_DAYS: "14"                # the privacy note says "about two weeks": change both together
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      TZ: Asia/Kolkata
+    volumes: ["./backups:/backups"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+
+volumes:
+  data:

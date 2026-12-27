@@ -5,12 +5,12 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api.v1 import auth, game, player, voice, practice, internet_calls, quest_builder
+from app.api.v1 import auth, circle, game, internet_calls, lanes, player, practice, quest_builder, voice
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import RequestContextMiddleware, configure_logging
@@ -21,7 +21,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging()
     docs = settings.expose_docs
-    app = FastAPI(title="Player System API", version="1.0.0",
+    app = FastAPI(title="Ascend API", version="1.0.0",
                   docs_url="/api/docs" if docs else None, redoc_url=None,
                   openapi_url="/api/v1/openapi.json" if docs else None)
     app.add_middleware(RequestContextMiddleware)
@@ -38,10 +38,25 @@ def create_app() -> FastAPI:
     v1.include_router(practice.router)
     v1.include_router(internet_calls.router)
     v1.include_router(quest_builder.router)
+    v1.include_router(lanes.router)
+    v1.include_router(circle.router)
+    if settings.uat_tools:
+        from app.api.v1 import uat
+        v1.include_router(uat.router)
+
+        @app.get("/robots.txt", include_in_schema=False)      # a testing copy is never for crawlers
+        def robots():
+            return PlainTextResponse("User-agent: *\nDisallow: /\n")
+
+        @app.middleware("http")
+        async def no_index(request, call_next):
+            response = await call_next(request)
+            response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+            return response
 
     @v1.get("/health", tags=["system"])
     def health():
-        return {"status": "ok"}
+        return {"status": "ok"} | ({"uat": True} if settings.uat_tools else {})
 
     @v1.get("/ready", tags=["system"])
     def ready(db: Session = Depends(get_db, scope="function")):

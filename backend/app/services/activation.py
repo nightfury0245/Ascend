@@ -18,8 +18,7 @@ from app.services import quests as quests_svc
 from app.services.players import priorities
 
 PRIORITY_ORDER = {"focus": 0, "grow": 1, "maintain": 2}
-LANE_NOTE = ("Complete real quests to build a lane. A zero means no evidence yet, not a shortfall. "
-             "Workout and Health are separate: training and recovery move differently.")
+LANE_NOTE = "Real quests build a lane. Anything you do in one counts."
 
 
 def lanes_in_order(db: Session, player: m.Player) -> list[str]:
@@ -96,7 +95,7 @@ def view(db: Session, player: m.Player) -> dict | None:
                          "After your receipt you choose what comes next.")}
     progress = db.get(m.PlayerProgress, player.id)
     if not progress or progress.level == 1:
-        out["next_note"] = "Fully clear this real mission to reach Level 2. Finishing faster does not reduce the first-clear reward."
+        out["next_note"] = "Clear this one to reach Level 2. Take the time you need."
     return out
 
 
@@ -223,7 +222,7 @@ def choose_mission(db: Session, player: m.Player, lane: str, ev: dict) -> dict:
     if lane not in lanes_in_order(db, player):
         raise ApiError(400, "invalid_lane", "Choose one of your active lanes.")
     if AttributeKey(lane) not in ACTIVATION_MISSIONS:
-        raise ApiError(400, "invalid_lane", "Career starts with the Career Scan, not a setup quest.")
+        raise ApiError(400, "invalid_lane", "Work & Contribution starts with its scan, not a setup quest.")
     seen = db.get(m.InteractionEvent, ev["event_id"])
     if seen is not None and seen.player_id == player.id:   # a retried tap: never create a second quest
         quest = db.get(m.Quest, seen.subject_id) if seen.subject_id else None

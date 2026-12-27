@@ -123,7 +123,7 @@ def test_native_and_wall_devices(client):
     wh = {"Authorization": f"Bearer {wall['access_token']}"}
     assert wall["device"]["scope"] == "display"
     s = client.get(f"{API}/status", headers=wh)
-    assert s.status_code == 200 and "north_star" not in s.json() and len(s.json()["radar"]) == 5
+    assert s.status_code == 200 and "north_star" not in s.json() and len(s.json()["radar"]) == 6
     assert client.get(f"{API}/quests", headers=wh).status_code == 403
     devices = client.get(f"{API}/devices", headers=h).json()
     assert {d["kind"] for d in devices} >= {"web", "ios", "wall"}
@@ -146,3 +146,10 @@ def test_change_password(client):
     assert client.post(f"{API}/auth/refresh", json={"refresh_token": other["refresh_token"]}).status_code == 401
     assert client.post(f"{API}/auth/login", json={"email": "dheeraj@example.com", "password": PASSWORD}).status_code == 401
     assert client.post(f"{API}/auth/login", json={"email": "dheeraj@example.com", "password": "another long one"}).status_code == 200
+
+
+def test_visitor_cannot_pick_their_own_address_when_headers_are_not_trusted(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "trust_client_ip_headers", False)
+    codes = [client.post(f"{API}/auth/login", json={"email": "a@example.com", "password": "wrong-password"}, headers={"cf-connecting-ip": f"10.0.0.{i}"}).status_code
+             for i in range(get_settings().login_rate_per_minute + 1)]
+    assert codes[-1] == 429

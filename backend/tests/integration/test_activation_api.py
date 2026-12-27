@@ -32,8 +32,8 @@ def test_first_session_journey(client, engine, planning_morning):
     act = client.get(f"{API}/status", headers=h).json()["activation"]
     # Career is the Focus lane: it opens with its scan card, never a setup quest. Money is Dormant, never offered.
     assert act["stage"] == "initialized" and act["quest"] is None
-    assert act["scan"]["lane"] == "career" and act["scan"]["title"] == "Scan your Career"
-    assert act["mission"]["lane"] == "workout" and [a["lane"] for a in act["alternatives"]] == ["health", "relationships"]
+    assert act["scan"]["lane"] == "work" and act["scan"]["title"] == "Work & Contribution scan"
+    assert act["mission"]["lane"] == "body" and [a["lane"] for a in act["alternatives"]] == ["mind", "relationships"]
     assert "Name your next skill" not in str(act)
     assert act["mission"]["minutes"] <= 10 and act["mission"]["fallback"] and act["mission"]["why"]
 
@@ -42,13 +42,13 @@ def test_first_session_journey(client, engine, planning_morning):
 
     # take the Workout mission instead of the scan, then start
     ev = _ev("activation.alternative_selected", 3, screen="activation", cta_id="choose_alternative", result="accepted",
-             reason_code="different_lane", context={"lane": "workout"})
-    r = client.post(f"{API}/activation/mission", json={"lane": "workout", "event": ev}, headers=h)
+             reason_code="different_lane", context={"lane": "body"})
+    r = client.post(f"{API}/activation/mission", json={"lane": "body", "event": ev}, headers=h)
     assert r.status_code == 200, r.text
     quest = r.json()["quest"]
-    assert quest["attribute"] == "workout" and quest["source"] == "system" and r.json()["activation"]["stage"] == "mission_selected"
+    assert quest["attribute"] == "body" and quest["source"] == "system" and r.json()["activation"]["stage"] == "mission_selected"
     # a retried tap returns the same quest, never a second one
-    again = client.post(f"{API}/activation/mission", json={"lane": "workout", "event": ev}, headers=h).json()
+    again = client.post(f"{API}/activation/mission", json={"lane": "body", "event": ev}, headers=h).json()
     assert again["quest"]["id"] == quest["id"]
     today = client.get(f"{API}/status", headers=h).json()["today"]["items"]
     assert any(i["quest"]["id"] == quest["id"] for i in today)
@@ -64,11 +64,11 @@ def test_first_session_journey(client, engine, planning_morning):
                        headers=h).json()["stage"] == "receipt_seen"
 
     # after the receipt: add the next mission, which finishes Act I
-    nxt = client.post(f"{API}/activation/mission", headers=h, json={"lane": "health", "event": _ev(
+    nxt = client.post(f"{API}/activation/mission", headers=h, json={"lane": "mind", "event": _ev(
         "activation.primary_cta_activated", 5, screen="activation", cta_id="next_mission", result="accepted")}).json()
-    assert nxt["quest"]["attribute"] == "health" and nxt["activation"] is None
+    assert nxt["quest"]["attribute"] == "mind" and nxt["activation"] is None
     assert client.get(f"{API}/status", headers=h).json()["activation"] is None
-    r = client.post(f"{API}/activation/mission", headers=h, json={"lane": "health", "event": _ev("activation.primary_cta_activated", 6)})
+    r = client.post(f"{API}/activation/mission", headers=h, json={"lane": "mind", "event": _ev("activation.primary_cta_activated", 6)})
     assert r.status_code == 409
 
     with engine.connect() as c:
@@ -80,12 +80,12 @@ def test_first_session_journey(client, engine, planning_morning):
 
 def test_changing_lane_cancels_the_unstarted_mission(client):
     h = _ready(client)
-    r = client.post(f"{API}/activation/mission", headers=h, json={"lane": "career", "event": _ev(
+    r = client.post(f"{API}/activation/mission", headers=h, json={"lane": "work", "event": _ev(
         "activation.primary_cta_activated", 9, cta_id="start_mission", result="accepted")})
-    assert r.status_code == 400 and "Career Scan" in r.json()["error"]["message"]   # no setup quest for Career
-    first = client.post(f"{API}/activation/mission", headers=h, json={"lane": "workout", "event": _ev(
+    assert r.status_code == 400 and "its scan" in r.json()["error"]["message"]   # no setup quest for Career
+    first = client.post(f"{API}/activation/mission", headers=h, json={"lane": "body", "event": _ev(
         "activation.primary_cta_activated", 1, cta_id="start_mission", result="accepted")}).json()["quest"]
-    second = client.post(f"{API}/activation/mission", headers=h, json={"lane": "health", "event": _ev(
+    second = client.post(f"{API}/activation/mission", headers=h, json={"lane": "mind", "event": _ev(
         "activation.alternative_selected", 2, cta_id="choose_alternative", result="accepted")}).json()["quest"]
     assert second["id"] != first["id"]
     assert client.get(f"{API}/quests/{first['id']}", headers=h).json()["status"] == "cancelled"
@@ -132,7 +132,7 @@ def test_migration_0003_is_reversible_and_marks_existing_players(client, engine)
         command.downgrade(cfg, "0002")
         with engine.connect() as c:
             assert c.execute(text("SELECT to_regclass('interaction_events')")).scalar() is None
-            assert c.execute(text("SELECT count(*) FROM quests")).scalar() == 1   # data kept
+            assert c.execute(text("SELECT count(*) FROM quests WHERE title = 'Graph Gate'")).scalar() == 1   # data kept
         command.upgrade(cfg, "head")
         with engine.connect() as c:   # a player who already cleared a quest never sees Act I
             assert c.execute(text("SELECT activation_stage FROM players")).scalar() == "activated"
@@ -142,7 +142,7 @@ def test_migration_0003_is_reversible_and_marks_existing_players(client, engine)
 
 def test_act1_quest_alone_is_not_a_daily_clear_and_logged_minutes_count(client, engine, planning_morning):
     h = _ready(client)
-    quest = client.post(f"{API}/activation/mission", headers=h, json={"lane": "workout", "event": _ev(
+    quest = client.post(f"{API}/activation/mission", headers=h, json={"lane": "body", "event": _ev(
         "activation.primary_cta_activated", 1, cta_id="start_mission", result="accepted")}).json()["quest"]
     with engine.begin() as c:   # the case seen on the demo: after the replan, the Act I quest is the only core item
         c.execute(text("DELETE FROM plan_items WHERE quest_id <> :q"), {"q": quest["id"]})

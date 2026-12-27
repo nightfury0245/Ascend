@@ -51,7 +51,7 @@ def start_break(db: Session, player: m.Player, days: int | None) -> None:
     db.add(row)
     db.flush()
     log_decision(db, player.id, code="break_started", source="user", title="You're taking a break",
-                 change="Rest plans until you're back", expected="No prompts or calls. Your streak holds.")
+                 change="Rest plans until you're back", expected="No prompts or calls. Everything you’ve built stays.")
     emit(db, player.id, "break.started", "player", player.id, {"days": days})
 
 

@@ -83,7 +83,7 @@ def test_ownership_invalid_cues_and_other_lanes(client, db_factory):
     assert client.put(path, headers=h, json={**payload(initial), "awards_xp": True}).status_code == 422
     assert client.get(path.replace(q["id"], "00000000-0000-0000-0000-000000000000"), headers=h).status_code == 404
     with db_factory() as db:
-        db.get(m.Quest, UUID(q["id"])).attribute = "workout"
+        db.get(m.Quest, UUID(q["id"])).attribute = "body"
         db.commit()
     assert client.put(path, headers=h, json=payload(initial)).status_code == 409
     # A valid owned lookup must not reveal another player's plan.

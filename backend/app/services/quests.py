@@ -34,7 +34,8 @@ def quest_dict(q: m.Quest, skill_name: str | None = None, goal_title: str | None
             "scheduled_date": q.scheduled_date.isoformat() if q.scheduled_date else None,
             "original_date": q.original_date.isoformat() if q.original_date else None,
             "reschedule_count": q.reschedule_count, "deadline": q.deadline.isoformat() if q.deadline else None,
-            "host_category": q.host_category, "source": q.source, "xp_awarded": q.xp_awarded,
+            "host_category": q.host_category, "source": q.source, "touches": q.touches, "in_library": q.in_library,
+            "week_of": q.week_of.isoformat() if q.week_of else None, "template_key": q.template_key, "xp_awarded": q.xp_awarded,
             "started_at": q.started_at.isoformat() if q.started_at else None,
             "resumed_at": q.resumed_at.isoformat() if q.resumed_at else None, "active_seconds": q.active_seconds,
             "completed_at": q.completed_at.isoformat() if q.completed_at else None,
@@ -48,9 +49,17 @@ def view(db: Session, q: m.Quest) -> dict:
     fb = db.get(m.QuestFeedback, q.id) if q.status == "done" else None
     fix = db.scalars(select(m.XpLedger).where(m.XpLedger.quest_id == q.id, m.XpLedger.idempotency_key.like("reversal:%"))
                      ).first() if q.status == "done" and q.xp_awarded else None
+    from app.services.return_paths import shaped_view
     return quest_dict(q, sk.name if sk else None, g.title if g else None) | {
+        "shaped": shaped_view(db, q) if q.return_path_id else None,
         "actual_minutes": fb.actual_minutes if fb else None,
         "xp_correction": {"amount": fix.amount, "reason": fix.reason} if fix else None}
+
+
+def _touches(lane: str | None, attribute: str) -> str | None:
+    if lane is not None and lane == attribute:
+        raise ApiError(400, "invalid_touch", "A quest already belongs to that lane. Choose a different one to touch.")
+    return lane
 
 
 def _validate_links(db: Session, player: m.Player, data: dict, attribute: str) -> tuple[m.Skill | None, m.Goal | None]:
@@ -58,7 +67,7 @@ def _validate_links(db: Session, player: m.Player, data: dict, attribute: str) -
     if data.get("skill_id"):
         skill = owned(db, m.Skill, data["skill_id"], player.id, "Skill")
         if skill.attribute != attribute:
-            raise ApiError(400, "invalid_skill", "That skill belongs to a different attribute.")
+            raise ApiError(400, "invalid_skill", "That skill belongs to a different lane.")
         if skill.pattern_only:
             raise ApiError(400, "pattern_only",
                            f"{skill.name} grows from patterns in how you play (consistency, coming back), not from quests.")
@@ -91,6 +100,8 @@ def create(db: Session, player: m.Player, data: dict) -> dict:
         allowed = {c.value for c in ATTRIBUTES[AttributeKey(attribute)].hostable_in}
         if host not in allowed:
             raise ApiError(400, "invalid_host", f"{ATTRIBUTES[AttributeKey(attribute)].name} quests can't run inside {host} time.")
+    if data.get("in_library") and data.get("scheduled_date"):
+        raise ApiError(400, "invalid_date", "A quest is either in the library or on a day.")
     if data.get("is_trial") and data["kind"] != "challenge":
         raise ApiError(400, "invalid_trial", "Trials are challenge quests.")
     q = m.Quest(player_id=player.id, kind=data["kind"], is_trial=bool(data.get("is_trial")), title=data["title"].strip()[:160],
@@ -100,7 +111,7 @@ def create(db: Session, player: m.Player, data: dict) -> dict:
                 milestone_id=data.get("milestone_id"), difficulty=data.get("difficulty") or (skill.current_difficulty if skill else 2),
                 estimated_minutes=est, minimum_minutes=minimum, priority=data.get("priority", "medium"),
                 scheduled_date=data.get("scheduled_date"), deadline=data.get("deadline"), host_category=host,
-                source=data.get("source", "user"))
+                source=data.get("source", "user"), touches=_touches(data.get("touches"), attribute), in_library=bool(data.get("in_library")))
     if not q.title:
         raise ApiError(400, "invalid_title", "Give the quest a title.")
     if skill is not None and skill.awakened_at is None:
@@ -128,6 +139,8 @@ def update(db: Session, player: m.Player, quest_id: str, data: dict, if_match: s
         q.completion_criteria = [c.strip() for c in data["completion_criteria"] if c.strip()][:10]
     if data.get("clear_deadline"):
         q.deadline = None
+    if "touches" in data:
+        q.touches = _touches(data["touches"], q.attribute)
     q.skill_id, q.goal_id = (skill.id if skill else None), (goal.id if goal else None)
     if q.minimum_minutes > q.estimated_minutes:
         raise ApiError(400, "invalid_minutes", "The minimum version can't be longer than the full quest.")
@@ -137,8 +150,12 @@ def update(db: Session, player: m.Player, quest_id: str, data: dict, if_match: s
 
 
 def list_quests(db: Session, player: m.Player, status: str | None, day: date | None, attribute: str | None,
-                kind: str | None, goal_id: str | None, limit: int = 200) -> list[dict]:
+                kind: str | None, goal_id: str | None, limit: int = 200, *, in_library: bool | None = None, upcoming: bool = False) -> list[dict]:
     q = select(m.Quest).where(m.Quest.player_id == player.id)
+    if in_library is not None:
+        q = q.where(m.Quest.in_library.is_(in_library))
+    if upcoming:
+        q = q.where(m.Quest.scheduled_date > local_date(player.timezone)).order_by(m.Quest.scheduled_date)
     if status:
         q = q.where(m.Quest.status.in_(status.split(",")))
     if day:
@@ -176,19 +193,22 @@ def action(db: Session, player: m.Player, quest_id: str, name: str, if_match: st
         if q.template_key in RETIRED_ACTIVATION_KEYS:
             raise ApiError(409, "retired_quest", "This setup quest has been retired. Open Status for your next real mission.")
         t = lc.start(state, now)
+        if q.scheduled_date != today or q.in_library:       # picked from the week, the library or another day: it's today's now
+            q.in_library = False
+            from app.services.planning import add_to_today
+            add_to_today(db, player, q.id, role="optional")
+            t = lc.start(_state(q), now)
     elif name == "pause":
         t = lc.pause(state, now)
     elif name == "skip":
         t = lc.skip(state, kw["reason"])
         log_decision(db, player.id, code="quest_skipped", source="user", attribute=q.attribute,
                      title=f"{q.title} skipped", change=f"Reason: {kw['reason']}",
-                     expected="The planner lowers its weight next time" if "hard" in kw["reason"].lower() else
-                     "It stays available without becoming backlog", ref_type="quest", ref_id=q.id)
+                     expected="It stays available", ref_type="quest", ref_id=q.id)
     elif name == "reschedule":
         t = lc.reschedule(state, kw["new_date"], today, prog.configs()[1].reschedule_limit, kw.get("confirm", False))
         log_decision(db, player.id, code="quest_rescheduled", source="user", attribute=q.attribute,
                      title=f"{q.title} moved to {kw['new_date'].isoformat()}",
-                     change=f"Moved {t.state.reschedule_count} time{'s' if t.state.reschedule_count != 1 else ''}",
                      ref_type="quest", ref_id=q.id)
     elif name == "cancel":
         t = lc.cancel(state, kw.get("reason"))
@@ -201,6 +221,33 @@ def action(db: Session, player: m.Player, quest_id: str, name: str, if_match: st
     return view(db, q)
 
 
+def when(db: Session, player: m.Player, quest_id: str, choice: str, day: date | None) -> dict:
+    """Today, another day, or the library (QUEST-01). No reason asked, no limit, and nothing counts how often."""
+    from app.services import planning
+    q = owned(db, m.Quest, quest_id, player.id, "Quest", lock=True)
+    if q.status not in ("planned", "paused", "skipped"):
+        raise ApiError(409, "not_editable", "This quest can't be moved right now.")
+    today = local_date(player.timezone)
+    if choice == "date" and (day is None or day < today):
+        raise ApiError(400, "invalid_date", "Pick today or a later day.")
+    if q.status == "skipped":
+        q.status, q.skip_reason = "planned", None
+    if choice == "date" and day == today:
+        choice = "today"
+    q.in_library, q.scheduled_date, q.week_of = choice == "library", {"today": today, "library": None}.get(choice, day), None
+    if q.source in ("template", "system") and q.return_path_id is None:
+        q.source = "user"                    # the Player chose it, so it never lapses
+    q.version += 1
+    db.flush()
+    out = {}
+    if choice == "today":
+        out = planning.add_to_today(db, player, q.id)
+    else:
+        planning.take_off_today(db, player, q.id)
+    emit(db, player.id, "quest.when", "quest", q.id, {"when": choice})
+    return view(db, q) | out
+
+
 # ---------------------------------------------------------------- completion
 
 def complete(db: Session, player: m.Player, quest_id: str, data: dict, if_match: str | None) -> dict:
@@ -211,6 +258,10 @@ def complete(db: Session, player: m.Player, quest_id: str, data: dict, if_match:
     cfg = prog.prog_cfg()
     if q.template_key in RETIRED_ACTIVATION_KEYS:
         raise ApiError(409, "retired_quest", "This setup quest has been retired and cannot earn progress.")
+    if q.scheduled_date != day and q.status in ("planned", "paused", "in_progress"):      # "Already done it" from the week or the library
+        from app.services.planning import add_to_today
+        q.in_library = False
+        add_to_today(db, player, q.id, role="optional")
 
     fb = fbk.validate_feedback(fbk.Feedback(
         outcome=QuestOutcome(data["outcome"]), actual_minutes=data["actual_minutes"], feel=Feel(data["feel"]),
@@ -277,6 +328,11 @@ def complete(db: Session, player: m.Player, quest_id: str, data: dict, if_match:
     attrs = {q.attribute} | ({skill.attribute} if skill else set())
     progress = prog.recompute(db, player, day, attrs)
     achievements = prog.check_achievements(db, player, now, day)
+    from app.domain.safety import needs_help_card
+    from app.services import character, return_paths
+    help_card = needs_help_card(fb.learning, fb.reflection)       # checked in memory; a match is never stored
+    whisper = character.after_quest(db, player, q, skill, day, fb.reflection, help_card)
+    return_paths.on_result(db, player, q, day)
     from app.services.activation import on_quest_fact
     on_quest_fact(player, q)
     emit(db, player.id, "quest.completed", "quest", q.id, {"outcome": fb.outcome.value, "xp": award.amount})
@@ -284,6 +340,7 @@ def complete(db: Session, player: m.Player, quest_id: str, data: dict, if_match:
             "activation_mission": q.id == player.activation_quest_id,
             "bonuses": bonuses, "evidence": evidence, "skill_changes": skill_changes, "progress": progress,
             "achievements": achievements, "adaptations": adaptations,
+            "touched": q.touches if fb.outcome != QuestOutcome.NOT_CLEARED else None, "whisper": whisper, "safety": {"help_card": help_card},
             "daily_clear": any(b["kind"] == "daily_clear" for b in bonuses),
             "next_quest": _next_quest(db, player, q)}
 

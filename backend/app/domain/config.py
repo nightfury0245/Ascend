@@ -101,12 +101,12 @@ class PlanningConfig:
     goal_priority_weight: dict[str, float] = field(default_factory=lambda: {
         "low": 0.25, "medium": 0.5, "high": 0.75, "critical": 1.0})
     # score = w_attr·attr + w_goal·goal + w_quest·quest_priority + w_deadline·urgency
-    #       + w_neglect·neglect + w_value·north_star − w_resched·reschedules
+    #       + w_share·share_gap + w_value·north_star − w_resched·reschedules
     w_attr: float = 0.35
     w_goal: float = 0.2
     w_quest: float = 0.15
     w_deadline: float = 0.15
-    w_neglect: float = 0.1
+    w_share: float = 0.2                 # lanes furthest from their weekly share come first
     w_value: float = 0.05
     w_resched: float = 0.1
     w_pinned: float = 0.5                    # the Player scheduled it for this day themselves: beats System suggestions
@@ -126,10 +126,8 @@ class PlanningConfig:
     capacity_factor_floor: float = 0.7  # recent completion < 60% shrinks the budget down to this
     reschedule_limit: int = 2           # after this, the System asks to redesign the quest
     deadline_horizon_days: int = 21     # urgency rises over this many days before a deadline
-    neglect_days: dict[str, int] = field(default_factory=lambda: {
-        Priority.GROW.value: 10, Priority.MAINTAIN.value: 14})
     # Protected categories that can never host quests, regardless of attribute.
-    never_host: frozenset[BlockCategory] = frozenset({BlockCategory.SLEEP, BlockCategory.WORK, BlockCategory.LEISURE})
+    never_host: frozenset[BlockCategory] = frozenset({BlockCategory.SLEEP, BlockCategory.WORK})
     transition_minutes: int = 5         # gap left between consecutive focus quests
 
     @classmethod

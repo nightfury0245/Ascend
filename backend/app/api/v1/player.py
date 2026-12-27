@@ -18,7 +18,8 @@ router = APIRouter(tags=["player"])
 def _me(p: Player) -> dict:
     return {"id": str(p.id), "email": p.email, "display_name": p.display_name, "timezone": p.timezone, "title": p.title,
             "onboarded": p.onboarding_completed_at is not None, "planner_uses_profile": p.planner_uses_profile,
-            "planning_notice_pending": p.planning_notice_seen_at is None}
+            "planning_notice_pending": p.planning_notice_seen_at is None,
+            "shape_quests": p.shape_quests, "quiet_lines": p.quiet_lines, "mind_ai": p.mind_ai}
 
 
 @router.get("/me")
@@ -29,7 +30,8 @@ def me(player: Player = Depends(full_player)):
 @router.patch("/me")
 def patch_me(body: ProfilePatch, player: Player = Depends(full_player), db: Session = Depends(get_db, scope="function")):
     svc.update_profile(db, player, body.display_name, body.timezone, body.title,
-                       planner_uses_profile=body.planner_uses_profile, notice_seen=bool(body.planning_notice_seen))
+                       planner_uses_profile=body.planner_uses_profile, notice_seen=bool(body.planning_notice_seen),
+                       shape_quests=body.shape_quests, quiet_lines=body.quiet_lines, mind_ai=body.mind_ai)
     return _me(player)
 
 
@@ -70,6 +72,12 @@ def north_star(player: Player = Depends(onboarded_player), db: Session = Depends
 @router.put("/north-star")
 def put_north_star(body: NorthStarIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
     return svc.put_north_star(db, player, body.statement, body.values, body.aspiration)
+
+
+@router.post("/north-star/later", status_code=204)
+def north_star_later(player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    svc.north_star_later(db, player)
+    return Response(status_code=204)
 
 
 @router.get("/capacity")

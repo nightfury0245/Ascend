@@ -22,7 +22,7 @@ def test_goal_proposal_respects_the_configured_output_cap(monkeypatch):
         seen.update(kwargs["json"])
         body = {
             "choices": [{"message": {"content": json.dumps({
-                "title": "Run a half marathon", "attribute": "workout", "skill_key": "endurance",
+                "title": "Run a half marathon", "attribute": "body", "skill_key": "endurance",
             })}}],
             "usage": {"prompt_tokens": 3, "completion_tokens": 2},
         }
@@ -44,7 +44,7 @@ def test_goal_proposal_respects_the_configured_output_cap(monkeypatch):
     assert seen["temperature"] == 0
     assert "milestones[<=3]" in seen["messages"][0]["content"]
     assert "first_quests[<=2]" in seen["messages"][0]["content"]
-    assert "communication is career" in seen["messages"][0]["content"]
+    assert "communication is work" in seen["messages"][0]["content"]
     assert db.rows[0].tokens_out == 2
 
 

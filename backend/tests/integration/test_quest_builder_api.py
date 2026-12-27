@@ -52,14 +52,14 @@ def ready(client):
     return h
 
 
-def build(client, h, style="battle", answers=ANSWERS, lane="career"):
+def build(client, h, style="battle", answers=ANSWERS, lane="work"):
     return client.post(API + "/builds", headers=h, json={"lane": lane, "style": style, "answers": answers})
 
 
-def test_intro_lists_five_lanes_four_styles_and_two_fixed_questions_each(client, monkeypatch):
+def test_intro_lists_six_lanes_four_styles_and_two_fixed_questions_each(client, monkeypatch):
     h = ready(client); strata(monkeypatch, {})
     r = client.get(API, headers=h).json()
-    assert r["lanes"] == ["career", "money", "relationships", "workout", "health"]
+    assert r["lanes"] == ["body", "mind", "money", "relationships", "work", "learning"]
     assert [s["key"] for s in r["styles"]] == ["mission", "battle", "match", "flashcards"]
     assert all(len(r["fixed"][lane]) == 2 for lane in r["lanes"]) and r["ai_enabled"]
 
@@ -67,13 +67,13 @@ def test_intro_lists_five_lanes_four_styles_and_two_fixed_questions_each(client,
 def test_followups_come_from_strata_and_stop_when_unusable_or_full(client, monkeypatch):
     h = ready(client)
     seen = strata(monkeypatch, {"question": "Which tool do you use most?", "options": ["SQL", "Excel", "Python", "Power BI"]})
-    r = client.post(API + "/next-question", headers=h, json={"lane": "career", "style": "battle", "answers": ANSWERS}).json()
+    r = client.post(API + "/next-question", headers=h, json={"lane": "work", "style": "battle", "answers": ANSWERS}).json()
     assert r == {"done": False, "question": "Which tool do you use most?", "options": ["SQL", "Excel", "Python", "Power BI"]}
     assert seen[0]["reasoning_budget_tokens"] <= 192 and "Land a job" in seen[0]["messages"][1]["content"]
     strata(monkeypatch, {"question": "Where are you in your career?", "options": ["A", "B", "C"]})  # a repeat is not a follow-up
-    assert client.post(API + "/next-question", headers=h, json={"lane": "career", "style": "battle", "answers": ANSWERS}).json() == {"done": True}
+    assert client.post(API + "/next-question", headers=h, json={"lane": "work", "style": "battle", "answers": ANSWERS}).json() == {"done": True}
     full = ANSWERS + [{"q": f"Q{i}", "a": "x"} for i in range(3)]
-    assert client.post(API + "/next-question", headers=h, json={"lane": "career", "style": "battle", "answers": full}).json() == {"done": True}
+    assert client.post(API + "/next-question", headers=h, json={"lane": "work", "style": "battle", "answers": full}).json() == {"done": True}
 
 
 def test_battle_builds_in_background_hides_keys_grades_once_and_shares_the_daily_cap(client, db_factory, monkeypatch):
@@ -92,7 +92,7 @@ def test_battle_builds_in_background_hides_keys_grades_once_and_shares_the_daily
         p = db.scalar(select(m.Player))
         from app.core.timeutil import local_date, utcnow
         day = local_date(p.timezone)
-        db.add(m.XpLedger(player_id=p.id, idempotency_key=f"practice:{day.isoformat()}", amount=6, attribute="career",
+        db.add(m.XpLedger(player_id=p.id, idempotency_key=f"practice:{day.isoformat()}", amount=6, attribute="work",
                           reason="Daily five", breakdown=[], occurred_at=utcnow(), local_date=day))
         db.commit()
     assert client.post(f"{API}/builds/{bid}/answers", headers=h, json={"question_index": 1, "selected_index": 1}).status_code == 409
@@ -118,13 +118,13 @@ def test_mission_becomes_a_real_quest_for_today_and_feedback_reaches_the_next_bu
     acc = client.post(f"{API}/builds/{bid}/accept", headers=h)
     assert acc.status_code == 200, acc.text
     q = acc.json()["quest"]
-    assert q["title"] == MISSION["title"] and q["attribute"] == "career" and q["source"] == "ai"
+    assert q["title"] == MISSION["title"] and q["attribute"] == "work" and q["source"] == "ai"
     assert client.post(f"{API}/builds/{bid}/accept", headers=h).json()["quest"]["id"] == q["id"]  # idempotent
     assert client.post(f"{API}/builds/{bid}/feedback", headers=h, json={"value": "too_easy"}).json()["feedback"] == "too_easy"
     seen = strata(monkeypatch, MISSION)
     assert build(client, h, "mission").json()["eta_seconds"] == 5  # ETA now follows the last real (instant, faked) build
     assert '"their_last_quest_in_this_lane_was": "too easy"' in seen[0]["messages"][1]["content"]
-    assert client.get(API, headers=h).json()["saved_answers"]["career"] == ANSWERS
+    assert client.get(API, headers=h).json()["saved_answers"]["work"] == ANSWERS
 
 
 def test_accepted_mission_stays_in_today_even_in_a_dormant_lane_and_is_not_lost_overnight(client, db_factory, monkeypatch):
@@ -167,10 +167,10 @@ def test_guards_ai_off_too_few_answers_one_build_at_a_time_and_ownership(client,
     assert build(client, h).status_code == 409
     strata(monkeypatch, BATTLE)
     assert build(client, h, answers=ANSWERS[:1]).status_code == 400
-    assert client.post(API + "/builds", headers=h, json={"lane": "career", "style": "boss", "answers": ANSWERS}).status_code == 422
+    assert client.post(API + "/builds", headers=h, json={"lane": "work", "style": "boss", "answers": ANSWERS}).status_code == 422
     with db_factory() as db:  # a build already in flight is returned instead of starting a second
         p = db.scalar(select(m.Player))
-        row = m.QuestBuild(player_id=p.id, lane="career", style="battle", answers=ANSWERS, eta_seconds=40, status="building")
+        row = m.QuestBuild(player_id=p.id, lane="work", style="battle", answers=ANSWERS, eta_seconds=40, status="building")
         db.add(row); db.commit(); busy = str(row.id)
     assert build(client, h).json()["id"] == busy
     other = setup_player(client, email="other@example.com"); onboard(client, other)

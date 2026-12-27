@@ -29,14 +29,14 @@ def context(db: Session, player: m.Player, goal_id: UUID | None = None, quest_id
     if not goal and not quest:
         goal = db.scalar(select(m.Goal).where(m.Goal.player_id == player.id, m.Goal.status == "active")
                          .order_by(m.Goal.created_at.desc()).limit(1))
-    lane = quest.attribute if quest else goal.attribute if goal else "career"
-    if lane not in ("career", "money", "workout"):
+    lane = quest.attribute if quest else goal.attribute if goal else "work"
+    if lane not in ("work", "money", "body"):
         if goal_id or quest_id:
-            raise ApiError(400, "practice_lane", "Quick challenges currently cover Career, Money and Workout concepts.")
+            raise ApiError(400, "practice_lane", "Quick challenges cover Work, Money and Body concepts for now.")
         goal = None
-        lane = "career"
+        lane = "work"
     text = " ".join([quest.title if quest else "", goal.title if goal else ""])
-    if player.planner_uses_profile and lane == "career":
+    if player.planner_uses_profile and lane == "work":
         cv = db.scalar(select(m.CareerSource).where(m.CareerSource.player_id == player.id, m.CareerSource.deleted_at.is_(None)).limit(1))
         if cv: text += " " + " ".join(cv.skills)
     return {"topic": bank.topic_for(text, lane), "goal": goal, "quest": quest,

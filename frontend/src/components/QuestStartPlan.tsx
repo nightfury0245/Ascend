@@ -70,7 +70,7 @@ export function QuestStartPlan({ questId }: { questId: string }) {
         </div>
         {saved?.rehearsed_at && unchanged && <p className="tiny dim" role="status">You marked this start as pictured.</p>}
       </>}
-      {data && !data.eligible && <p className="small">Start plans are available for active Career quests.</p>}
+      {data && !data.eligible && <p className="small">Start plans are available for active Work & Contribution quests.</p>}
       {error && <div role="alert"><p className="err">{error}</p><button type="button" className="btn sm" disabled={busy} onClick={load}>Reload saved plan</button></div>}
       <p className="tiny dim">No reminder is set. Saving or picturing a plan earns no XP; record only work you actually do.</p>
     </div>

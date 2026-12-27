@@ -1,4 +1,4 @@
-"""Career and Workout scans: server-synced drafts, candidate routes, and player-approved acceptance."""
+"""Work & Contribution and Body scans: server-synced drafts, candidate routes, and player-approved acceptance."""
 from __future__ import annotations
 
 import base64
@@ -24,6 +24,7 @@ from app.services.players import _slug, create_goal_record, get_capacity
 
 
 def _lane(lane: str) -> str:
+    lane = sc.LANE_ALIASES.get(lane, lane)
     if lane not in sc.LANES:
         raise ApiError(404, "not_found", "There is no scan for that lane.")
     return lane
@@ -40,9 +41,10 @@ def _cv(db: Session, player: m.Player) -> m.CareerSource | None:
 
 
 def view(db: Session, player: m.Player, lane: str) -> dict:
+    lane = _lane(lane)
     r = _row(db, player, _lane(lane))
     data = r.data if r else {}
-    cv = _cv(db, player) if lane == "career" else None
+    cv = _cv(db, player) if lane == "work" else None
     return {"cv": {"filename": cv.filename, "skills": cv.skills, "added_at": cv.created_at.isoformat()} if cv else None,
             "ai_enabled": player.planner_uses_profile,
             "lane": lane, "status": r.status if r else "new", "revision": r.revision if r else 0, "data": data,
@@ -54,6 +56,7 @@ def view(db: Session, player: m.Player, lane: str) -> dict:
 
 def save(db: Session, player: m.Player, lane: str, data: dict, revision: int) -> dict:
     """Replace the draft if `revision` is the one the client last saw; otherwise 409 with the server copy."""
+    lane = _lane(lane)
     err = sc.validate_draft(_lane(lane), data)
     if err:
         raise ApiError(400, "invalid_scan", err[0].upper() + err[1:] + ".")
@@ -76,6 +79,7 @@ def save(db: Session, player: m.Player, lane: str, data: dict, revision: int) ->
 
 
 def skip(db: Session, player: m.Player, lane: str) -> dict:
+    lane = _lane(lane)
     r = _row(db, player, _lane(lane), lock=True)
     if r is None:
         r = m.ScanDraft(player_id=player.id, lane=lane, catalogue_version=sc.CATALOGUE_VERSION)
@@ -90,12 +94,13 @@ def skip(db: Session, player: m.Player, lane: str) -> dict:
 def propose(db: Session, player: m.Player, settings: Settings, lane: str) -> dict:
     """A candidate route from the saved draft. Career goes to the AI Director by default, with the rules route as
     the automatic fallback; the player never chooses a mode. Workout stays rules-only (health data never goes to AI)."""
+    lane = _lane(lane)
     r = _row(db, player, _lane(lane), lock=True)
     data = r.data if r else {}
     need = sc.missing(lane, data)
     if r is None or need:
         raise ApiError(400, "scan_incomplete", f"Choose your {need[0] if need else 'answers'} first.")
-    cv = _cv(db, player) if lane == "career" else None
+    cv = _cv(db, player) if lane == "work" else None
     capacity = get_capacity(db, player)
     day = local_date(player.timezone)
     available = capacity["weekend_minutes" if day.weekday() >= 5 else "weekday_minutes"]
@@ -108,7 +113,7 @@ def propose(db: Session, player: m.Player, settings: Settings, lane: str) -> dic
         raise ApiError(409, "no_capacity", "No quest fits your available time today. Your scan is saved; rest or update your time in Player.")
     rules = sc.build_route(lane, data, available, cv.skills if cv else None)
     route = rules
-    if lane == "career":
+    if lane == "work":
         if not player.planner_uses_profile:
             route = rules | {"fallback_reason": "ai_off"}
         else:
@@ -122,7 +127,7 @@ def propose(db: Session, player: m.Player, settings: Settings, lane: str) -> dic
     db.flush()
     activation.record_server(db, player, "setup.route_drafted", "scan", context={
         "lane": lane, "route_source": route["source"], **({"outcome": data["outcome"], "has_cv": str(bool(cv)).lower(),
-                                                          "has_note": str(bool(data.get("note"))).lower()} if lane == "career" else {})})
+                                                          "has_note": str(bool(data.get("note"))).lower()} if lane == "work" else {})})
     return route
 
 
@@ -174,8 +179,8 @@ def add_cv(db: Session, player: m.Player, filename: str, content_base64: str) ->
     db.add(m.CareerSource(player_id=player.id, filename=filename.strip()[:120] or "CV", skills=skills,
                           source_hash=hashlib.sha256(raw).hexdigest(), summary_version=CV_SUMMARY_VERSION))
     db.flush()
-    activation.record_server(db, player, "setup.cv_added", "scan", context={"lane": "career", "has_cv": "true"})
-    return view(db, player, "career")
+    activation.record_server(db, player, "setup.cv_added", "scan", context={"lane": "work", "has_cv": "true"})
+    return view(db, player, "work")
 
 
 def remove_cv(db: Session, player: m.Player) -> dict:
@@ -183,8 +188,8 @@ def remove_cv(db: Session, player: m.Player) -> dict:
     if cv is not None:
         cv.deleted_at, cv.skills = utcnow(), []   # removal blocks further planner/AI use of the derived list
         db.flush()
-        activation.record_server(db, player, "setup.cv_removed", "scan", context={"lane": "career", "has_cv": "false"})
-    return view(db, player, "career")
+        activation.record_server(db, player, "setup.cv_removed", "scan", context={"lane": "work", "has_cv": "false"})
+    return view(db, player, "work")
 
 
 def _existing_children(db: Session, player: m.Player, lane: str, parent_key: str) -> set[str]:
@@ -195,6 +200,7 @@ def _existing_children(db: Session, player: m.Player, lane: str, parent_key: str
 
 def accept(db: Session, player: m.Player, lane: str, body: dict) -> dict:
     """Create exactly what the player approved: the lane goal and quests, plus any candidate they ticked."""
+    lane = _lane(lane)
     r = _row(db, player, _lane(lane), lock=True)
     p = r.proposal if r else None
     if p is None or body["proposal_id"] != p["id"]:
@@ -236,7 +242,7 @@ def accept(db: Session, player: m.Player, lane: str, body: dict) -> dict:
             "source": "ai" if p["source"] == "ai" else "system"})["id"])
 
     candidates = []
-    for key, attr, ok in (("money_candidate", "money", body.get("money")), ("health_candidate", "health", body.get("health"))):
+    for key, attr, ok in (("money_candidate", "money", body.get("money")), ("health_candidate", "body", body.get("health"))):
         c = p.get(key)
         if ok and c:   # only an explicit tick creates a cross-lane draft; nothing hidden otherwise
             cg = create_goal_record(db, player, {"title": c["title"], "attribute": attr, "why": c["reason"], "status": "draft"})
@@ -249,7 +255,7 @@ def accept(db: Session, player: m.Player, lane: str, body: dict) -> dict:
     activation.record_server(db, player, "setup.route_accepted", "scan", context={"lane": lane, "route_source": p["source"]},
                              subject=("goal", goal.id))
     log_decision(db, player.id, code=f"{lane}_scan", source="user", attribute=lane,
-                 title=f"{'Career' if lane == 'career' else 'Workout'} route set: {goal.title}",
+                 title=f"{'Work & Contribution' if lane == 'work' else 'Body'} route set: {goal.title}",
                  reasons=[p["summary"]] + (["Drafted with the AI Director, approved by you"] if p["source"] == "ai" else []),
                  ref_type="goal", ref_id=goal.id)
     db.flush()

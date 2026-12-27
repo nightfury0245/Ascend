@@ -99,12 +99,12 @@ def test_breakdown_explains_every_multiplier():
 
 def test_ledger_rejects_duplicate_awards_and_totals_by_attribute():
     ledger = pg.Ledger()
-    e = pg.LedgerEntry("quest:q1:completion", 70, AttributeKey.CAREER, NOW, "Graph Gate")
+    e = pg.LedgerEntry("quest:q1:completion", 70, AttributeKey.WORK, NOW, "Graph Gate")
     ledger.record(e)
     with pytest.raises(DuplicateAward):
         ledger.record(e)
     ledger.record(pg.LedgerEntry("daily_clear:2026-11-08", 30, None, NOW, "Daily clear"))
-    assert ledger.total() == 100 and ledger.total(AttributeKey.CAREER) == 70
+    assert ledger.total() == 100 and ledger.total(AttributeKey.WORK) == 70
     assert ledger.earned_on(NOW - timedelta(hours=1), NOW + timedelta(hours=1)) == 100
     with pytest.raises(ValidationFailed):
         ledger.record(pg.LedgerEntry("x", -5, None, NOW, "bad"))
@@ -187,11 +187,11 @@ def test_development_score_never_drops_when_skills_are_added():
 
 def test_rank_requires_trials_across_attributes_and_proofs():
     assert pg.compute_rank({}, 0, CFG).rank == Rank.E
-    assert pg.compute_rank({AttributeKey.CAREER: 1}, 0, CFG).rank == Rank.D
-    r = pg.compute_rank({AttributeKey.CAREER: 3}, 1, CFG)
+    assert pg.compute_rank({AttributeKey.WORK: 1}, 0, CFG).rank == Rank.D
+    r = pg.compute_rank({AttributeKey.WORK: 3}, 1, CFG)
     assert r.rank == Rank.D and r.next_rank == Rank.C   # 3 trials but only one attribute
-    assert pg.compute_rank({AttributeKey.CAREER: 2, AttributeKey.HEALTH: 1}, 1, CFG).rank == Rank.C
-    assert dict((l, (h, n)) for l, h, n in r.requirements)["Attributes with a cleared trial"] == (1, 2)
+    assert pg.compute_rank({AttributeKey.WORK: 2, AttributeKey.MIND: 1}, 1, CFG).rank == Rank.C
+    assert dict((l, (h, n)) for l, h, n in r.requirements)["Lanes with a cleared trial"] == (1, 2)
 
 
 def test_achievements_unlock_once():

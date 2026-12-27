@@ -6,13 +6,13 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from sqlalchemy.orm import Session
 
 from app.api.deps import onboarded_player
+from app.api.schemas import Attr as Lane
 from app.core.config import Settings, get_settings
 from app.db import models as m
 from app.db.session import get_db
 from app.services import quest_builder as svc
 
 router = APIRouter(prefix="/quest-builder", tags=["quest builder"])
-Lane = Literal["career", "money", "relationships", "workout", "health"]
 Style = Literal["mission", "battle", "match", "flashcards"]
 
 

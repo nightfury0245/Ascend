@@ -80,7 +80,8 @@ function Wizard({ intro, onBuilt, leave }: { intro: Intro; onBuilt: (id: string)
   };
   const back = () => {
     if (answers.length) { setAnswers(answers.slice(0, -1)); setAsked(null); return; }
-    if (style) { setStyle(null); setUseSaved(null); return; }
+    if (style && intro.ai_enabled) { setStyle(null); setUseSaved(null); return; }
+    setStyle(null); setUseSaved(null);
     setLane(null);
   };
 
@@ -88,26 +89,26 @@ function Wizard({ intro, onBuilt, leave }: { intro: Intro; onBuilt: (id: string)
     {at > 0 && !thinking && <button type="button" className="btn ghost" onClick={back}>Back</button>}
     <span className="spacer" />
     {at === 2 && answers.length >= 2 && !thinking && current && <button type="button" className="btn" onClick={() => void build(answers)}>Build it now</button>}
-    <button type="button" className="linkbtn small" onClick={() => flow.create({ scheduled_date: null, ...(lane ? { attribute: lane } : {}) })}>Write one myself</button>
+    <button type="button" className="linkbtn small" onClick={() => flow.create(lane ? { attribute: lane } : {})}>Write one myself</button>
   </>;
 
   return (
     <div className="scanx" style={acStyle(lane)}>
-      <Frame lane={lane ?? "career"} title="New quest" steps={STEPS} at={at} save="" leave={leave} footer={footer}>
-        {!intro.ai_enabled && <div className="banner warn" role="status">Strata is switched off right now, so it can't build quests. You can still write one yourself.</div>}
+      <Frame lane={lane} title="New quest" steps={STEPS} at={at} save="" leave={leave} footer={footer}>
+        
 
         {at === 0 && <>
-          <Ask q="Which part of your life is this quest for?" hint="Pick one lane. The questions that follow are about that lane only." />
+          <Ask q="Which part of your life is this quest for?"  />
           <div className="tiles lanes">
             {intro.lanes.map((k) => <Tile key={k} k={k} label={ATTR[k].name} on={lane === k} plain icon={<Glyph k={k} size={28} />}
-              onClick={() => setLane(k)} />)}
+              onClick={() => { setLane(k); if (!intro.ai_enabled) setStyle("mission"); }} />)}
           </div>
         </>}
 
         {at === 1 && lane && <>
-          <Ask q="How do you want to play it?" hint={ATTR[lane].epithet} />
+          <Ask q="How do you want to play it?" hint={ATTR[lane].subtitle} />
           <div className="tiles two">
-            {intro.styles.map((s) => <button type="button" key={s.key} className="tile" aria-pressed={style === s.key} onClick={() => setStyle(s.key)}>
+            {intro.styles.filter((s) => intro.ai_enabled || s.key === "mission").map((s) => <button type="button" key={s.key} className="tile" aria-pressed={style === s.key} onClick={() => setStyle(s.key)}>
               <span className="tile-ic"><ScanIcon k={s.key} /></span><span className="tile-l">{s.label}</span><span className="tile-s">{s.promise}</span>
               <span className="tile-tick" aria-hidden="true"><ScanIcon k="check" size={14} /></span></button>)}
           </div>
@@ -188,7 +189,7 @@ function BuildView({ id, onNew }: { id: string; onNew: () => void }) {
         {b.status === "failed" && <>
           <Ask q="This one didn't come together." hint={b.error ?? "Strata couldn't build it."} />
           <div className="row"><button type="button" className="btn primary lg" onClick={() => void retry()}>Try again</button>
-            <button type="button" className="btn lg" onClick={() => flow.create({ scheduled_date: null, attribute: b.lane })}>Write one myself</button></div>
+            <button type="button" className="btn lg" onClick={() => flow.create({ attribute: b.lane })}>Write one myself</button></div>
         </>}
 
         {b.quest && b.status !== "failed" && <>
@@ -213,7 +214,7 @@ function BuildView({ id, onNew }: { id: string; onNew: () => void }) {
 
           {finished && <Feedback b={b} onSaved={set} onNew={onNew} />}
           <p className="tiny faint">Game pieces adapted from <a href={`${import.meta.env.BASE_URL}licenses/gist-MIT.txt`} target="_blank" rel="noreferrer">Gist</a> and{" "}
-            <a href={`${import.meta.env.BASE_URL}licenses/studydeck-MIT.txt`} target="_blank" rel="noreferrer">StudyDeck</a> (MIT). Built by Strata from your answers; it can make mistakes.</p>
+            <a href={`${import.meta.env.BASE_URL}licenses/studydeck-MIT.txt`} target="_blank" rel="noreferrer">StudyDeck</a> (MIT). Built from your answers; it can make mistakes.</p>
         </>}
       </Frame>
     </div>

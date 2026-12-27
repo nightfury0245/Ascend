@@ -1,4 +1,4 @@
-"""Career Scan and Workout Scan: tap-first catalogues, draft validation and deterministic route builders.
+"""Work & Contribution Scan and Body Scan: tap-first catalogues, draft validation and deterministic route builders.
 
 Pure Python. See docs/vision/ACTIVATION_CORRECTION_2026-11-10.md (authority for the Career entry flow),
 docs/vision/DOMAIN_SCANS.md and docs/data/DOMAIN_SCAN_CONTRACT.md.
@@ -13,7 +13,8 @@ import re
 from dataclasses import dataclass
 
 CATALOGUE_VERSION = "scan-v2"
-LANES = ("career", "workout")
+LANES = ("work", "body")
+LANE_ALIASES = {"career": "work", "workout": "body"}      # old addresses keep working for one release
 MAX_NOTE = 500
 MAX_TAG = 30
 
@@ -23,7 +24,7 @@ class Path:
     key: str
     name: str
     cluster: str
-    lane_skill: str              # Career lane skill the route grows
+    lane_skill: str              # Work lane skill the route grows
     chips: tuple[str, ...]       # route-specific skill suggestions (4-6), not skill claims
 
 
@@ -35,9 +36,9 @@ PATHS: tuple[Path, ...] = (
     Path("fullstack", "Full stack", "build", "creation", ("JavaScript", "APIs", "Databases", "React", "Deployment")),
     Path("cloud_devops", "Cloud / DevOps", "build", "creation", ("Linux", "Docker", "CI/CD", "Cloud basics", "Monitoring")),
     Path("mobile", "Mobile", "build", "creation", ("Swift or Kotlin", "UI layouts", "APIs", "App store release")),
-    Path("data_analytics", "Data analytics", "data", "critical_thinking", ("SQL", "Spreadsheets", "Python", "Dashboards", "Statistics")),
-    Path("data_science", "Data science", "data", "critical_thinking", ("Python", "Statistics", "Pandas", "Experiments", "Communication")),
-    Path("machine_learning", "Machine learning", "data", "knowledge", ("Python", "Linear algebra", "Model training", "Evaluation", "PyTorch")),
+    Path("data_analytics", "Data analytics", "data", "decision_making", ("SQL", "Spreadsheets", "Python", "Dashboards", "Statistics")),
+    Path("data_science", "Data science", "data", "decision_making", ("Python", "Statistics", "Pandas", "Experiments", "Communication")),
+    Path("machine_learning", "Machine learning", "data", "innovation", ("Python", "Linear algebra", "Model training", "Evaluation", "PyTorch")),
     Path("llm_apps", "AI / LLM apps", "data", "innovation", ("Python", "Prompt & evaluation", "RAG", "Tool use", "Safety", "Deployment")),
     Path("mlops", "MLOps", "data", "creation", ("Python", "Docker", "Model serving", "Monitoring", "Pipelines")),
     Path("product", "Product", "lead", "decision_making", ("User research", "Prioritising", "Writing specs", "Metrics", "Roadmaps")),
@@ -52,10 +53,10 @@ OUTCOMES = {"interview": "Prepare for interviews", "learn_skill": "Learn a skill
             "job_search": "Find / switch a job"}
 SKILL_STATES = ("already_use", "want_to_build", "not_now")
 # The one Status card for an unscanned Focus lane. "Body" is product language, not a physical or medical assessment.
-SCAN_CTA = {"career": ("Scan your Career", "Unlock a focused route and a first useful mission."),
-            "workout": ("Scan your Body", "Unlock a safe first workout route.")}
+SCAN_CTA = {"work": ("Work & Contribution scan", "One choice, then a first mission."),
+            "body": ("Body scan", "Three taps to a first route.")}
 MONEY_OUTCOMES = {"interview", "job_search"}
-OUTCOME_SKILL = {"interview": "communication", "learn_skill": "knowledge", "portfolio": "creation", "job_search": "earning_power"}
+OUTCOME_SKILL = {"interview": "communication", "learn_skill": "earning_power", "portfolio": "creation", "job_search": "earning_power"}
 
 SPORTS = {"football": "Football / Soccer", "cricket": "Cricket", "pickleball": "Pickleball", "swimming": "Swimming",
           "badminton": "Badminton", "running": "Running", "cycling": "Cycling", "strength": "Strength training",
@@ -69,15 +70,15 @@ ENVIRONMENTS = {"home": "Home", "gym": "Gym", "outdoors": "Outdoors", "class": "
 EQUIPMENT = {"none": "No equipment", "basic": "A few basics (bands, dumbbells)", "full": "Full gym"}
 WINDOWS = {"morning": "Mornings", "evening": "Evenings", "any": "Whenever fits"}
 # `private` (DATA-DOMAIN-SCANS-001) returns with sensitive constraints (REQ-SCAN-010); with none collected it only confused
-HEALTH_SCOPES = {"workout_only": "Use this for Workout only", "also_health": "Also plan recovery in Health"}
+HEALTH_SCOPES = {"workout_only": "Just training", "also_health": "Training and recovery"}
 GOAL_SKILL = {"strength": "strength", "muscle": "strength", "endurance": "endurance", "mobility": "mobility",
               "sport_skill": "endurance", "routine": "mobility"}
 
 # draft fields per lane: name -> (kind, allowed values or None)
 FIELDS: dict[str, dict[str, tuple[str, object]]] = {
-    "career": {"outcome": ("one", OUTCOMES), "note": ("note", None),
+    "work": {"outcome": ("one", OUTCOMES), "note": ("note", None),
                "path": ("one", PATH_BY_KEY), "skills": ("skills", None)},   # path/skills: advanced "Explore paths" only
-    "workout": {"sports": ("many", SPORTS), "goal": ("one", WORKOUT_GOALS), "start": ("one", STARTS),
+    "body": {"sports": ("many", SPORTS), "goal": ("one", WORKOUT_GOALS), "start": ("one", STARTS),
                 "environment": ("one", ENVIRONMENTS), "equipment": ("one", EQUIPMENT), "days": ("days", None),
                 "window": ("one", WINDOWS), "health_scope": ("one", HEALTH_SCOPES), "step": ("step", None)},
 }
@@ -88,11 +89,11 @@ def catalogue() -> dict:
     def opts(d: dict) -> list[dict]:
         return [{"key": k, "label": v} for k, v in d.items()]
     return {"version": CATALOGUE_VERSION,
-            "career": {"outcomes": opts(OUTCOMES),
+            "work": {"outcomes": opts(OUTCOMES),
                        "clusters": [{"key": k, "label": label, "paths": [{"key": p.key, "label": p.name, "chips": list(p.chips)}
                                                                            for p in PATHS if p.cluster == k]} for k, label in CLUSTERS],
                        "skill_states": list(SKILL_STATES)},
-            "workout": {"sports": opts(SPORTS), "max_sports": MAX_SPORTS, "goals": opts(WORKOUT_GOALS), "starts": opts(STARTS),
+            "body": {"sports": opts(SPORTS), "max_sports": MAX_SPORTS, "goals": opts(WORKOUT_GOALS), "starts": opts(STARTS),
                         "environments": opts(ENVIRONMENTS), "equipment": opts(EQUIPMENT), "windows": opts(WINDOWS),
                         "health_scopes": opts(HEALTH_SCOPES)}}
 
@@ -126,7 +127,7 @@ def validate_draft(lane: str, data: dict) -> str | None:
 
 def missing(lane: str, data: dict) -> list[str]:
     """Fields a route still needs."""
-    need = ("outcome",) if lane == "career" else ("goal", "start", "environment")
+    need = ("outcome",) if lane == "work" else ("goal",)
     return [f for f in need if not data.get(f)]
 
 
@@ -211,14 +212,14 @@ def career_route(data: dict, weekday_minutes: int, cv: list[str] | None = None) 
     def make(t: tuple) -> dict:
         title = t[0].format(skill=focus) if focus else t[0].replace(" {skill}", " practice")
         return _quest(title, min(t[1], budget), t[2].format(skill=focus or "the skill you're learning"), list(t[3]),
-                      "career", skill_key)
+                      "work", skill_key)
 
     quests = [make(FIRST_ACTION[outcome]), make(FOLLOW_UP[outcome])]
     if outcome == "learn_skill" and focus is None:
         skill_key = "communication"
         quests = [_quest("Save one clearer explanation", min(budget, 5),
                          "Write three sentences explaining a familiar process, such as making a cup of tea: what you need, what you do, and the result. Read it aloud, rewrite one unclear sentence, and save the before and after versions.",
-                         ["Three-sentence explanation saved", "One unclear sentence rewritten"], "career", skill_key)]
+                         ["Three-sentence explanation saved", "One unclear sentence rewritten"], "work", skill_key)]
     if outcome == "learn_skill" and focus in ("Python", "SQL", "Figma", "JavaScript"):
         cards = {
             "Python": ("Save one Python filter example", "In a text editor or private notes, write numbers = [2, 5, 8] and [n for n in numbers if n > 4]. The result is [5, 8]. Change the threshold to 6, predict the new result, and explain why. Save your example; an installed Python interpreter is optional.", ["Changed example and predicted result saved", "One sentence explains the filter"]),
@@ -227,17 +228,17 @@ def career_route(data: dict, weekday_minutes: int, cv: list[str] | None = None) 
             "JavaScript": ("Save one JavaScript filter example", "In a text editor or notes, write const numbers = [2, 5, 8]; and numbers.filter(n => n > 4). The result is [5, 8]. Change the threshold to 6, predict the new result, and save a sentence explaining why. A browser console is optional.", ["Changed filter and expected result saved", "One sentence explains the filter"]),
         }
         card = cards[focus]
-        quests[0] = _quest(card[0], min(5, budget), card[1], list(card[2]), "career", skill_key)
+        quests[0] = _quest(card[0], min(5, budget), card[1], list(card[2]), "work", skill_key)
     note = (data.get("note") or "").lower()
     experienced = bool(re.search(r"\b(?:i (?:have|bring)|i've (?:worked for|spent))\s+(?:[3-9]|\d{2}|three|four|five|six|seven|eight|nine|ten)\s+years\b|\bi(?:'m| am) (?:a |an )?(?:senior|staff|principal|lead)\b", note)) and not re.search(r"\b(new to|beginner|starting from)\b", note)
     if outcome == "learn_skill" and focus in ("Python", "JavaScript", "SQL") and experienced:
         quests = [_quest("Review one retry failure", min(10, budget),
                          "Toy scenario: a backend request times out and the client retries, so the same operation can run twice. In pseudocode, sketch how you would identify a duplicate and return the previous result. Save two test cases: concurrent duplicates and a retry after a crash. Note one trade-off or remaining failure mode. No running service is required.",
-                         ["Duplicate-handling sketch saved", "Two failure test cases and one trade-off written"], "career", skill_key)]
+                         ["Duplicate-handling sketch saved", "Two failure test cases and one trade-off written"], "work", skill_key)]
     if outcome == "portfolio" and any(w in note for w in ("private", "cannot post", "can't post", "no public", "offline", "phone")):
         quests = [_quest("Save one private work sample summary", min(budget, 5),
                          "In private notes, write three lines about a real piece of work: what it does, your contribution, and its actual result. No public posting, repository or upload is needed.",
-                         ["Three truthful lines saved privately"], "career", skill_key)]
+                         ["Three truthful lines saved privately"], "work", skill_key)]
     if budget < 5:
         tiny = {
             "interview": ("Give one short interview answer", "Answer ‘What did you contribute to your last project?’ out loud in one minute. Write one improvement.", ["One answer spoken", "One improvement saved"]),
@@ -248,14 +249,14 @@ def career_route(data: dict, weekday_minutes: int, cv: list[str] | None = None) 
         if outcome == "learn_skill" and (focus is None or focus in ("Python", "SQL", "Figma", "JavaScript")):
             quests = quests[:1]
         else:
-            quests = [_quest(tiny[0], budget, tiny[1], list(tiny[2]), "career", skill_key)]
+            quests = [_quest(tiny[0], budget, tiny[1], list(tiny[2]), "work", skill_key)]
         if outcome == "portfolio":
             quests = [_quest("Save one work sample sentence", budget,
                              "Write one sentence about a real piece of work and your own contribution. Save it in private notes; no project file or public upload is needed.",
-                             ["One truthful contribution sentence saved"], "career", skill_key)]
+                             ["One truthful contribution sentence saved"], "work", skill_key)]
     label = OUTCOMES[outcome]
     return {
-        "lane": "career", "source": "rules", "catalogue_version": CATALOGUE_VERSION,
+        "lane": "work", "source": "rules", "catalogue_version": CATALOGUE_VERSION,
         "challenge_profile": "experienced_self_report" if experienced else "starter_or_unknown",
         "summary": label + (f" in {p.name}" if p else "") + f". Your first real action: {quests[0]['title'][:1].lower() + quests[0]['title'][1:]}.",
         "steps": {"current_evidence": ", ".join(have[:6]) or "Nothing confirmed yet, that's fine",
@@ -284,7 +285,7 @@ _SESSION = {
 
 
 def workout_route(data: dict, available_minutes: int = 60) -> dict:
-    goal, start, env = data["goal"], data["start"], data["environment"]
+    goal, start, env = data["goal"], data.get("start") or "not_sure", data.get("environment") or "home"      # gentle and at home unless told otherwise
     sports = data.get("sports") or []
     sport = next((SPORTS[s] for s in sports if s != "other"), None)
     gentle = start in ("beginner", "returning", "not_sure")
@@ -306,9 +307,9 @@ def workout_route(data: dict, available_minutes: int = 60) -> dict:
         desc += f" Include preparation in {minutes} minutes; do fewer sets if needed."
     skill = GOAL_SKILL[goal]
     quests = [_quest(name, minutes, desc + " Stop anything that hurts.",
-                     ["Finish the session or its short version", "Note how it felt: easy, right or hard"], "workout", skill)]
+                     ["Finish the session or its short version", "Note how it felt: easy, right or hard"], "body", skill)]
     route = {
-        "lane": "workout", "source": "rules", "catalogue_version": CATALOGUE_VERSION,
+        "lane": "body", "source": "rules", "catalogue_version": CATALOGUE_VERSION,
         "summary": f"{WORKOUT_GOALS[goal]}, {days}× a week" + (f", built around {sport}" if sport else "") + ".",
         "steps": {"starting_option": f"{name}, {minutes} minutes" + (" at an easy pace" if gentle else ""),
                   "lower_effort": f"Short version: {min(minutes, max(2, minutes // 2))} minutes. Record only the work actually done.",
@@ -320,7 +321,7 @@ def workout_route(data: dict, available_minutes: int = 60) -> dict:
         "assumptions": [f"{STARTS[start]}; {ENVIRONMENTS[env].lower()}" + (f", {EQUIPMENT[data['equipment']].lower()}" if data.get("equipment") else "")],
         "unknowns": [],
         "money_candidate": None,
-        "health_candidate": ({"title": "Protect recovery time after training", "reason": "You chose to plan recovery in Health"}
+        "health_candidate": ({"title": "Protect recovery time after training", "reason": "You chose to plan recovery too"}
                              if data.get("health_scope") == "also_health" else None),
         "safety_note": "This is a training preference, not a medical assessment. If you have pain, an injury or clinician "
                        "guidance, follow that first.",
@@ -329,7 +330,7 @@ def workout_route(data: dict, available_minutes: int = 60) -> dict:
 
 
 def build_route(lane: str, data: dict, weekday_minutes: int, cv: list[str] | None = None) -> dict:
-    return career_route(data, weekday_minutes, cv) if lane == "career" else workout_route(data, weekday_minutes)
+    return career_route(data, weekday_minutes, cv) if lane == "work" else workout_route(data, weekday_minutes)
 
 
 def validate_ai_route(route: dict, rules: dict) -> bool:
@@ -362,4 +363,4 @@ def validate_ai_route(route: dict, rules: dict) -> bool:
             return False
     ms = route.get("milestones")
     return isinstance(ms, list) and all(isinstance(m, str) and 3 <= len(m) <= 160 for m in ms[:3]) \
-        and isinstance(route.get("summary"), str) and 1 <= len(route["summary"].strip()) <= 300 and rules["lane"] == "career"
+        and isinstance(route.get("summary"), str) and 1 <= len(route["summary"].strip()) <= 300 and rules["lane"] == "work"

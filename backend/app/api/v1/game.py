@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.gateway import propose_goal
 from app.api.deps import Auth, current_auth, full_player, onboarded_player
-from app.api.schemas import (ActionPlanIn, AiGoalIn, BreakIn, CancelIn, CheckinIn, CompleteIn, EvidenceIn, GoalIn, GoalPatch, GoalStatusIn,
+from app.api.schemas import (ActionPlanIn, AiGoalIn, BreakIn, CancelIn, CheckinIn, CompleteIn, EvidenceIn, GoalIn, GoalPatch, GoalStatusIn, PathIn, SpotlightIn, WhenIn,
                              InteractionIn, MilestoneIn, MissionIn, MilestonePatch, OrderIn, PriorityIn, QuestIn, QuestPatch, ReflectionIn,
                              RescheduleIn, ScanAcceptIn, ScanCvIn, ScanDraftIn, SkillIn, SkillPatch, SkipIn, SupportIn, TomorrowIn)
 from app.core.config import Settings, get_settings
@@ -19,7 +19,7 @@ from app.core.timeutil import local_date, utcnow
 from app.db.models import Player
 from app.db.session import get_db
 from app.domain.enums import AttributeKey
-from app.services import action_plans, activation, goals, interaction_summary, planning, scans, players, progression, quests, returning, skills, support, views
+from app.services import action_plans, activation, character, goal_paths, goals, return_paths, interaction_summary, planning, scans, players, progression, quests, returning, skills, support, views
 from app.services.common import idempotent
 
 router = APIRouter(tags=["game"])
@@ -29,7 +29,7 @@ IdemKey = Header(default=None, alias="Idempotency-Key")
 
 def _attr(key: str) -> str:
     if key not in {a.value for a in AttributeKey}:
-        raise ApiError(404, "not_found", "Attribute not found.")
+        raise ApiError(404, "not_found", "Lane not found.")
     return key
 
 
@@ -111,6 +111,16 @@ def goal_recap(goal_id: str, player: Player = Depends(onboarded_player), db: Ses
     return views.goal_recap(db, player, goal_id)
 
 
+@router.get("/goals/{goal_id}/path")
+def goal_path(goal_id: str, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return goal_paths.view(db, player, goal_id)
+
+
+@router.put("/goals/{goal_id}/path")
+def put_goal_path(goal_id: str, body: PathIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return goal_paths.put(db, player, goal_id, body.on_path, body.pace, body.has_finish)
+
+
 @router.patch("/goals/{goal_id}")
 def patch_goal(goal_id: str, body: GoalPatch, if_match: str | None = IfMatch, player: Player = Depends(onboarded_player),
                db: Session = Depends(get_db, scope="function")):
@@ -125,13 +135,13 @@ def goal_status(goal_id: str, body: GoalStatusIn, if_match: str | None = IfMatch
 
 @router.post("/goals/{goal_id}/milestones", status_code=201)
 def add_milestone(goal_id: str, body: MilestoneIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
-    return goals.add_milestone(db, player, goal_id, body.title)
+    return goals.add_milestone(db, player, goal_id, body.title, body.estimated_minutes)
 
 
 @router.patch("/milestones/{milestone_id}")
 def patch_milestone(milestone_id: str, body: MilestonePatch, player: Player = Depends(onboarded_player),
                     db: Session = Depends(get_db, scope="function")):
-    return goals.update_milestone(db, player, milestone_id, body.title, body.done)
+    return goals.update_milestone(db, player, milestone_id, body.title, body.done, body.estimated_minutes)
 
 
 @router.delete("/milestones/{milestone_id}")
@@ -143,20 +153,16 @@ def delete_milestone(milestone_id: str, player: Player = Depends(onboarded_playe
 
 @router.get("/quests")
 def list_quests(status: str | None = None, date_: date | None = Query(None, alias="date"), attribute: str | None = None,
-                kind: str | None = None, goal_id: str | None = None, player: Player = Depends(onboarded_player),
-                db: Session = Depends(get_db, scope="function")):
-    return quests.list_quests(db, player, status, date_, attribute, kind, goal_id)
+                kind: str | None = None, goal_id: str | None = None, in_library: bool | None = None, upcoming: bool = False,
+                player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return quests.list_quests(db, player, status, date_, attribute, kind, goal_id, in_library=in_library, upcoming=upcoming)
 
 
 @router.post("/quests", status_code=201)
 def create_quest(body: QuestIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
     q = quests.create(db, player, body.model_dump())
     if body.scheduled_date and body.scheduled_date == local_date(player.timezone):
-        # A quest added for today should be considered now, not tomorrow. Started and finished items stay put.
-        plan = planning.generate(db, player, utcnow(), replan=True)
-        view = planning.plan_view(db, player, plan)
-        q["in_plan"] = any(i["quest"]["id"] == q["id"] for i in view["items"])
-        q["deferred_reason"] = next((d["reason"] for d in view["deferred"] if d["quest_id"] == q["id"]), None)
+        q |= planning.add_to_today(db, player, UUID(q["id"])) | {"in_plan": True}
     return q
 
 
@@ -202,6 +208,36 @@ def reschedule(quest_id: str, body: RescheduleIn, if_match: str | None = IfMatch
                player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
     return _act(db, player, quest_id, "reschedule", if_match, idem, body.model_dump(mode="json"),
                 new_date=body.date, confirm=body.confirm)
+
+
+@router.post("/quests/{quest_id}/when")
+def quest_when(quest_id: str, body: WhenIn, idem: str | None = IdemKey, player: Player = Depends(onboarded_player),
+               db: Session = Depends(get_db, scope="function")):
+    code, result = idempotent(db, player.id, idem, {"q": quest_id, "a": "when", **body.model_dump(mode="json")},
+                              lambda: (200, quests.when(db, player, quest_id, body.when, body.day)))
+    return JSONResponse(result, status_code=code)
+
+
+@router.post("/quests/{quest_id}/not-today")
+def not_today(quest_id: str, idem: str | None = IdemKey, player: Player = Depends(onboarded_player),
+              db: Session = Depends(get_db, scope="function")):
+    from app.db.models import Quest
+    from app.services.common import owned
+    code, result = idempotent(db, player.id, idem, {"q": quest_id, "a": "not_today"},
+                              lambda: (200, return_paths.not_today(db, player, owned(db, Quest, quest_id, player.id, "Quest", lock=True))))
+    return JSONResponse(result, status_code=code)
+
+
+@router.post("/spotlight", status_code=204)
+def spotlight(body: SpotlightIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    return_paths.answer(db, player, body.choice)
+    return Response(status_code=204)
+
+
+@router.post("/moments/{moment_id}/hide", status_code=204)
+def hide_moment(moment_id: str, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
+    character.hide(db, player, moment_id)
+    return Response(status_code=204)
 
 
 @router.post("/quests/{quest_id}/cancel")
@@ -301,12 +337,14 @@ def scan_route(lane: str, player: Player = Depends(onboarded_player), db: Sessio
     return scans.propose(db, player, settings, lane)
 
 
-@router.post("/scans/career/cv")
+@router.post("/scans/work/cv")
+@router.post("/scans/career/cv", include_in_schema=False)
 def scan_cv_add(body: ScanCvIn, player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
     return scans.add_cv(db, player, body.filename, body.content_base64)
 
 
-@router.delete("/scans/career/cv")
+@router.delete("/scans/work/cv")
+@router.delete("/scans/career/cv", include_in_schema=False)
 def scan_cv_remove(player: Player = Depends(onboarded_player), db: Session = Depends(get_db, scope="function")):
     return scans.remove_cv(db, player)
 

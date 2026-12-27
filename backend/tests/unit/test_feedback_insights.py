@@ -26,7 +26,7 @@ def test_valid_feedback_passes():
 
 @pytest.mark.parametrize("kw", [
     dict(actual_minutes=-1), dict(actual_minutes=721), dict(engagement=0), dict(engagement=6),
-    dict(outcome=QuestOutcome.NOT_CLEARED), dict(outcome=QuestOutcome.PARTIAL),
+    dict(outcome=QuestOutcome.NOT_CLEARED),
     dict(blockers=(Blocker.LOW_ENERGY, Blocker.LOW_ENERGY)), dict(reflection="x" * 2001),
 ])
 def test_malformed_feedback_rejected(kw):
@@ -34,7 +34,8 @@ def test_malformed_feedback_rejected(kw):
         validate_feedback(fb(**kw))
 
 
-def test_not_cleared_needs_a_blocker():
+def test_only_not_cleared_asks_for_a_reason():
+    assert validate_feedback(fb(outcome=QuestOutcome.PARTIAL))
     assert validate_feedback(fb(outcome=QuestOutcome.NOT_CLEARED, blockers=(Blocker.INTERRUPTED,)))
 
 
@@ -84,57 +85,44 @@ def test_low_engagement_twice_changes_format():
 
 # ---- insights --------------------------------------------------------------------
 
-def test_neglect_respects_priority():
-    attrs = [AttributeSnapshot(A.RELATIONSHIPS, Priority.MAINTAIN, TODAY - timedelta(days=19)),
-             AttributeSnapshot(A.WORKOUT, Priority.DORMANT, TODAY - timedelta(days=60)),
-             AttributeSnapshot(A.CAREER, Priority.FOCUS, None),
-             AttributeSnapshot(A.MONEY, Priority.GROW, TODAY - timedelta(days=3))]
-    found = generate_insights(TODAY, attrs, [], [], [], {}, 110)
-    neglect = [i for i in found if i.code == "neglected_attribute"]
-    assert [i.attribute for i in neglect] == [A.RELATIONSHIPS]
-    assert "19 days" in neglect[0].explanation and "Dormant" in neglect[0].recommendation
-
 
 def test_positive_and_skill_insights():
-    attrs = [AttributeSnapshot(A.HEALTH, Priority.GROW, TODAY, (0, 2, 3, 1))]
-    skills = [SkillHistory("s1", "DP", A.CAREER, ((TODAY, QuestOutcome.NOT_CLEARED, Feel.TOO_HARD),
+    attrs = [AttributeSnapshot(A.MIND, Priority.GROW, TODAY, (0, 2, 3, 1))]
+    skills = [SkillHistory("s1", "DP", A.WORK, ((TODAY, QuestOutcome.NOT_CLEARED, Feel.TOO_HARD),
                                                   (TODAY, QuestOutcome.CLEARED, Feel.TOO_HARD),
                                                   (TODAY, QuestOutcome.CLEARED, Feel.RIGHT)), 1.5, 4),
-              SkillHistory("s2", "Graphs", A.CAREER, (), 0.6, 3, rule_fraction=0.8, next_state_name="Capable")]
+              SkillHistory("s2", "Graphs", A.WORK, (), 0.6, 3, rule_fraction=0.8, next_state_name="Capable")]
     codes = [i.code for i in generate_insights(TODAY, attrs, skills, [], [], {}, 110)]
     assert codes.count("unrealistic_estimates") == 2
-    assert {"consistent_progress", "repeated_difficulty", "near_advance"} <= set(codes)
+    assert {"consistent_progress", "gentler_step", "near_advance"} <= set(codes)
 
 
 def test_goal_and_capacity_insights():
-    goals = [GoalSnapshot("g1", "Run 5K", A.HEALTH, GoalStatus.ACTIVE, TODAY - timedelta(days=30), None, 1, 3),
-             GoalSnapshot("g2", "Tax filing", A.CAREER, GoalStatus.ACTIVE, TODAY, TODAY + timedelta(days=7), 0, 4),
-             GoalSnapshot("g3", "Parked", A.WORKOUT, GoalStatus.DORMANT, None, None, 0, 1)]
+    goals = [GoalSnapshot("g1", "Run 5K", A.MIND, GoalStatus.ACTIVE, TODAY - timedelta(days=30), None, 1, 3),
+             GoalSnapshot("g2", "Tax filing", A.WORK, GoalStatus.ACTIVE, TODAY, TODAY + timedelta(days=7), 0, 4),
+             GoalSnapshot("g3", "Parked", A.BODY, GoalStatus.DORMANT, None, None, 0, 1)]
     planned = {TODAY - timedelta(days=d): 150 for d in (1, 2, 3)}
     days = [DayActivity(TODAY - timedelta(days=d), 1, 1, 1) for d in range(1, 7)]
     codes = [(i.code, i.ref) for i in generate_insights(TODAY, [], [], goals, days, planned, 110)]
-    assert ("unfinished_goal", "g1") in codes and ("deadline_risk", "g2") in codes
-    assert all(ref != "g3" for _, ref in codes)
-    assert ("over_capacity", None) in codes and ("consistent_days", None) in codes
+    assert not {"g1", "g2", "g3"} & {ref for _, ref in codes}
+    assert ("lighter_plans", None) in codes and ("consistent_days", None) in codes
 
 
 # ---- reflection --------------------------------------------------------------------
 
 def test_daily_summary_headline_and_recommendations():
-    done = [CompletedQuest("Graph Gate", A.CAREER, QuestOutcome.CLEARED, 70, "Union-find for cycles"),
-            CompletedQuest("Tempo", A.HEALTH, QuestOutcome.CLEARED, 40),
-            CompletedQuest("DP", A.CAREER, QuestOutcome.NOT_CLEARED, 10)]
+    done = [CompletedQuest("Graph Gate", A.WORK, QuestOutcome.CLEARED, 70, "Union-find for cycles"),
+            CompletedQuest("Tempo", A.MIND, QuestOutcome.CLEARED, 40),
+            CompletedQuest("DP", A.WORK, QuestOutcome.NOT_CLEARED, 10)]
     s = build_daily_summary(TODAY, done, 3, [Blocker.LOW_ENERGY], [], [])
-    assert s.headline == "You moved Career and Health forward today."
+    assert s.headline == "You moved Work & Contribution and Mind forward today."
     assert s.xp_total == 120 and s.challenges == ("energy was low",) and s.learnings == ("Union-find for cycles",)
     empty = build_daily_summary(TODAY, [], 0, [], [], [])
-    assert "Nothing is owed" in empty.headline
+    assert empty.headline == "Tomorrow starts fresh."
 
 
-def test_neglect_counts_from_start_not_from_never():
-    """A brand-new Player is not told every attribute has 'gone quiet' on day one."""
-    fresh = [AttributeSnapshot(A.HEALTH, Priority.GROW, None, (), TODAY)]
-    assert not [i for i in generate_insights(TODAY, fresh, [], [], [], {}, 110) if i.code == "neglected_attribute"]
-    old = [AttributeSnapshot(A.HEALTH, Priority.GROW, None, (), TODAY - timedelta(days=30))]
-    found = [i for i in generate_insights(TODAY, old, [], [], [], {}, 110) if i.code == "neglected_attribute"]
-    assert found and "30 days since you started" in found[0].explanation
+def test_insights_never_mention_a_quiet_lane_a_stalled_goal_or_a_missed_deadline():
+    attrs = [AttributeSnapshot(A.MIND, Priority.FOCUS, None, (0, 0, 0, 0), TODAY - timedelta(days=60))]
+    goals = [GoalSnapshot("g1", "Run 5K", A.BODY, GoalStatus.ACTIVE, TODAY - timedelta(days=90), TODAY - timedelta(days=9), 0, 3)]
+    hist = [DayActivity(TODAY - timedelta(days=d), 3, 0, 1) for d in range(1, 7)]
+    assert {i.code for i in generate_insights(TODAY, attrs, [], goals, hist, {}, 110)} <= {"consistent_days"}

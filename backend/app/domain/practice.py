@@ -4,9 +4,9 @@ import re
 
 VERSION = "daily-five-v1"
 TOPICS = {
-    "python": ("Python fundamentals", "career"), "web": ("Web & backend concepts", "career"),
-    "ai": ("AI & data foundations", "career"), "interview": ("Interview readiness", "career"),
-    "money": ("Everyday money concepts", "money"), "workout": ("Training foundations", "workout"),
+    "python": ("Python fundamentals", "work"), "web": ("Web & backend concepts", "work"),
+    "ai": ("AI & data foundations", "work"), "interview": ("Interview readiness", "work"),
+    "money": ("Everyday money concepts", "money"), "workout": ("Training foundations", "body"),
 }
 # prompt, choices, correct zero-based index, explanation. These are learning checks, not ability claims.
 BANK = {
@@ -88,9 +88,9 @@ def build(topic: str, seed: int, ids: list[str] | None = None) -> list[dict]:
     return result
 
 
-def topic_for(text: str, lane: str = "career") -> str:
+def topic_for(text: str, lane: str = "work") -> str:
     text = text.lower()
-    if lane in ("money", "workout"): return lane
+    if lane in ("money", "body"): return {"body": "workout"}.get(lane, lane)
     if "python" in text: return "python"
     if re.search(r"\b(ai|ml|llm)\b", text) or any(k in text for k in ("machine learning", "data science", "artificial intelligence")): return "ai"
     if any(k in text for k in ("backend", "frontend", "full stack", "javascript", "sql", "web", "http")): return "web"

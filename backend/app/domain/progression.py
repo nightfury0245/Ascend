@@ -346,7 +346,7 @@ def compute_rank(trials_by_attribute: dict[AttributeKey, int], proofs: int, cfg:
     req = next(r for r in cfg.rank_requirements if r[0] == nxt.value)
     return RankStatus(current, nxt, (
         ("Trials cleared", total_trials, req[1]),
-        ("Attributes with a cleared trial", attrs_with_trial, req[2]),
+        ("Lanes with a cleared trial", attrs_with_trial, req[2]),
         ("Real-stakes proofs", proofs, req[3]),
     ))
 
@@ -358,12 +358,11 @@ def compute_rank(trials_by_attribute: dict[AttributeKey, int], proofs: int, cfg:
 class PlayerStats:
     quests_cleared: int = 0
     daily_clears: int = 0
-    longest_streak: int = 0
+    days_shown_up: int = 0
     skills_capable_or_above: int = 0
     attributes_with_evidence_last_7: int = 0
     trials_cleared: int = 0
     goals_completed: int = 0
-    honest_not_cleared: int = 0
 
 
 @dataclass(frozen=True)
@@ -376,18 +375,17 @@ class AchievementDef:
 
 
 ACHIEVEMENTS: tuple[AchievementDef, ...] = (
-    AchievementDef("first_quest", "First Step", "Clear your first quest", None, lambda s: s.quests_cleared >= 1),
-    AchievementDef("first_daily_clear", "First Light", "Clear every core quest in a day", None, lambda s: s.daily_clears >= 1),
-    AchievementDef("week_active", "Seven Suns", "Show up 7 days in a row", None,
-                   lambda s: s.longest_streak >= 7),
-    AchievementDef("first_capable", "Proof of Skill", "Reach Capable in any skill", None, lambda s: s.skills_capable_or_above >= 1),
-    AchievementDef("complete_human_week", "Complete Human", "Record evidence in all five lanes within a week", None,
+    AchievementDef("first_quest", "First Step", "For your first real quest.", None, lambda s: s.quests_cleared >= 1),
+    AchievementDef("first_daily_clear", "First Light", "For the first day you cleared everything on your plan.", None, lambda s: s.daily_clears >= 1),
+    AchievementDef("week_active", "Seven Suns", "You’ve shown up on seven days.", None,
+                   lambda s: s.days_shown_up >= 7),
+    AchievementDef("first_capable", "Proof of Skill", "You can rely on a skill you built.", None, lambda s: s.skills_capable_or_above >= 1),
+    AchievementDef("complete_human_week", "Full Circle", "You did something in all six lanes in one week.", None,
                    lambda s: s.attributes_with_evidence_last_7 >= len(ATTRIBUTE_ORDER)),
-    AchievementDef("first_trial", "Trial Walker", "Clear your first rank trial", None, lambda s: s.trials_cleared >= 1),
-    AchievementDef("first_goal", "Main Quest Complete", "Complete a main quest", None, lambda s: s.goals_completed >= 1),
-    AchievementDef("honest_ledger", "Honest Ledger", "Record five quests you didn't clear, honestly", None,
-                   lambda s: s.honest_not_cleared >= 5),
-    AchievementDef("quests_25", "Steady Hand", "Clear 25 quests", None, lambda s: s.quests_cleared >= 25),
+    AchievementDef("first_trial", "Trial Walker", "You passed your first trial.", None, lambda s: s.trials_cleared >= 1),
+    AchievementDef("first_goal", "Main Quest Complete", "You finished a main quest.", None, lambda s: s.goals_completed >= 1),
+    AchievementDef("honest_ledger", "Honest Ledger", "You kept a true record.", None, lambda s: False),
+    AchievementDef("quests_25", "Steady Hand", "Twenty-five quests, one at a time.", None, lambda s: s.quests_cleared >= 25),
 )
 
 

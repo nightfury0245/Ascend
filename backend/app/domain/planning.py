@@ -1,12 +1,12 @@
 """Deterministic daily planning engine.
 
 Guarantees (each covered by tests):
-  * Nothing is ever scheduled over a protected commitment (sleep, work, leisure, …).
+  * Nothing is ever scheduled over a protected commitment (sleep, work, …).
   * Focus quests never exceed the day's capacity budget, and never exceed real free time.
   * Life quests run only inside a protected block that may host their attribute
-    (exercise → Workout and Health, relationship → Relationships) and do not use focus time.
-  * Dormant attributes receive nothing. Priorities and recent neglect redistribute
-    attention across the five lanes.
+    (exercise → Body, relationship → Relationships, leisure → Mind and Learning) and do not use focus time.
+  * Resting lanes receive nothing. Strength and each lane's share of the week so far
+    spread attention across the six lanes.
   * Unplaced quests are reported as deferred with a reason; the planner never
     builds a backlog of obligations.
   * Every decision carries a human-readable reason.
@@ -51,7 +51,7 @@ class DayProfile:
 class AttributeContext:
     key: AttributeKey
     priority: Priority
-    days_since_evidence: int | None = None   # None = never
+    share_gap: float = 0.0       # how far the lane is from its weekly share, 0..1. Never shown to the Player
 
 
 @dataclass(frozen=True)
@@ -66,6 +66,7 @@ class Candidate:
     minimum_minutes: int
     quest_priority: str = "medium"          # low | medium | high | critical
     goal_priority: str | None = None
+    goal_pace: float = 1.0                  # the pace chosen on the goal's path changes its share
     deadline: date | None = None
     reschedule_count: int = 0
     host_category: BlockCategory | None = None
@@ -209,11 +210,11 @@ def detect_recovery(history: tuple[DayActivity, ...], today: date, cfg: Planning
         last = active[-1].local_date
         gap = (today - last).days - 1 - sum(last < d < today for d in break_days)
         if gap >= cfg.recovery_gap_days:
-            return True, "Welcome back. Nothing piled up while you were gone."
+            return True, "Welcome back. One small quest today."
     recent = [d for d in past if d.core_planned > 0][-cfg.low_completion_days:]
     if len(recent) == cfg.low_completion_days and all(
             d.core_cleared / d.core_planned < cfg.low_completion_threshold for d in recent):
-        return True, f"Fewer than half your core quests cleared on each of the last {cfg.low_completion_days} days."
+        return True, "One small quest today."
     return False, ""
 
 
@@ -227,7 +228,7 @@ def capacity_factor(history: tuple[DayActivity, ...], today: date, cfg: Planning
     if rate >= 0.6:
         return 1.0, None
     factor = max(cfg.capacity_factor_floor, round(rate + 0.3, 2))
-    return factor, f"You cleared {round(rate * 100)}% of core quests this week, so today's plan is {round((1 - factor) * 100)}% lighter."
+    return factor, "Today's plan is a little lighter."
 
 
 # ---------------------------------------------------------------- scoring
@@ -254,39 +255,25 @@ def score_candidate(c: Candidate, ctx: AttributeContext, today: date, values: fr
     name = ATTRIBUTES[c.attribute].name
     attr_w = cfg.priority_weight[ctx.priority.value]
     if ctx.priority == Priority.FOCUS:
-        reasons.append(f"{name} is one of your Focus attributes")
-    goal_w = cfg.goal_priority_weight.get(c.goal_priority or "", 0.0)
+        reasons.append(f"you set {name} to Strong")
+    goal_w = min(1.0, cfg.goal_priority_weight.get(c.goal_priority or "", 0.0) * c.goal_pace)
     if c.goal_priority in ("high", "critical"):
-        reasons.append(f"it moves a {c.goal_priority}-priority main quest")
+        reasons.append("it moves one of your main quests")
     quest_w = _QUEST_PRIORITY.get(c.quest_priority, 0.5)
     urgency = 0.0
     if c.deadline is not None:
         days_left = (c.deadline - today).days
         urgency = 1.0 if days_left <= 0 else max(0.0, 1 - days_left / cfg.deadline_horizon_days)
-        if days_left <= 0:
-            reasons.append("its deadline is today or past")
-        elif days_left <= 7:
-            reasons.append(f"its deadline is in {days_left} day{'s' if days_left != 1 else ''}")
-    neglect = 0.0
-    threshold = cfg.neglect_days.get(ctx.priority.value)
-    if threshold:
-        if ctx.days_since_evidence is None:
-            neglect = 0.5
-        elif ctx.days_since_evidence >= threshold:
-            neglect = 1.0
-            reasons.append(f"{name} has been quiet for {ctx.days_since_evidence} days")
-        else:
-            neglect = ctx.days_since_evidence / threshold * 0.5
+        if 0 < days_left <= 7:
+            reasons.append(f"you wanted it done in {days_left} day{'s' if days_left != 1 else ''}")
     value = 1.0 if c.north_star_values & values else 0.0
     if value:
         reasons.append(f"it serves your North Star value {sorted(c.north_star_values & values)[0]}")
     resched = min(c.reschedule_count, 3) / 3
-    if c.reschedule_count:
-        reasons.append(f"it has been moved {c.reschedule_count} time{'s' if c.reschedule_count != 1 else ''}")
     if c.pinned:
         reasons.insert(0, "you scheduled it for today")
     score = (cfg.w_attr * attr_w + cfg.w_goal * goal_w + cfg.w_quest * quest_w + cfg.w_deadline * urgency
-             + cfg.w_neglect * neglect + cfg.w_value * value - cfg.w_resched * resched + (cfg.w_pinned if c.pinned else 0.0))
+             + cfg.w_share * ctx.share_gap + cfg.w_value * value - cfg.w_resched * resched + (cfg.w_pinned if c.pinned else 0.0))
     return round(score, 4), reasons
 
 
@@ -294,7 +281,7 @@ def _reason_text(reasons: list[str], fallback: str) -> str:
     if not reasons:
         return fallback
     text = ", ".join(reasons[:3])
-    return "Chosen because " + text + "."
+    return text[0].upper() + text[1:] + "."
 
 
 # ---------------------------------------------------------------- the planner
@@ -310,14 +297,14 @@ def plan_day(req: PlanRequest, cfg: PlanningConfig | None = None) -> DailyPlan:
     deferred: list[tuple[str, str]] = []
 
     if req.requested_mode == PlanMode.REST:
-        return DailyPlan(today, PlanMode.REST, 0, 0, (), ("Rest day. Continuity is intact and nothing carries over.",), ())
+        return DailyPlan(today, PlanMode.REST, 0, 0, (), ("Rest day.",), ())
 
     recovering, why = detect_recovery(req.history, today, cfg, req.break_days)
     ongoing = req.recovery_until is not None and today <= req.recovery_until
     mode = PlanMode.NORMAL
     if recovering or ongoing:
         mode = PlanMode.RECOVERY
-        notes.append(why or "Recovery protocol continues: one quest, no bonus quests, difficulty held.")
+        notes.append(why or "One small quest today.")
     if req.requested_mode == PlanMode.MINIMUM or p.focus_minutes < cfg.minimum_day_threshold:
         mode = PlanMode.MINIMUM
     elif mode == PlanMode.NORMAL and p.energy == Energy.LOW:
@@ -344,7 +331,7 @@ def plan_day(req: PlanRequest, cfg: PlanningConfig | None = None) -> DailyPlan:
     for c in req.candidates:
         ctx = req.attributes.get(c.attribute)
         if ctx is None or ctx.priority == Priority.DORMANT:
-            deferred.append((c.id, f"{ATTRIBUTES[c.attribute].name} is Dormant."))
+            deferred.append((c.id, f"{ATTRIBUTES[c.attribute].name} is Resting."))
             continue
         if not 1 <= c.difficulty <= 5 or c.estimated_minutes <= 0 or c.minimum_minutes <= 0:
             deferred.append((c.id, "Quest data is incomplete."))
@@ -353,7 +340,7 @@ def plan_day(req: PlanRequest, cfg: PlanningConfig | None = None) -> DailyPlan:
         minutes = _adjusted_minutes(c)
         if minutes != c.estimated_minutes:
             reasons.append(f"the estimate is adjusted to {minutes} min from your past timings")
-        scored.append(_Scored(c, s, minutes, _reason_text(reasons, "Chosen to keep this attribute moving.")))
+        scored.append(_Scored(c, s, minutes, _reason_text(reasons, "A small share of your week.")))
     scored.sort(key=lambda x: (-x.score, x.c.minimum_minutes, x.c.id))
 
     if mode == PlanMode.MINIMUM:
@@ -449,17 +436,17 @@ def plan_day(req: PlanRequest, cfg: PlanningConfig | None = None) -> DailyPlan:
                     spent += sc.c.minimum_minutes
                 break
     elif mode == PlanMode.LOW_ENERGY:
-        notes.append("Bonus quests are off today. They never count against you.")
+        notes.append("Extra quests take the day off.")
     elif mode == PlanMode.RECOVERY:
-        notes.append("One core quest today. Bonus quests return after three cleared days.")
+        notes.append("Extra quests come back in a few days.")
 
     if not items_spec:
-        notes.append("Nothing fits today. Add a quest or choose a Minimum Clear.")
+        notes.append("Nothing fits today.")
 
     items = _schedule(p, items_spec, windows, cfg, deferred)
     for sc in scored:
         if sc.c.id not in used_ids and all(d[0] != sc.c.id for d in deferred):
-            deferred.append((sc.c.id, "Not needed today; it stays available without becoming backlog."))
+            deferred.append((sc.c.id, "It stays available."))
     focus_planned = sum(i.minutes for i in items if i.in_protected_block is None)
     return DailyPlan(today, mode, budget, focus_planned, tuple(items), tuple(notes), tuple(deferred), recovering)
 
@@ -499,9 +486,9 @@ def _minimum_plan(req: PlanRequest, cfg: PlanningConfig, scored: list[_Scored], 
     p = req.profile
     cap = min(cfg.minimum_day_max_minutes, p.focus_minutes)
     if cap < 5:
-        notes.append("No focus time today, so it's a rest day. Continuity is kept and nothing carries over.")
+        notes.append("No quest time today, so it's a rest day.")
         return DailyPlan(p.local_date, PlanMode.REST, 0, 0, (), tuple(notes), tuple(deferred), recovering)
-    notes.append("Minimum Clear: any one of these keeps your continuity. Pick the one that fits.")
+    notes.append("Any one of these is plenty today. Pick the one that fits.")
     options = [sc for sc in scored if sc.c.minimum_minutes <= cap
                and sc.c.kind != QuestKind.EXPLORATION][: cfg.minimum_day_options]
     items: list[PlannedItem] = []
@@ -522,20 +509,29 @@ def _minimum_plan(req: PlanRequest, cfg: PlanningConfig, scored: list[_Scored], 
 
 # ---------------------------------------------------------------- templates → candidates
 
+def weekly_targets(weekly_minutes: int, priorities: dict[AttributeKey, Priority], cfg: PlanningConfig) -> dict[AttributeKey, int]:
+    """Minutes a week per lane: the Player's time × the lane's strength ÷ all strengths. Time is the limit, not the number of lanes."""
+    total = sum(cfg.priority_weight[p.value] for p in priorities.values())
+    return {k: (max(5, round(weekly_minutes * cfg.priority_weight[p.value] / total / 5) * 5) if cfg.priority_weight[p.value] and weekly_minutes else 0)
+            for k, p in priorities.items()}
+
+
+def eligible_templates(templates: tuple[QuestTemplate, ...], priorities: dict[AttributeKey, Priority], awakened_skills: set[tuple[AttributeKey, str]],
+                       private_skills: set[tuple[AttributeKey, str]] = frozenset()) -> tuple[QuestTemplate, ...]:
+    """Awakened, non-private skills in lanes that aren't Resting. A lane where nothing is awake yet may offer any of its
+    starters: clearing one is how its first skill wakes up."""
+    started = {k for k, _ in awakened_skills}
+    return tuple(t for t in templates if priorities.get(t.attribute, Priority.DORMANT) != Priority.DORMANT
+                 and (t.attribute, t.skill) not in private_skills and ((t.attribute, t.skill) in awakened_skills or t.attribute not in started))
+
+
 def candidates_from_templates(templates: tuple[QuestTemplate, ...], priorities: dict[AttributeKey, Priority],
                               awakened_skills: set[tuple[AttributeKey, str]], covered_attributes: set[AttributeKey],
                               private_skills: set[tuple[AttributeKey, str]] = frozenset()) -> tuple[Candidate, ...]:
-    """Offer starter quests for prioritised attributes the Player has no quests for yet.
-
-    Only awakened, non-private skills are used, so the System never pushes into
-    areas the Player hasn't chosen.
-    """
+    """Offer starter quests for lanes the Player has no quests for yet."""
     out = []
-    for t in templates:
-        prio = priorities.get(t.attribute, Priority.DORMANT)
-        if prio == Priority.DORMANT or t.attribute in covered_attributes:
-            continue
-        if (t.attribute, t.skill) not in awakened_skills or (t.attribute, t.skill) in private_skills:
+    for t in eligible_templates(templates, priorities, awakened_skills, private_skills):
+        if t.attribute in covered_attributes:
             continue
         out.append(Candidate(id=f"template:{t.key}", title=t.title, attribute=t.attribute, skill_id=f"{t.attribute.value}.{t.skill}",
                              kind=t.kind, difficulty=t.difficulty, estimated_minutes=t.estimated_minutes,

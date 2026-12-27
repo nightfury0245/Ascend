@@ -6,10 +6,10 @@ import { STORAGE_PREFIX, storageKey } from "./deployment";
 export type SaveState = "loading" | "saved" | "saving" | "offline" | "conflict" | "error";
 export type Draft = Record<string, unknown>;
 export interface ScanView {
-  lane: "career" | "workout"; status: "new" | "draft" | "completed" | "skipped"; revision: number; data: Draft;
+  lane: "work" | "body"; status: "new" | "draft" | "completed" | "skipped"; revision: number; data: Draft;
   missing: string[]; capacity: { weekday_minutes: number }; proposal: Route | null;
   accepted: { goal_id: string; quest_ids: string[]; candidates: { lane: string; goal_id: string }[] } | null;
-  cv?: { filename: string; skills: string[]; added_at: string } | null;   // Career: the CV's derived skill list only
+  cv?: { filename: string; skills: string[]; added_at: string } | null;   // Work: the CV's derived skill list only
   ai_enabled?: boolean;
 }
 export interface RouteQuest { title: string; minutes: number; minimum_minutes: number; description: string; criteria: string[] }
@@ -28,8 +28,15 @@ export function clearScanDrafts() {
 export function clearLegacyScanDrafts() {
   try { Object.keys(localStorage).filter((k) => k.startsWith(STORAGE_PREFIX) && /^ps_scan_v[12]_/.test(k.slice(STORAGE_PREFIX.length))).forEach((k) => localStorage.removeItem(k)); } catch { /* storage blocked */ }
 }
+const BEFORE: [string, string][] = [["_work", "_career"], ["_body", "_workout"]];     // a draft cached before the six lanes is read once, then re-keyed
 const readLocal = (lane: string): { base: number; data: Draft; dirty: boolean } | null => {
-  try { const v = window.localStorage.getItem(key(lane)); return v ? JSON.parse(v) : null; } catch { return null; }
+  try {
+    const now = window.localStorage.getItem(key(lane)), [to, from] = BEFORE.find(([x]) => lane.endsWith(x)) ?? ["", ""];
+    if (now || !to) return now ? JSON.parse(now) : null;
+    const old = key(lane.slice(0, -to.length) + from), v = window.localStorage.getItem(old);
+    if (v) { window.localStorage.setItem(key(lane), v); window.localStorage.removeItem(old); }
+    return v ? JSON.parse(v) : null;
+  } catch { return null; }
 };
 const writeLocal = (lane: string, v: { base: number; data: Draft; dirty: boolean } | null) => {
   try { if (v) window.localStorage.setItem(key(lane), JSON.stringify(v)); else window.localStorage.removeItem(key(lane)); } catch { /* storage blocked */ }

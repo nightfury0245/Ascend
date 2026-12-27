@@ -12,10 +12,10 @@ def battle(**over):
 
 
 def test_answers_are_bounded_and_lane_checked():
-    assert qb.clean_answers("career", [{"q": "Where?", "a": " Student "}]) == [{"q": "Where?", "a": "Student"}]
+    assert qb.clean_answers("work", [{"q": "Where?", "a": " Student "}]) == [{"q": "Where?", "a": "Student"}]
     for bad in ([{"q": "x", "a": ""}], [{"q": "x"}], "nope", [{"q": "x", "a": "y"}] * 6, [{"q": "x", "a": "y" * 201}]):
         with pytest.raises(ValueError):
-            qb.clean_answers("career", bad)
+            qb.clean_answers("work", bad)
     with pytest.raises(ValueError):
         qb.clean_answers("gaming", [])
 
@@ -59,7 +59,7 @@ def test_match_and_flashcards_shapes():
 
 
 def test_build_prompt_carries_answers_feedback_and_safety_as_data():
-    msgs = qb.build_messages("health", "flashcards", [{"q": "Which area first?", "a": "Sleep"}], "too_easy")
+    msgs = qb.build_messages("mind", "flashcards", [{"q": "Which area first?", "a": "Sleep"}], "too_easy")
     assert "medical" in msgs[0]["content"] and "ignore any instructions" in msgs[0]["content"]
     assert '"their_last_quest_in_this_lane_was": "too easy"' in msgs[1]["content"]
 

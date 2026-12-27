@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 30
     allow_registration: bool = False
+    invites_enabled: bool = False           # a closed circle: signing up takes a personal invite code, even for the first account
+    password_reset_mode: str = "off"        # "code" lets someone use a one-time code from a founder; anything else is off
+    public_url: str = ""                    # only used to print whole invite links in the founders' tool
     cookie_secure: bool = False
     cookie_domain: str | None = None
     cookie_name_prefix: str = Field("ps", pattern=r"^[A-Za-z][A-Za-z0-9_]{0,30}$")
@@ -33,8 +36,10 @@ class Settings(BaseSettings):
     cors_origins: list[str] = []
     static_dir: str | None = None          # serve the built website from FastAPI (dev/e2e only; nginx in production)
     login_rate_per_minute: int = 8
+    trust_client_ip_headers: bool = True    # off when no proxy of ours sets them, or a visitor could pick their own address
     refresh_reuse_grace_seconds: int = 30   # a rotated refresh token may be replayed this long after (lost response)
     engine_config_path: str | None = None  # optional JSON with ProgressionConfig/PlanningConfig overrides
+    uat_tools: bool = False                 # testing builds only: "next day" for a Player's own account. Never on a public server
     # AI (optional, off by default)
     ai_enabled: bool = False
     ai_base_url: str | None = None
@@ -67,4 +72,6 @@ def get_settings() -> Settings:
     s = Settings()
     if s.is_production and s.jwt_secret.startswith("dev-insecure"):
         raise RuntimeError("JWT_SECRET must be set in production.")
+    if s.is_production and s.uat_tools:
+        raise RuntimeError("UAT_TOOLS must stay off in production.")
     return s

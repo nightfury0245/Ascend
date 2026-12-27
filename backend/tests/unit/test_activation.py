@@ -45,7 +45,7 @@ def test_context_allow_list():
 def test_career_has_no_setup_mission_and_setup_events_are_their_own_class():
     from app.domain.catalogue import RETIRED_ACTIVATION_KEYS
     from app.domain.enums import AttributeKey
-    assert AttributeKey.CAREER not in ACTIVATION_MISSIONS and "activation.career" in RETIRED_ACTIVATION_KEYS
+    assert AttributeKey.WORK not in ACTIVATION_MISSIONS and "activation.career" in RETIRED_ACTIVATION_KEYS
     assert all(act.event_class(e) == "setup" for e in act.EVENTS if e.startswith("setup."))
     assert act.event_class("quest.started") == "attempt" and act.event_class("activation.landing_viewed") == "journey"
     assert set(map(act.event_class, act.EVENTS)) <= set(act.EVENT_CLASSES)
@@ -55,7 +55,7 @@ def test_career_has_no_setup_mission_and_setup_events_are_their_own_class():
 
 
 def test_every_lane_has_a_short_safe_first_mission():
-    assert set(ACTIVATION_MISSIONS) == set(ATTRIBUTE_ORDER) - {AttributeKey.CAREER}
+    assert set(ACTIVATION_MISSIONS) == set(ATTRIBUTE_ORDER) - {AttributeKey.WORK}
     for lane, mission in ACTIVATION_MISSIONS.items():
         q = mission.quest
         assert 5 <= q.estimated_minutes <= 10 and 0 < q.minimum_minutes < q.estimated_minutes
@@ -64,6 +64,6 @@ def test_every_lane_has_a_short_safe_first_mission():
         assert "password" not in q.title.lower()
         from app.domain.catalogue import RETIRED_ACTIVATION_KEYS
         assert q.key not in RETIRED_ACTIVATION_KEYS
-    assert "send" in ACTIVATION_MISSIONS[AttributeKey.RELATIONSHIPS].fallback.lower()
-    assert ACTIVATION_MISSIONS[AttributeKey.HEALTH].quest.title == "Take five screen-free minutes"
-    assert ACTIVATION_MISSIONS[AttributeKey.MONEY].quest.title == "Review three recent purchases"
+    assert "hello" in ACTIVATION_MISSIONS[AttributeKey.RELATIONSHIPS].fallback.lower()
+    assert ACTIVATION_MISSIONS[AttributeKey.MIND].quest.title == "Put your phone away for ten minutes"
+    assert ACTIVATION_MISSIONS[AttributeKey.MONEY].quest.title == "Write down what you spent today"

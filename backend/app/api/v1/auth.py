@@ -4,12 +4,12 @@ from fastapi import APIRouter, Depends, Header, Request, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import Auth, current_auth
-from app.api.schemas import LoginIn, RefreshIn, SetupIn
+from app.api.schemas import LoginIn, RefreshIn, ResetIn, SetupIn
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.core.security import RateLimiter, new_csrf_token, tokens_match
 from app.db.session import get_db
-from app.services import auth as svc
+from app.services import auth as svc, circle
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 limiter = RateLimiter(get_settings().login_rate_per_minute)
@@ -20,6 +20,8 @@ def _cookie(settings: Settings, kind: str) -> str:
 
 
 def _client(request: Request) -> str:
+    if not get_settings().trust_client_ip_headers:
+        return request.client.host if request.client else "?"
     return request.headers.get("cf-connecting-ip") or request.headers.get("x-real-ip") or (request.client.host if request.client else "?")
 
 
@@ -40,7 +42,9 @@ def _respond(response: Response, settings: Settings, t: svc.IssuedTokens) -> dic
 
 @router.get("/status")
 def auth_status(db: Session = Depends(get_db, scope="function"), settings: Settings = Depends(get_settings)):
-    return {"setup_required": svc.setup_required(db), "registration_open": settings.allow_registration}
+    return {"setup_required": svc.setup_required(db), "registration_open": settings.allow_registration,
+            "invite_only": settings.invites_enabled and not settings.allow_registration,
+            "password_reset": circle.reset_on(settings), "privacy_version": circle.PRIVACY_VERSION, "ai": settings.ai_enabled}
 
 
 @router.post("/setup", status_code=201)
@@ -50,8 +54,19 @@ def setup(body: SetupIn, request: Request, response: Response, db: Session = Dep
         raise ApiError(429, "rate_limited", "Too many attempts. Wait a minute and try again.")
     t = svc.register(db, settings, email=body.email, password=body.password, display_name=body.display_name,
                      timezone=body.timezone, device_kind=body.device.kind, device_name=body.device.name,
-                     user_agent=request.headers.get("user-agent"))
+                     user_agent=request.headers.get("user-agent"), invite_code=body.invite_code,
+                     privacy_version=body.privacy_version)
     return _respond(response, settings, t)
+
+
+@router.post("/password-reset", status_code=204)
+def password_reset(body: ResetIn, request: Request, db: Session = Depends(get_db, scope="function"), settings: Settings = Depends(get_settings)):
+    if not circle.reset_on(settings):
+        raise ApiError(404, "not_found", "Not found.")
+    if not limiter.allow(f"reset:{_client(request)}") or not limiter.allow(f"reset-email:{body.email.lower()}"):
+        raise ApiError(429, "rate_limited", "Too many attempts. Wait a minute and try again.")
+    circle.reset_password(db, settings, email=body.email, code=body.code, new_password=body.new_password)
+    return Response(status_code=204)
 
 
 @router.post("/login")

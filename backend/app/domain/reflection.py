@@ -53,12 +53,12 @@ def build_daily_summary(day: date, completed: list[CompletedQuest], evidence_cou
     learnings = tuple(c.learning for c in completed if c.learning)
     recs = tuple(dict.fromkeys([a.message for a in adaptations] + [i.recommendation for i in insights if i.tone == "warning"][:2]))
     if not completed:
-        headline = "A quiet day. Nothing is owed; tomorrow's plan starts fresh."
+        headline = "Tomorrow starts fresh."
     elif touched:
         names = " and ".join(ATTRIBUTES[a].name for a in touched) if len(touched) <= 2 else \
             ", ".join(ATTRIBUTES[a].name for a in touched[:-1]) + f" and {ATTRIBUTES[touched[-1]].name}"
         headline = f"You moved {names} forward today."
     else:
-        headline = "You showed up and recorded it honestly. That counts."
+        headline = "You showed up. That counts."
     return DailySummary(day, tuple(completed), sum(c.xp for c in completed), touched, evidence_count,
                         challenges, learnings, tuple(insights), recs, headline)

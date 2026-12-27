@@ -11,7 +11,7 @@ from app.domain.enums import (AttributeKey as A, BlockCategory as B, Energy, Pla
 from app.domain.errors import ValidationFailed
 from app.domain.planning import (AttributeContext, Candidate, DayProfile, PlanRequest, TimeBlock,
                                  candidates_from_templates, capacity_factor, detect_recovery, free_windows,
-                                 plan_day)
+                                 plan_day, score_candidate, weekly_targets)
 from app.domain.progression import DayActivity
 
 DAY = date(2026, 11, 9)  # Monday
@@ -34,13 +34,13 @@ def profile(**kw):
 
 
 def attrs(**prios):
-    default = {A.HEALTH: Priority.GROW, A.CAREER: Priority.FOCUS, A.MONEY: Priority.GROW,
-               A.RELATIONSHIPS: Priority.MAINTAIN, A.WORKOUT: Priority.DORMANT}
+    default = {A.BODY: Priority.GROW, A.WORK: Priority.FOCUS, A.MONEY: Priority.GROW,
+               A.RELATIONSHIPS: Priority.MAINTAIN, A.MIND: Priority.DORMANT, A.LEARNING: Priority.GROW}
     default.update({A(k): v for k, v in prios.items()})
-    return {k: AttributeContext(k, v, days_since_evidence=2) for k, v in default.items()}
+    return {k: AttributeContext(k, v) for k, v in default.items()}
 
 
-def cand(id, attr=A.CAREER, kind=QuestKind.DAILY, minutes=45, minimum=20, difficulty=3, **kw):
+def cand(id, attr=A.WORK, kind=QuestKind.DAILY, minutes=45, minimum=20, difficulty=3, **kw):
     return Candidate(id=id, title=id, attribute=attr, skill_id=kw.pop("skill", f"{attr.value}.{id}"), kind=kind,
                      difficulty=difficulty, estimated_minutes=minutes, minimum_minutes=minimum, **kw)
 
@@ -48,11 +48,11 @@ def cand(id, attr=A.CAREER, kind=QuestKind.DAILY, minutes=45, minimum=20, diffic
 CANDS = (
     cand("graph", minutes=60, minimum=30, goal_priority="critical", quest_priority="high"),
     cand("index", minutes=35, minimum=15, goal_priority="critical"),
-    cand("tempo", attr=A.HEALTH, minutes=25, minimum=20, host_category=B.EXERCISE),
+    cand("tempo", attr=A.BODY, minutes=25, minimum=20, host_category=B.EXERCISE),
     cand("read", attr=A.MONEY, minutes=30, minimum=15),
     cand("echo", attr=A.MONEY, kind=QuestKind.SIDE, minutes=15, minimum=10),
     cand("call", attr=A.RELATIONSHIPS, kind=QuestKind.SIDE, minutes=15, minimum=10, host_category=B.RELATIONSHIP),
-    cand("build", attr=A.WORKOUT, minutes=45, minimum=20),
+    cand("build", attr=A.MIND, minutes=45, minimum=20),
     cand("hard", kind=QuestKind.CHALLENGE, minutes=45, minimum=45, difficulty=5),
     cand("draw", attr=A.MONEY, kind=QuestKind.EXPLORATION, minutes=20, minimum=15),
 )
@@ -99,8 +99,8 @@ def test_normal_day_respects_budget_priorities_and_protected_time():
     assert {"graph", "index"} <= titles                      # Focus attribute leads
     tempo = next(i for i in r.items if i.title == "tempo")
     assert tempo.in_protected_block == "Gym" and tempo.role == PlanRole.CORE
-    assert all(i.attribute != A.WORKOUT for i in r.items)  # Dormant gets nothing
-    assert any(d[0] == "build" and "Dormant" in d[1] for d in r.deferred)
+    assert all(i.attribute != A.MIND for i in r.items)  # Resting gets nothing
+    assert any(d[0] == "build" and "Resting" in d[1] for d in r.deferred)
     assert "hard" not in {i.title for i in r.items}            # challenge only on high energy
     assert all(i.reason for i in r.items)
 
@@ -126,7 +126,7 @@ def test_never_schedules_over_protected_time_randomised():
                     energy=rng.choice(list(Energy)), wake=time(rng.randint(5, 9), 0), sleep=time(rng.choice([22, 23, 0, 1]), 0))
         cands = tuple(cand(f"c{i}", attr=rng.choice(list(A)), kind=rng.choice(list(QuestKind)),
                            minutes=rng.choice([10, 20, 30, 45, 60, 90]), minimum=10,
-                           host_category=rng.choice([None, B.EXERCISE, B.RELATIONSHIP, B.SLEEP]))
+                           host_category=rng.choice([None, B.EXERCISE, B.RELATIONSHIP, B.LEISURE, B.SLEEP]))
                       for i in range(rng.randint(0, 10)))
         r = plan_day(PlanRequest(p, attrs(), cands), CFG)
         assert_no_protected_overlap(r, p)
@@ -135,7 +135,7 @@ def test_never_schedules_over_protected_time_randomised():
         for i in r.items:
             if i.in_protected_block:
                 block = next(b for b in blocks if b.label == i.in_protected_block)
-                assert block.category in (B.EXERCISE, B.RELATIONSHIP)   # sleep/work/leisure never host
+                assert block.category in (B.EXERCISE, B.RELATIONSHIP, B.LEISURE)   # sleep and work never host
 
 
 def test_life_quests_need_a_matching_block():
@@ -154,7 +154,7 @@ def test_focus_attribute_redistribution_prefers_diversity():
 def test_max_per_skill_is_respected():
     same_skill = tuple(cand(f"g{i}", minutes=20, minimum=10, skill="wealth.graphs") for i in range(4))
     r = plan(candidates=same_skill)
-    assert sum(1 for i in r.core if i.attribute == A.CAREER) <= CFG.max_per_skill
+    assert sum(1 for i in r.core if i.attribute == A.WORK) <= CFG.max_per_skill
 
 
 # ---- modes --------------------------------------------------------------------
@@ -202,7 +202,7 @@ def test_recovery_after_a_gap_caps_budget_and_core():
 def test_recovery_after_low_completion_streak():
     hist = tuple(DayActivity(DAY - timedelta(days=d), 3, 1, 1) for d in (1, 2, 3))
     recovering, why = detect_recovery(hist, DAY, CFG)
-    assert recovering and "Fewer than half" in why
+    assert recovering and "half" not in why and "%" not in why      # it never says what was missed
 
 
 def test_ongoing_recovery_continues_until_date():
@@ -219,15 +219,34 @@ def test_capacity_shrinks_after_a_weak_week():
 
 # ---- scoring signals -----------------------------------------------------------
 
-def test_deadline_and_neglect_raise_priority_with_reasons():
+def test_deadline_and_share_raise_priority_without_naming_a_gap():
     a = attrs()
-    a[A.RELATIONSHIPS] = AttributeContext(A.RELATIONSHIPS, Priority.MAINTAIN, days_since_evidence=19)
-    quiet = cand("call_home", attr=A.RELATIONSHIPS, minutes=15, minimum=10)
-    urgent = cand("tax", attr=A.CAREER, minutes=30, minimum=15, deadline=DAY + timedelta(days=2))
-    r = plan(attributes=a, candidates=(quiet, urgent, cand("x", attr=A.MONEY, minutes=30, minimum=15)))
+    a[A.RELATIONSHIPS] = AttributeContext(A.RELATIONSHIPS, Priority.MAINTAIN, share_gap=1.0)
+    small = cand("call_home", attr=A.RELATIONSHIPS, minutes=15, minimum=10)
+    urgent = cand("tax", attr=A.WORK, minutes=30, minimum=15, deadline=DAY + timedelta(days=2))
+    r = plan(attributes=a, candidates=(small, urgent, cand("x", attr=A.MONEY, minutes=30, minimum=15)))
     by = {i.title: i for i in r.items}
-    assert "quiet for 19 days" in by["call_home"].reason
-    assert "deadline is in 2 days" in by["tax"].reason
+    assert "quiet" not in by["call_home"].reason and "in 2 days" in by["tax"].reason
+    near, far = (score_candidate(small, AttributeContext(A.RELATIONSHIPS, Priority.MAINTAIN, share_gap=g), DAY, frozenset(), CFG)[0] for g in (0.0, 1.0))
+    assert far > near
+
+
+def test_reasons_and_notes_never_blame():
+    late = cand("late", minutes=20, minimum=10, deadline=DAY - timedelta(days=5), reschedule_count=4)
+    weak = tuple(DayActivity(DAY - timedelta(days=d), 3, 1, 1) for d in (2, 4, 6))
+    text = " ".join([i.reason for r in (plan(candidates=(late,), history=weak), plan(history=weak[:1])) for i in r.items]
+                    + [n for r in (plan(history=weak), plan(history=weak[:1])) for n in r.notes]).lower()
+    for word in ("overdue", "missed", "quiet", "moved", "behind", "backlog", "fewer", "only", "%", "piled", "owed"):
+        assert word not in text, word
+
+
+def test_six_strong_lanes_get_equal_targets_and_light_gets_a_small_one():
+    six = weekly_targets(420, {k: Priority.FOCUS for k in A}, CFG)
+    assert set(six.values()) == {70}
+    mixed = weekly_targets(300, {A.BODY: Priority.FOCUS, A.MIND: Priority.MAINTAIN, A.MONEY: Priority.DORMANT, A.WORK: Priority.GROW,
+                                 A.LEARNING: Priority.MAINTAIN, A.RELATIONSHIPS: Priority.MAINTAIN}, CFG)
+    assert mixed[A.MONEY] == 0 and mixed[A.BODY] > mixed[A.WORK] > mixed[A.MIND] >= 5
+    assert set(weekly_targets(10, {k: Priority.MAINTAIN for k in A}, CFG).values()) == {5}
 
 
 def test_learned_estimates_change_planned_minutes():
@@ -268,14 +287,19 @@ def test_invalid_input_rejected():
         plan(profile=profile(timezone="Mars/Olympus"))
 
 
-def test_templates_only_for_awakened_prioritised_attributes():
-    prios = {A.HEALTH: Priority.GROW, A.RELATIONSHIPS: Priority.MAINTAIN, A.WORKOUT: Priority.DORMANT,
-             A.CAREER: Priority.FOCUS, A.MONEY: Priority.GROW}
-    awakened = {(A.HEALTH, "recovery"), (A.RELATIONSHIPS, "family"), (A.CAREER, "creation"), (A.RELATIONSHIPS, "intimacy")}
-    out = candidates_from_templates(STARTER_TEMPLATES, prios, awakened, covered_attributes={A.CAREER},
+def test_templates_for_awake_skills_or_a_lane_with_none_yet():
+    prios = {A.BODY: Priority.GROW, A.RELATIONSHIPS: Priority.MAINTAIN, A.MIND: Priority.DORMANT, A.WORK: Priority.FOCUS,
+             A.MONEY: Priority.GROW, A.LEARNING: Priority.GROW}
+    awakened = {(A.BODY, "endurance"), (A.RELATIONSHIPS, "family"), (A.WORK, "creation"), (A.RELATIONSHIPS, "intimacy"), (A.MONEY, "investing")}
+    out = candidates_from_templates(STARTER_TEMPLATES, prios, awakened, covered_attributes={A.WORK},
                                     private_skills={(A.RELATIONSHIPS, "intimacy")})
-    keys = {c.id for c in out}
-    assert keys == {"template:health.walk", "template:connection.call_family"}
+    by = {}
+    for c in out:
+        by.setdefault(c.attribute, set()).add(c.id)
+    assert by[A.BODY] == {"template:health.walk"}
+    assert by[A.RELATIONSHIPS] == {"template:connection.call_family", "template:connection.time_together"}
+    assert len(by[A.LEARNING]) == 4                   # nothing awake yet: any starter can wake the first skill
+    assert A.MIND not in by and A.WORK not in by and A.MONEY not in by
     assert all(c.source == "template" and c.quest_priority == "low" for c in out)
 
 
@@ -283,8 +307,8 @@ def test_quest_pinned_to_today_outranks_system_suggestions():
     from app.domain.config import PlanningConfig
     from app.domain.enums import AttributeKey, Priority, QuestKind
     from app.domain.planning import AttributeContext, Candidate, score_candidate
-    ctx = AttributeContext(AttributeKey.HEALTH, Priority.MAINTAIN, 1)
-    base = dict(title="t", attribute=AttributeKey.HEALTH, skill_id=None, kind=QuestKind.DAILY, difficulty=2,
+    ctx = AttributeContext(AttributeKey.MIND, Priority.MAINTAIN)
+    base = dict(title="t", attribute=AttributeKey.MIND, skill_id=None, kind=QuestKind.DAILY, difficulty=2,
                 estimated_minutes=20, minimum_minutes=10)
     pinned, reasons = score_candidate(Candidate(id="a", pinned=True, quest_priority="low", **base), ctx, date(2026, 1, 1), frozenset(), PlanningConfig())
     plain, _ = score_candidate(Candidate(id="b", quest_priority="critical", **base), ctx, date(2026, 1, 1), frozenset(), PlanningConfig())

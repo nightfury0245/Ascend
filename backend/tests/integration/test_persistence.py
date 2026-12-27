@@ -62,12 +62,12 @@ def test_ledger_unique_key_enforced_by_database(db_factory):
 def test_check_constraints(db_factory):
     with db_factory() as db:
         p = _player(db)
-        db.add(m.Quest(player_id=p.id, kind="daily", title="x", attribute="health", difficulty=9, estimated_minutes=10, minimum_minutes=5))
+        db.add(m.Quest(player_id=p.id, kind="daily", title="x", attribute="mind", difficulty=9, estimated_minutes=10, minimum_minutes=5))
         with pytest.raises(IntegrityError):
             db.flush()
     with db_factory() as db:
         p = _player(db)
-        db.add(m.Quest(player_id=p.id, kind="daily", title="x", attribute="health", difficulty=2, estimated_minutes=10, minimum_minutes=20))
+        db.add(m.Quest(player_id=p.id, kind="daily", title="x", attribute="mind", difficulty=2, estimated_minutes=10, minimum_minutes=20))
         with pytest.raises(IntegrityError):
             db.flush()
     with db_factory() as db:
@@ -80,8 +80,8 @@ def test_check_constraints(db_factory):
 def test_one_evidence_row_per_quest(db_factory):
     with db_factory() as db:
         p = _player(db)
-        s = m.Skill(player_id=p.id, attribute="health", key="strength", name="Strength")
-        q = m.Quest(player_id=p.id, kind="daily", title="x", attribute="health", difficulty=2, estimated_minutes=10, minimum_minutes=5)
+        s = m.Skill(player_id=p.id, attribute="mind", key="strength", name="Strength")
+        q = m.Quest(player_id=p.id, kind="daily", title="x", attribute="mind", difficulty=2, estimated_minutes=10, minimum_minutes=5)
         db.add_all([s, q])
         db.flush()
         now = datetime.now(timezone.utc)
@@ -108,7 +108,7 @@ def test_data_survives_restart_and_account_deletion_cascades(client, engine):
         assert status["player"]["xp"]["total"] > 0
         assert c2.get(f"{API}/quests?status=done", headers=h2).json()[0]["id"] == q["id"]
         export = c2.get(f"{API}/me/export", headers=h2).json()
-        assert export["format"] == "player-system-export" and len(export["quests"]) >= 1
+        assert export["format"] == "ascend-export" and len(export["quests"]) >= 1
         assert "password_hash" not in export["player"]
         assert c2.request("DELETE", f"{API}/me", json={"password": "wrong password"}, headers=h2).status_code == 400
         assert c2.request("DELETE", f"{API}/me", json={"password": "correct horse battery"}, headers=h2).status_code == 204

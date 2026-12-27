@@ -5,13 +5,13 @@ from app.domain.config import PlanningConfig, ProgressionConfig
 from app.domain.enums import ATTRIBUTE_ORDER, AttributeKey, BlockCategory
 
 
-def test_five_lanes_in_clockwise_order():
-    assert [a.value for a in ATTRIBUTE_ORDER] == ["money", "career", "relationships", "workout", "health"]
+def test_six_lanes_in_clockwise_order():
+    assert [a.value for a in ATTRIBUTE_ORDER] == ["body", "mind", "money", "relationships", "work", "learning"]
     assert set(ATTRIBUTES) == set(ATTRIBUTE_ORDER)
 
 
 def test_skill_trees_match_specification():
-    assert skill_count() == 25
+    assert skill_count() == 35
     assert [s.name for s in ATTRIBUTES[AttributeKey.MONEY].skills] == ["Financial Discipline", "Financial Literacy", "Investing"]
     for attr in ATTRIBUTES.values():
         keys = [s.key for s in attr.skills]
@@ -20,7 +20,7 @@ def test_skill_trees_match_specification():
 
 def test_privacy_and_sensitivity_flags():
     intimacy = next(s for s in ATTRIBUTES[AttributeKey.RELATIONSHIPS].skills if s.key == "intimacy")
-    wellbeing = next(s for s in ATTRIBUTES[AttributeKey.HEALTH].skills if s.key == "mental_wellbeing")
+    wellbeing = next(s for s in ATTRIBUTES[AttributeKey.MIND].skills if s.key == "mental_wellbeing")
     assert intimacy.private and wellbeing.sensitive
     assert not any(s.pattern_only for a in ATTRIBUTES.values() for s in a.skills)
 

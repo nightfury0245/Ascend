@@ -9,35 +9,49 @@ from enum import Enum, IntEnum
 
 
 class AttributeKey(str, Enum):
-    """The five Core Lanes (Core Lanes V1). Code and API keep the name "attribute"."""
+    """Six fixed lanes (lanes-v2). Code and API keep the name "attribute"; players see "lane"."""
 
+    BODY = "body"
+    MIND = "mind"
     MONEY = "money"
-    CAREER = "career"
     RELATIONSHIPS = "relationships"
-    WORKOUT = "workout"
-    HEALTH = "health"
+    WORK = "work"
+    LEARNING = "learning"
 
 
-# Clockwise radar order.
+# Clockwise order on the life chart, starting at the top. The one source of truth for lanes.
 ATTRIBUTE_ORDER: tuple[AttributeKey, ...] = (
+    AttributeKey.BODY,
+    AttributeKey.MIND,
     AttributeKey.MONEY,
-    AttributeKey.CAREER,
     AttributeKey.RELATIONSHIPS,
-    AttributeKey.WORKOUT,
-    AttributeKey.HEALTH,
+    AttributeKey.WORK,
+    AttributeKey.LEARNING,
 )
+LANES: tuple[str, ...] = tuple(a.value for a in ATTRIBUTE_ORDER)
+
+# Read-only map for history recorded before migration 0014 (snapshots, telemetry context).
+LEGACY_LANE_MAP: dict[str, str] = {"career": "work", "workout": "body", "health": "body",
+                                   "money": "money", "relationships": "relationships"}
+
+
+def current_lane(key: str) -> str:
+    """A lane key as stored today, whichever version wrote it."""
+    return LEGACY_LANE_MAP.get(key, key)
 
 
 class Priority(str, Enum):
-    """How much of the Player's attention an attribute should receive."""
+    """How strongly the Player wants to focus on a lane. Stored names are older than the names players see.
+    There is no limit on how many lanes can be Strong: time is the limit, and strength shares it out."""
 
-    FOCUS = "focus"        # most quest time; at most MAX_FOCUS attributes
-    GROW = "grow"          # steady quests most weeks
-    MAINTAIN = "maintain"  # light touch; nudged when quiet
-    DORMANT = "dormant"    # no quests, no nudges, progress kept
+    FOCUS = "focus"        # Strong: the biggest share of the week
+    GROW = "grow"          # Steady: a middle share
+    MAINTAIN = "maintain"  # Light: a small share; anything done there counts
+    DORMANT = "dormant"    # Resting: no quests, and everything built stays
 
 
-MAX_FOCUS_ATTRIBUTES = 2
+STRENGTH: dict[str, str] = {"focus": "Strong", "grow": "Steady", "maintain": "Light", "dormant": "Resting"}
+PRIORITY_ORDER: tuple[str, ...] = ("dormant", "maintain", "grow", "focus")
 
 
 class SkillState(IntEnum):

@@ -60,10 +60,10 @@
   background: rgba(10, 24, 44, .92); box-shadow: var(--glow); }
 .fc-face-front { background: linear-gradient(140deg, color-mix(in srgb, var(--ac, var(--accent)) 22%, transparent), rgba(10,24,44,.95)); }
 .fc-face-back { transform: rotateY(180deg); }
-.fc-face-label { position: absolute; top: 14px; left: 16px; text-transform: uppercase; letter-spacing: .12em; font-size: 11px; color: var(--dim); font-weight: 700; }
+.fc-face-label { position: absolute; top: 14px; left: 16px; text-transform: uppercase; letter-spacing: .12em; font-size: 12px; color: var(--dim); font-weight: 700; }
 .fc-face-text { font-size: clamp(20px, 3.4vw, 32px); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .fc-face-text.small-text { font-size: clamp(16px, 2.4vw, 22px); font-weight: 500; line-height: 1.4; }
-.fc-flip-hint { position: absolute; bottom: 14px; right: 16px; font-size: 11.5px; color: var(--dim); }
+.fc-flip-hint { position: absolute; bottom: 14px; right: 16px; font-size: 12px; color: var(--dim); }
 
 @media (max-width: 560px) { .match-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fc-stage { aspect-ratio: 4 / 5; max-height: 420px; } }
 @media (prefers-reduced-motion: reduce) {
